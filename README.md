@@ -1,8 +1,6 @@
-# C LSTM Library
+# C-LSTM: Long Short Term Memory (LSTM) networks in C
 
-Welcome to the C LSTM Library, your go-to solution for implementing Long Short Term Memory (LSTM) networks in C. 
-
-This library provides a set of powerful tools and utilities to seamlessly integrate LSTM functionality into your C projects, enabling you to tackle complex deep learning tasks with ease.
+Welcome to the C LSTM Library, your go-to solution for implementing Long Short Term Memory (LSTM) networks in C. This library provides a set of powerful tools and utilities to seamlessly integrate LSTM functionality into your C projects, enabling you to tackle complex deep learning tasks with ease.
 
 Unlock the power of Long Short Term Memory networks in C with our high-performance library. Seamlessly implement advanced deep learning architectures for time-series analysis, natural language processing, and more. Empower your projects with state-of-the-art memory retention and predictive capabilities, thanks to our intuitive and efficient API.
 
