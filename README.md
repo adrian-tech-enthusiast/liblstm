@@ -14,6 +14,13 @@ Unlock the power of Long Short Term Memory networks in C with our high-performan
 - **Documentation**: Comprehensive documentation and examples are provided to help you get started quickly and easily.
 - **Open Source**: The library is open source and actively maintained, allowing for community contributions and enhancements.
 
+## Prerequisites
+
+Before installing the LSTM Library, you must have the following libraries installed:
+
+1. [**Lib Activation (libactivation)**](https://github.com/adrian-tech-enthusiast/libactivation?tab=readme-ov-file#installation) - Provides activation functions needed for neural networks. 
+2. [**Lib Matrix Math (libmatrixmath)**](https://github.com/adrian-tech-enthusiast/libmatrixmath?tab=readme-ov-file#installation) - Offers high-performance matrix and vector operations crucial for LSTM computations.
+
 ### Getting Started
 
 To get started with the C LSTM Library, simply clone the repository and follow the installation instructions provided in the `README.md` file. Once installed, explore the documentation and examples to start incorporating LSTM functionality into your C projects.
