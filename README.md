@@ -1,8 +1,10 @@
-# Lib LSTM: Cutting-Edge Library for Long Short Term Memory (LSTM) Networks in C.
+## Lib LSTM: Cutting-Edge Library for Long Short Term Memory (LSTM) Networks in C.
 
 Welcome to the C LSTM Library, your go-to solution for implementing Long Short Term Memory (LSTM) networks in C. This library provides a set of powerful tools and utilities to seamlessly integrate LSTM functionality into your C projects, enabling you to tackle complex deep learning tasks with ease.
 
 Unlock the power of Long Short Term Memory networks in C with our high-performance library. Seamlessly implement advanced deep learning architectures for time-series analysis, natural language processing, and more. Empower your projects with state-of-the-art memory retention and predictive capabilities, thanks to our intuitive and efficient API.
+
+- [LONG SHORT-TERM MEMORY](https://www.bioinf.jku.at/publications/older/2604.pdf)
 
 ### Features
 
@@ -17,6 +19,19 @@ Unlock the power of Long Short Term Memory networks in C with our high-performan
 To get started with the C LSTM Library, simply clone the repository and follow the installation instructions provided in the `README.md` file. Once installed, explore the documentation and examples to start incorporating LSTM functionality into your C projects.
 
 #### Example Usage
+
+Binary Addition Task using LSTM, Learn to Add Numbers with an Encoder-Decoder LSTM Recurrent Neural Network
+
+1. https://machinelearningmastery.com/learn-add-numbers-seq2seq-recurrent-neural-networks/
+2. https://medium.com/vincents-blog/recurrent-neural-network-from-scratch-binary-addition-task-e2c7fb5ca37b
+3. https://github.com/InFoCusp/lstm_deepdive/blob/master/Binary%20Addition%20using%20LSTM.ipynb
+4. http://www.jackdermody.net/brightwire/article/Teaching_a_Recurrent_Neural_Net_Binary_Addition
+
+Papers
+
+1. Sequence to Sequence Learning with Neural Networks, 2014 [PDF] - https://proceedings.neurips.cc/paper_files/paper/2014/file/a14ac55a4f27472c5d894ec1c3c743d2-Paper.pdf
+2. LSTM can Solve Hard Long Time Lag Problems [PDF] - https://proceedings.neurips.cc/paper_files/paper/1996/file/a4d2f0d23dcc84ce983ff9157f8b7f88-Paper.pdf
+3. Learn to Execute, 2014 [PDF] - https://arxiv.org/pdf/1410.4615.pdf
 
 ```c
 #include <stdio.h>
