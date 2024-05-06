@@ -21,6 +21,23 @@ cd $PROJECT_PATH;
 rm -rf $BUILD_PATH && mkdir -p $BUILD_PATH;
 rm -rf $BIN_PATH && mkdir -p $BIN_PATH;
 
+# Install library dependencies.
+if ! [ -f /usr/local/lib/libmatrixmath.so ]; then
+  echo "Installing libmatrixmath.so";
+  sudo curl -L "https://github.com/adrian-tech-enthusiast/libmatrixmath/releases/download/v1.0.3/libmatrixmath.so" -o /usr/local/lib/libmatrixmath.so;
+  sudo ldconfig;
+  ldconfig -p | grep matrixmath;
+  sudo curl -L "https://raw.githubusercontent.com/adrian-tech-enthusiast/libmatrixmath/v1.0.3/include/matrixmath.h" -o /usr/local/include/matrixmath.h;
+fi
+
+if ! [ -f /usr/local/lib/libactivation.so ]; then
+  echo "Installing libactivation.so";
+  sudo curl -L "https://github.com/adrian-tech-enthusiast/libactivation/releases/download/v1.0.0/libactivation.so" -o /usr/local/lib/libactivation.so
+  sudo ldconfig;
+  ldconfig -p | grep activation;
+  sudo curl -L "https://raw.githubusercontent.com/adrian-tech-enthusiast/libactivation/v1.0.0/include/activation.h" -o /usr/local/include/activation.h;
+fi
+
 # Build the project.
 cd $BUILD_PATH;
 
