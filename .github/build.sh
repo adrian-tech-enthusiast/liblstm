@@ -41,7 +41,7 @@ fi
 # Build the project.
 cd $BUILD_PATH;
 
-gcc -g -fpic -save-temps -Wall -Werror -pedantic-errors -o $APP_NAME $FILES_TO_COMPILE -lmatrixmath -lactivation -lm;
+gcc -O3 -march=native -g -fpic -save-temps -Wall -Werror -pedantic-errors -o $APP_NAME $FILES_TO_COMPILE -lmatrixmath -lactivation -lm;
 if [ $? -ne 0 ]
 then
   echo "Compile Failed!"
