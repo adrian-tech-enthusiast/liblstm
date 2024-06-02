@@ -30,7 +30,7 @@ void lstm_cell_timestamp_destroy(struct LSTMCellTimestamp *timestamp);
  *   The LSTM cell object.
  *
  * @return int
- *   Returns 1 if the init init succeeded, otherwise 0.
+ *   Returns 0 if the init init succeeded, otherwise 1.
  */
 int lstm_cell_timestamps_init(struct LSTMCell *cell);
 
@@ -51,6 +51,14 @@ void lstm_cell_timestamps_destroy(struct LSTMCell *cell);
 void lstm_cell_timestamps_rewind(struct LSTMCell *cell);
 
 /**
+ * Set the iterator in the specified LSTM cell to the final/last timestamp.
+ *
+ * @param struct LSTMCell* cell
+ *   The LSTM cell object.
+ */
+void lstm_cell_timestamps_end(struct LSTMCell *cell);
+
+/**
  * Get the current timestamp in the given LSTM cell object.
  *
  * @param struct LSTMCell* cell
@@ -62,12 +70,20 @@ void lstm_cell_timestamps_rewind(struct LSTMCell *cell);
 struct LSTMCellTimestamp *lstm_cell_timestamps_current(struct LSTMCell *cell);
 
 /**
- * Move the iterator in the given LSTM cell forward to next timestamp
+ * Move the iterator in the given LSTM cell forward to next timestamp.
  *
  * @param struct LSTMCell* cell
  *   The LSTM cell object.
  */
 void lstm_cell_timestamps_next(struct LSTMCell *cell);
+
+/**
+ * Move the iterator in the given LSTM cell backward to the previous timestamp.
+ *
+ * @param struct LSTMCell* cell
+ *   The LSTM cell object.
+ */
+void lstm_cell_timestamps_prev(struct LSTMCell *cell);
 
 /**
  * Check if the cell contains more timestamps or if the cursor is located on the last timestamp.
@@ -76,32 +92,8 @@ void lstm_cell_timestamps_next(struct LSTMCell *cell);
  *   The LSTM cell object.
  *
  * @return int
- *   Returns 1 we have more timestamps available in the cell, otherwise 0.
+ *   Returns 0 we have more timestamps available in the cell, otherwise 1.
  */
 int lstm_cell_timestamps_valid(struct LSTMCell *cell);
-
-/**
- * Set the input states values for the given LSTM cell timestamp object.
- *
- * @param struct LSTMCellTimestamp *timestamp
- *   The LSTM cell timestamp object.
- * @param struct vector *in_h
- *   The input hidden state.
- * @param struct vector *in_c
- *   The input cell state.
- */
-void lstm_cell_timestamp_set_input_states(struct LSTMCellTimestamp *timestamp, struct vector *in_h, struct vector *in_c);
-
-/**
- * Set the output states values for the given LSTM cell timestamp object.
- *
- * @param struct LSTMCellTimestamp *timestamp
- *   The LSTM cell timestamp object.
- * @param struct vector *out_h
- *   The output hidden state.
- * @param struct vector *out_c
- *   The output cell state.
- */
-void lstm_cell_timestamp_set_output_states(struct LSTMCellTimestamp *timestamp, struct vector *out_h, struct vector *out_c);
 
 #endif

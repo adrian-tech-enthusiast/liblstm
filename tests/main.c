@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include "../include/lstm.h"
 
 /**
@@ -14,38 +15,50 @@
  */
 int main(int argc, char const *argv[]) {
   // Create a single LSTM cell object.
-  int units = 10;
+  int units = 1;
   int input_size = 3;
-  int hidden_size = 3;
-  struct LSTMCell *cell = lstm_cell_create(units, input_size, hidden_size);
-  if (cell == NULL) {
-    printf("cell is null\n");
-  }
-  // Print the LSTM cell object.
-  lstm_cell_print(cell);
-  // Set the Inital Cell State, Hidden State and Input values.
-  long double c[3] = {7, 8, 9};
-  long double h[3] = {4, 5, 6};
-  long double i[3] = {1, 2, 3};
-
-  struct vector *input = vector_create(input_size);
+  int output_size = 3;
+  int hidden_size = 2;
+  int cell_state_size = 2;
+  long double learning_rate = 0.00001;
+  struct LSTMCell *cell = lstm_cell_create(units, input_size, output_size, cell_state_size, hidden_size, learning_rate);
+  // Preparte the input set.
+  struct vector **x = vector_create_multiple(units);
+  // First input is {1, 0, 0}
+  x[0] = vector_create(input_size);
+  vector_setl(x[0], 0, 1);
+  vector_setl(x[0], 1, 0);
+  vector_setl(x[0], 2, 0);
+  // Prepare the output set.
+  struct vector **y = vector_create_multiple(units);
+  // First input is {0, 1, 0}
+  y[0] = vector_create(input_size);
+  vector_setl(y[0], 0, 0);
+  vector_setl(y[0], 1, 1);
+  vector_setl(y[0], 2, 0);
+  // Set the Inital Cell State values: {1, 0}.
   struct vector *h_prev = vector_create(hidden_size);
-  struct vector *c_prev = vector_create(hidden_size);
-  for (size_t j = 0; j < input_size; j++) {
-    vector_setl(c_prev, j, c[j]);
-    vector_setl(h_prev, j, h[j]);
-    vector_setl(input, j, i[j]);
-  }
-  vector_print(c_prev);
-  vector_print(h_prev);
-  vector_print(input);
+  vector_setl(h_prev, 0, 1);
+  vector_setl(h_prev, 1, 0);
+  // Set the Inital Hidden State values: {0, 0}.
+  struct vector *c_prev = vector_create(cell_state_size);
+  vector_setl(c_prev, 0, 0);
+  vector_setl(c_prev, 1, 0);
   // Set initial state values.
   lstm_cell_init(cell, h_prev, c_prev);
-  // Do the first forward pass.
-  lstm_cell_forward(cell, input);
-  // Clean up the LSTM cell object.
+  // Train the LSTM Cell.
+  struct LSTMCellTrainingResult *training_result = lstm_cell_train(cell, x, y);
+  if (training_result != NULL) {
+    printf("For Single Batch :\n");
+    printf("Loss       = %.10Lf\n", training_result->loss);
+    printf("Perplexity = %.10Lf\n", training_result->perplexity);
+    printf("Accuracy   = %.10Lf\n", training_result->accuracy);
+  }
+  // Release memory.
   lstm_cell_destroy(cell);
-  vector_destroy(input);
+  lstm_cell_training_result_destroy(training_result);
+  vector_destroy_multiple(x, units);
+  vector_destroy_multiple(y, units);
   vector_destroy(h_prev);
   vector_destroy(c_prev);
   // Return success response.

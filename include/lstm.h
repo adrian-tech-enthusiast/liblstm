@@ -40,32 +40,41 @@ struct LSTMCellTimestamp {
    * The output value of the LSTM cell at the current timestamp.
    */
   struct vector *output;
+
+  /**
+   * The cache for the Forget Gate.
+   */
+  struct vector *cache_f;
+
+  /**
+   * The cache for the Input Gate.
+   */
+  struct vector *cache_i;
+
+  /**
+   * The cache for the Candidate Gate.
+   */
+  struct vector *cache_c;
+
+  /**
+   * The cache for the Output Gate.
+   */
+  struct vector *cache_o;
+
+  /**
+   * The cache for the input and previous hidden state.
+   */
+  struct vector *cache_x;
 };
 
 /**
- * LSTM Cell structure definition.
+ * LSTM Cell Trainable Parameters structure definition.
  *
- * Represents an LSTM (Long Short-Term Memory) cell, including its architecture
- * (input size, hidden size, gate weights and biases), and operational state
- * (timestamps).
+ * This struct contains the trainable parameters used in training an LSTM cell.
+ * These parameters are updated during the training process to minimize the
+ * error between the network's predictions and the actual targets.
  */
-struct LSTMCell {
-
-  /**
-   * The number of units, or time steps, is the number of times the cell will
-   * unfold/unroll through time.
-   */
-  int units;
-
-  /**
-   * The size of input vector.
-   */
-  int input_size;
-
-  /**
-   * The size of hidden state vector.
-   */
-  int hidden_size;
+struct LSTMCellTrainableParams {
 
   /**
    * The weights for the forget gate.
@@ -108,14 +117,103 @@ struct LSTMCell {
   struct vector *b_o;
 
   /**
-   * The cell timestamps used to unfold(walk) the LSTM cell through time.
+   * The weights for the cell output.
    */
-  struct LSTMCellTimestamp **timestamps;
+  struct matrix *w_y;
+
+  /**
+   * The bias for the cell output.
+   */
+  struct vector *b_y;
+};
+
+/**
+ * LSTM Cell structure definition.
+ *
+ * Represents an LSTM (Long Short-Term Memory) cell, including its architecture
+ * (input size, hidden size, gate weights and biases), and operational state
+ * (timestamps).
+ */
+struct LSTMCell {
+
+  /**
+   * The number of units, or time steps, is the number of times the cell will
+   * unfold/unroll through time.
+   */
+  int units;
+
+  /**
+   * The size of input vector.
+   */
+  int input_size;
+
+  /**
+   * The size of output vector.
+   */
+  int output_size;
+
+  /**
+   * The size of the cell state vector.
+   */
+  int cell_state_size;
+
+  /**
+   * The size of hidden state vector.
+   */
+  int hidden_size;
 
   /**
    * The current position in the timestamps array.
    */
   int offset;
+
+  /**
+   * The the rate at which the model updates its parameters.
+   */
+  long double learning_rate;
+
+  /**
+   * The cell timestamps used to unfold(walk) the LSTM cell through time.
+   */
+  struct LSTMCellTrainableParams *params;
+
+  /**
+   * The cell timestamps used to unfold(walk) the LSTM cell through time.
+   */
+  struct LSTMCellTimestamp **timestamps;
+};
+
+/**
+ * Structure to hold the result of LSTM cell training.
+ *
+ * Contains metrics that evaluate the performance of the LSTM cell after training.
+ */
+struct LSTMCellTrainingResult {
+
+  /**
+   * The loss value after training.
+   *
+   * Typically, a common loss function such as cross-entropy is used for
+   * classification tasks. The loss function computes the cross-entropy loss
+   * for each time step, and the final loss is averaged over the sequence length.
+   */
+  long double loss;
+
+  /**
+   * The perplexity after training.
+   *
+   * Perplexity is the exponential of the averaged loss, indicating how well
+   * the probability model predicts a sample.
+   */
+  long double perplexity;
+
+  /**
+   * The accuracy after training.
+   *
+   * Measures how often the model's predictions match the actual labels.
+   * It is computed by comparing the model's predictions with the target values.
+   */
+  long double accuracy;
 };
 
 /**
@@ -125,13 +223,19 @@ struct LSTMCell {
  *   The number of units, or time steps.
  * @param int input_size
  *   The vector/array size for the input.
+ * @param int output_size
+ *   The vector/array size for the output.
+ * @param int cell_state_size
+ *   The vector/array size for the cell state.
  * @param int hidden_size
  *   The vector/array size for the hidden state.
+ * @param long double learning_rate
+ *   The learning rate.
  *
  * @return struct LSTMCell*
  *   The pointer to the LSTMCell object, otherwise NULL.
  */
-struct LSTMCell *lstm_cell_create(int units, int input_size, int hidden_size);
+struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, int cell_state_size, int hidden_size, long double learning_rate);
 
 /**
  * Destroys an LSTM cell, freeing all allocated memory.
@@ -152,7 +256,7 @@ void lstm_cell_destroy(struct LSTMCell *cell);
  *   The initial cell state for the LSTM cell(Input cell state).
  *
  * @return int
- *   Returns 1 if the init operation succeeded, otherwise 0.
+ *   Returns 0 if the init operation succeeded, otherwise 1.
  */
 int lstm_cell_init(struct LSTMCell *cell, struct vector *in_h, struct vector *in_c);
 
@@ -165,7 +269,7 @@ int lstm_cell_init(struct LSTMCell *cell, struct vector *in_h, struct vector *in
  *   The cell input at the current timestamp.
  *
  * @return int
- *   Returns 1 if the forward operation succeeded, otherwise 0.
+ *   Returns 0 if the forward operation succeeded, otherwise 1.
  */
 int lstm_cell_forward(struct LSTMCell *cell, struct vector *input);
 
@@ -178,12 +282,55 @@ int lstm_cell_forward(struct LSTMCell *cell, struct vector *input);
  *
  * @param struct LSTMCell* cell
  *   The cell with the state values at the current timestamp.
- * @param const long double *input
- *   The cell input at the current timestamp.
- * @param const long double learning_rate
- *   The learning rate.
+ * @param struct vector **inputs
+ *   The inputs used during training.
+ * @param struct vector **outputs
+ *   The expected outputs.
+ *
+ * @return struct LSTMCellTrainableParams*
+ *   The gradients of the trainable parameters; otherwise NULL.
  */
-void lstm_cell_backward(struct LSTMCell *cell, const long double *input, const long double learning_rate);
+struct LSTMCellTrainableParams *lstm_cell_backward(struct LSTMCell *cell, struct vector **inputs, struct vector **outputs);
+
+/**
+ * Applies the computed gradients to update the LSTM cell's weights and biases.
+ *
+ * @param struct LSTMCell *cell
+ *   The cell object.
+ * @param truct LSTMCellTrainableParams *gradients
+ *   The computed gradients during the backward pass.
+ */
+void lstm_cell_update_trainable_params(struct LSTMCell *cell, struct LSTMCellTrainableParams *gradients);
+
+/**
+ * Train an LSTM cell.
+ *
+ * The training process of the cell can be summarized in the following steps:
+ * 1. Initialize Trainable Parameters.
+ * 2. Forward Propagation.
+ * 3. Calculate Loss, Perplexity, and Accuracy.
+ * 4. Backward Propagation.
+ * 5. Update the Trainable Parameters.
+ *
+ * @param struct LSTMCell *cell
+ *   The LSTM cell to be trained.
+ * @param struct vector **inputs
+ *   The array of input vectors for training.
+ * @param struct vector **outputs
+ *   The array of expected output vectors for training.
+ *
+ * @return struct LSTMCellTrainingResult*
+ *   Pointer to the LSTM Cell training result; otherwise NULL.
+ */
+struct LSTMCellTrainingResult *lstm_cell_train(struct LSTMCell *cell, struct vector **inputs, struct vector **outputs);
+
+/**
+ * Free the memory associated with an LSTM cell training result object.
+ *
+ * @param struct LSTMCellTrainingResult *training_result
+ *   The object to be destroyed.
+ */
+void lstm_cell_training_result_destroy(struct LSTMCellTrainingResult *training_result);
 
 #endif // LSTM_CELL_H
 

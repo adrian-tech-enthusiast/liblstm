@@ -4,16 +4,6 @@
 #include "../include/lstm.h"
 
 /**
- * Set the given value in all the weight and bias of the given LSTM cell object.
- *
- * @param struct LSTMCell *cell
- *   The LSTM cell object to set weight and bias values.
- * @param const long double default_value
- *   The value to set.
- */
-void lstm_cell_init_values(struct LSTMCell *cell, const long double default_value);
-
-/**
  * Compute a gate value with the given input, weights, bias and activation function.
  *
  * Formula: f(x) = activation(w * x + b).
@@ -67,5 +57,181 @@ struct vector *lstm_cell_compute_cell_state(struct vector *f, struct vector *c_p
  *   The pointer to the new vector with the result of the hidden state value, otherwise NULL.
  */
 struct vector *lstm_cell_compute_hidden_state(struct vector *o, struct vector *c_next, long double (*activation)(long double));
+
+/**
+ * Compute the gradient for the the Wy matrix.
+ *
+ * Gradient formula:
+ * dWy = (Ŷt - Yt) * HSt;
+ *
+ * @param struct LSTMCellTimestamp *timestamp
+ *   The current cell timestamp.
+ * @param struct vector *expected_output
+ *   The expected output of the given timestamp.
+ *
+ * @return struct matrix*
+ *   The gradient of the Wy; otherwise NULL.
+ */
+struct matrix *lstm_cell_compute_gradient_wy(struct LSTMCellTimestamp *timestamp, struct vector *expected_output);
+
+/**
+ * Compute the gradient for the the By vector.
+ *
+ * Gradient formula:
+ * dBy = (Ŷt - Yt) * 1;
+ *
+ * @param struct LSTMCellTimestamp *timestamp
+ *   The current cell timestamp.
+ * @param struct vector *expected_output
+ *   The expected output of the given timestamp.
+ *
+ * @return struct vector*
+ *   The gradient of the By; otherwise NULL.
+ */
+struct vector *lstm_cell_compute_gradient_by(struct LSTMCellTimestamp *timestamp, struct vector *expected_output);
+
+/**
+ * Compute the gradient for the the Wo matrix.
+ *
+ * Gradient formula:
+ * dWo = (Ŷt - Yt) * Wy * tanh(CSt) * Ot(1 - Ot) * Xt;
+ *
+ * @param struct LSTMCellTimestamp *timestamp
+ *   The current cell timestamp.
+ * @param struct LSTMCellTrainableParams *params
+ *   The trainable params.
+ * @param struct vector *expected_output
+ *   The expected output of the given timestamp.
+ *
+ * @return struct matrix*
+ *   The gradient of the Wo; otherwise NULL.
+ */
+struct matrix *lstm_cell_compute_gradient_wo(struct LSTMCellTimestamp *timestamp, struct LSTMCellTrainableParams *params, struct vector *expected_output);
+
+/**
+ * Compute the gradient for the the Bo vector.
+ *
+ * Gradient formula:
+ * dBo = (Ŷt - Yt) * Wy * tanh(CSt) * Ot(1 - Ot) * 1;
+ *
+ * @param struct LSTMCellTimestamp *timestamp
+ *   The current cell timestamp.
+ * @param struct LSTMCellTrainableParams *params
+ *   The trainable params.
+ * @param struct vector *expected_output
+ *   The expected output of the given timestamp.
+ *
+ * @return struct vector*
+ *   The gradient of the Bo; otherwise NULL.
+ */
+struct vector *lstm_cell_compute_gradient_bo(struct LSTMCellTimestamp *timestamp, struct LSTMCellTrainableParams *params, struct vector *expected_output);
+
+/**
+ * Compute the gradient for the the Wf matrix.
+ *
+ * Gradient formula:
+ * dWf = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * CSt-1 * Ft(1 - Ft) * Xt;
+ *
+ * @param struct LSTMCellTimestamp *timestamp
+ *   The current cell timestamp.
+ * @param struct LSTMCellTrainableParams *params
+ *   The trainable params.
+ * @param struct vector *expected_output
+ *   The expected output of the given timestamp.
+ *
+ * @return struct matrix*
+ *   The gradient of the Wf; otherwise NULL.
+ */
+struct matrix *lstm_cell_compute_gradient_wf(struct LSTMCellTimestamp *timestamp, struct LSTMCellTrainableParams *params, struct vector *expected_output);
+
+/**
+ * Compute the gradient for the the Bf vector.
+ *
+ * Gradient formula:
+ * dBf = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * CSt-1 * Ft(1 - Ft) * 1;
+ *
+ * @param struct LSTMCellTimestamp *timestamp
+ *   The current cell timestamp.
+ * @param struct LSTMCellTrainableParams *params
+ *   The trainable params.
+ * @param struct vector *expected_output
+ *   The expected output of the given timestamp.
+ *
+ * @return struct vector*
+ *   The gradient of the Bf; otherwise NULL.
+ */
+struct vector *lstm_cell_compute_gradient_bf(struct LSTMCellTimestamp *timestamp, struct LSTMCellTrainableParams *params, struct vector *expected_output);
+
+/**
+ * Compute the gradient for the the Wi matrix.
+ *
+ * Gradient formula:
+ * dWi = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * Ct * It(1 - It) * Xt;
+ *
+ * @param struct LSTMCellTimestamp *timestamp
+ *   The current cell timestamp.
+ * @param struct LSTMCellTrainableParams *params
+ *   The trainable params.
+ * @param struct vector *expected_output
+ *   The expected output of the given timestamp.
+ *
+ * @return struct matrix*
+ *   The gradient of the Wi; otherwise NULL.
+ */
+struct matrix *lstm_cell_compute_gradient_wi(struct LSTMCellTimestamp *timestamp, struct LSTMCellTrainableParams *params, struct vector *expected_output);
+
+/**
+ * Compute the gradient for the the Bi vector.
+ *
+ * Gradient formula:
+ * dBi = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * Ct * It(1 - It) * 1;
+ *
+ * @param struct LSTMCellTimestamp *timestamp
+ *   The current cell timestamp.
+ * @param struct LSTMCellTrainableParams *params
+ *   The trainable params.
+ * @param struct vector *expected_output
+ *   The expected output of the given timestamp.
+ *
+ * @return struct vector*
+ *   The gradient of the Bi; otherwise NULL.
+ */
+struct vector *lstm_cell_compute_gradient_bi(struct LSTMCellTimestamp *timestamp, struct LSTMCellTrainableParams *params, struct vector *expected_output);
+
+/**
+ * Compute the gradient for the the Wc matrix.
+ *
+ * Gradient formula:
+ * dWc = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * It * (1 - tanh²(Ct)) * Xt;
+ *
+ * @param struct LSTMCellTimestamp *timestamp
+ *   The current cell timestamp.
+ * @param struct LSTMCellTrainableParams *params
+ *   The trainable params.
+ * @param struct vector *expected_output
+ *   The expected output of the given timestamp.
+ *
+ * @return struct matrix*
+ *   The gradient of the Wc; otherwise NULL.
+ */
+struct matrix *lstm_cell_compute_gradient_wc(struct LSTMCellTimestamp *timestamp, struct LSTMCellTrainableParams *params, struct vector *expected_output);
+
+/**
+ * Compute the gradient for the the Bc vector.
+ *
+ * Gradient formula:
+ * dBc = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * It * (1 - tanh²(Ct)) * 1;
+ *
+ * @param struct LSTMCellTimestamp *timestamp
+ *   The current cell timestamp.
+ * @param struct LSTMCellTrainableParams *params
+ *   The trainable params.
+ * @param struct vector *expected_output
+ *   The expected output of the given timestamp.
+ *
+ * @return struct vector*
+ *   The gradient of the Bc; otherwise NULL.
+ */
+struct vector *lstm_cell_compute_gradient_bc(struct LSTMCellTimestamp *timestamp, struct LSTMCellTrainableParams *params, struct vector *expected_output);
 
 #endif
