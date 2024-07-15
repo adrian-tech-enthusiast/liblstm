@@ -34,8 +34,8 @@ BASE_NAME='libjson';   # Base name for the project.
 PROJECT_PATH=$(pwd);   # Root path of the project.
 
 # Dependencies for tests and library (add as needed).
-TEST_DEPENDENCIES='-lm -lactivation -lmatrixmath -lfile -lstr -ljson';
-LIBRARY_DEPENDENCIES='-lm -lactivation -lmatrixmath -lfile -lstr -ljson';
+TEST_DEPENDENCIES='-lm -lactivation -lmatrixmath -lmatrixmath_serializer -lfile -lstr -ljson';
+LIBRARY_DEPENDENCIES='-lm -lactivation -lmatrixmath -lmatrixmath_serializer -lfile -lstr -ljson';
 
 # Search paths for library and test code.
 LIBRARY_CODE_SEARCH_PATHS="$PROJECT_PATH/include $PROJECT_PATH/src";

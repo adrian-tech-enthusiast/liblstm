@@ -54,6 +54,14 @@ int main(int argc, char const *argv[]) {
     printf("Perplexity = %.10Lf\n", training_result->perplexity);
     printf("Accuracy   = %.10Lf\n", training_result->accuracy);
   }
+  // Print the LSTM cell.
+  char *lstm_serialized = lstm_serialize(cell);
+  if (lstm_serialized != NULL) {
+    printf("---------------------------------\n");
+    printf("%s\n", lstm_serialized);
+    printf("---------------------------------\n");
+    free(lstm_serialized);
+  }
   // Release memory.
   lstm_cell_destroy(cell);
   lstm_cell_training_result_destroy(training_result);

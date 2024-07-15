@@ -346,3 +346,65 @@ void lstm_cell_training_result_destroy(struct LSTMCellTrainingResult *training_r
 void lstm_cell_print(struct LSTMCell *cell);
 
 #endif // LSTM_CELL_PRINT_H
+
+#ifndef LSTM_SERIALIZATION_H
+#define LSTM_SERIALIZATION_H
+
+/**
+ * Generates a string representation of the given LSTM cell object.
+ *
+ * @param struct LSTMCell* cell
+ *   The LSTM cell object to serialize.
+ *
+ * @return char*
+ *   Returns a string containing a representation of the LSTM cell object.
+ */
+char *lstm_serialize(struct LSTMCell *cell);
+
+/**
+ * Creates a LSTM cell object object from the given serialized data string.
+ *
+ * @param char* data
+ *   The serialized string.
+ *
+ * @return struct LSTMCell*
+ *   The unserialize LSTM cell object object is returned, otherwise NULL.
+ */
+struct LSTMCell *lstm_unserialize(char *data);
+
+#endif
+
+#ifndef LSTM_FILE_H
+#define LSTM_FILE_H
+
+/**
+ * Opens an LSTM cell object from the provided file path.
+ *
+ * This function reads the file specified by the filepath and creates
+ * an LSTMCell object from its content.
+ *
+ * @param const char* filepath
+ *   The filepath containing the LSTM cell object content
+ *
+ * @return struct LSTMCell*
+ *   A pointer to the LSTMCell object if successful, otherwise NULL.
+ */
+struct LSTMCell *lstm_file_open(const char *filepath);
+
+/**
+ * Saves an LSTM cell object to the provided file path.
+ *
+ * This function writes the content of the provided LSTMCell object
+ * to the file specified by the filepath.
+ *
+ * @param struct LSTMCell *cell
+ *   The LSTM cell object to save.
+ * @param const char* filepath
+ *   The filepath where the LSTM cell object content will be saved.
+ *
+ * @return int
+ *   Returns 0 if the LSTM cell object was saved successfully, otherwise 1.
+ */
+int lstm_file_save(struct LSTMCell *cell, const char *filepath);
+
+#endif // LSTM_FILE_H
