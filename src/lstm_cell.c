@@ -28,6 +28,7 @@ struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, in
   cell->cell_state_size = cell_state_size;
   cell->hidden_size = hidden_size;
   cell->learning_rate = learning_rate;
+  cell->timestamps = NULL;
   // The initial weights and bias will be zero by default.
   const long double default_value = 0;
   // Initialize trainable params(weights and biases).

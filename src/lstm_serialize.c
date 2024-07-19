@@ -4,50 +4,6 @@
 #include "../include/lstm.h"
 
 /**
- * Serializes weights to a JSON object.
- *
- * @param weights Pointer to the matrix containing the weights.
- * @param name Name of the JSON key for the weights.
- *
- * @return struct json*
- *   Returns a pointer to the created JSON object on success, or NULL on failure.
- */
-static struct json *_serialize_weights(struct matrix *weights, const char *name) {
-  struct json *jmatrix = matrix_serialize_to_json(weights);
-  if (jmatrix == NULL) {
-    return NULL;
-  }
-  struct json *json_weights = json_object(name, jmatrix);
-  if (json_weights == NULL) {
-    json_destroy(jmatrix);
-    return NULL;
-  }
-  return json_weights;
-}
-
-/**
- * Serializes bias to a JSON object.
- *
- * @param bias Pointer to the vector containing the bias.
- * @param name Name of the JSON key for the bias.
- *
- * @return struct json*
- *   Returns a pointer to the created JSON object on success, or NULL on failure.
- */
-static struct json *_serialize_bias(struct vector *bias, const char *name) {
-  struct json *jvector = vector_serialize_to_json(bias);
-  if (jvector == NULL) {
-    return NULL;
-  }
-  struct json *json_bias = json_object(name, jvector);
-  if (json_bias == NULL) {
-    json_destroy(jvector);
-    return NULL;
-  }
-  return json_bias;
-}
-
-/**
  * Serializes properties of an LSTM cell to a JSON object.
  *
  * This function serializes the properties of an LSTMCell structure and adds them as key-value
@@ -145,76 +101,71 @@ static int _lstm_serialize_trainable_params(struct LSTMCell *cell, struct json *
   }
   // Serialize and add each trainable parameter to the JSON object.
   // 1. Forget Gate weights (w_f)
-  struct json *json_w_f = _serialize_weights(params->w_f, "w_f");
+  struct json *json_w_f = matrix_serialize_to_json_object("w_f", params->w_f);
   if (json_w_f == NULL) {
     json_destroy(json_params);
     return 1;
   }
   json_push(json_params, json_w_f);
   // 2. Forget Gate bias (b_f).
-  struct json *json_b_f = _serialize_bias(params->b_f, "b_f");
+  struct json *json_b_f = vector_serialize_to_json_object("b_f", params->b_f);
   if (json_b_f == NULL) {
-    json_destroy(json_w_f);
     json_destroy(json_params);
     return 1;
   }
   json_push(json_params, json_b_f);
   // 3. Input Gate weights (w_i)
-  struct json *json_w_i = _serialize_weights(params->w_i, "w_i");
+  struct json *json_w_i = matrix_serialize_to_json_object("w_i", params->w_i);
   if (json_w_i == NULL) {
     json_destroy(json_params);
     return 1;
   }
   json_push(json_params, json_w_i);
   // 4. Input Gate bias (b_i)
-  struct json *json_b_i = _serialize_bias(params->b_i, "b_i");
+  struct json *json_b_i = vector_serialize_to_json_object("b_i", params->b_i);
   if (json_b_i == NULL) {
-    json_destroy(json_w_i);
     json_destroy(json_params);
     return 1;
   }
   json_push(json_params, json_b_i);
   // 5. Candidate Gate weights (w_c)
-  struct json *json_w_c = _serialize_weights(params->w_c, "w_c");
+  struct json *json_w_c = matrix_serialize_to_json_object("w_c", params->w_c);
   if (json_w_c == NULL) {
     json_destroy(json_params);
     return 1;
   }
   json_push(json_params, json_w_c);
   // 6. Candidate Gate bias (b_c)
-  struct json *json_b_c = _serialize_bias(params->b_c, "b_c");
+  struct json *json_b_c = vector_serialize_to_json_object("b_c", params->b_c);
   if (json_b_c == NULL) {
-    json_destroy(json_w_c);
     json_destroy(json_params);
     return 1;
   }
   json_push(json_params, json_b_c);
   // 7. Output Gate weights (w_o)
-  struct json *json_w_o = _serialize_weights(params->w_o, "w_o");
+  struct json *json_w_o = matrix_serialize_to_json_object("w_o", params->w_o);
   if (json_w_o == NULL) {
     json_destroy(json_params);
     return 1;
   }
   json_push(json_params, json_w_o);
   // 8. Output Gate bias (b_o)
-  struct json *json_b_o = _serialize_bias(params->b_o, "b_o");
+  struct json *json_b_o = vector_serialize_to_json_object("b_o", params->b_o);
   if (json_b_o == NULL) {
-    json_destroy(json_w_o);
     json_destroy(json_params);
     return 1;
   }
   json_push(json_params, json_b_o);
   // 9. Cell Output weights (w_y)
-  struct json *json_w_y = _serialize_weights(params->w_y, "w_y");
+  struct json *json_w_y = matrix_serialize_to_json_object("w_y", params->w_y);
   if (json_w_y == NULL) {
     json_destroy(json_params);
     return 1;
   }
   json_push(json_params, json_w_y);
   // 10. Cell Output bias (b_y)
-  struct json *json_b_y = _serialize_bias(params->b_y, "b_y");
+  struct json *json_b_y = vector_serialize_to_json_object("b_y", params->b_y);
   if (json_b_y == NULL) {
-    json_destroy(json_w_y);
     json_destroy(json_params);
     return 1;
   }
@@ -233,137 +184,94 @@ static int _lstm_serialize_trainable_params(struct LSTMCell *cell, struct json *
  *
  * @param struct LSTMCellTimestamp *timestamp
  *   Pointer to the LSTMCellTimestamp structure containing the properties to serialize.
- * @param struct json *jtimestamp
- *   Pointer to the JSON object where the serialized properties will be added.
  *
- * @return int
- *   Returns 0 if all properties were successfully serialized and added to the JSON object,
- *   otherwise returns 1 if any serialization or addition failed.
+ * @return json *
+ *   Returns the JSON object, otherwise returns NULL if the serialization failed.
  */
-static int _lstm_serialize_timestamp(struct LSTMCellTimestamp *timestamp, struct json *jtimestamp) {
-  if (timestamp == NULL || jtimestamp == NULL) {
-    return 1;
+static struct json *_lstm_serialize_timestamp(struct LSTMCellTimestamp *timestamp) {
+  // Validate input parameters.
+  if (timestamp == NULL) {
+    return NULL;
+  }
+  // Create JSON object representing the timestamp.
+  struct json *jtimestamp = json_empty_object();
+  if (jtimestamp == NULL) {
+    return NULL;
   }
   // Add the ID property of the timestamp.
   json_push(jtimestamp, json_object_number("id", (const double)timestamp->id));
   // Serialize and add the input hidden state (in_h).
-  struct json *jin_h = vector_serialize_to_json(timestamp->in_h);
+  struct json *jin_h = vector_serialize_to_json_object("in_h", timestamp->in_h);
   if (jin_h == NULL) {
     json_destroy(jtimestamp);
-    return 1;
+    return NULL;
   }
-  json_push(jtimestamp, json_object("in_h", jin_h));
+  json_push(jtimestamp, jin_h);
   // Serialize and add the input cell state (in_c).
-  struct json *jin_c = vector_serialize_to_json(timestamp->in_c);
+  struct json *jin_c = vector_serialize_to_json_object("in_c", timestamp->in_c);
   if (jin_c == NULL) {
-    json_destroy(jin_h);
     json_destroy(jtimestamp);
-    return 1;
+    return NULL;
   }
-  json_push(jtimestamp, json_object("in_c", jin_c));
+  json_push(jtimestamp, jin_c);
   // Serialize and add the output hidden state (out_h).
-  struct json *jout_h = vector_serialize_to_json(timestamp->out_h);
+  struct json *jout_h = vector_serialize_to_json_object("out_h", timestamp->out_h);
   if (jout_h == NULL) {
-    json_destroy(jin_c);
-    json_destroy(jin_h);
     json_destroy(jtimestamp);
-    return 1;
+    return NULL;
   }
-  json_push(jtimestamp, json_object("out_h", jout_h));
+  json_push(jtimestamp, jout_h);
   // Serialize and add the output cell state (out_c).
-  struct json *jout_c = vector_serialize_to_json(timestamp->out_c);
+  struct json *jout_c = vector_serialize_to_json_object("out_c", timestamp->out_c);
   if (jout_c == NULL) {
-    json_destroy(jout_h);
-    json_destroy(jin_c);
-    json_destroy(jin_h);
     json_destroy(jtimestamp);
-    return 1;
+    return NULL;
   }
-  json_push(jtimestamp, json_object("out_c", jout_c));
+  json_push(jtimestamp, jout_c);
   // Serialize and add the output value (output).
-  struct json *joutput = vector_serialize_to_json(timestamp->output);
+  struct json *joutput = vector_serialize_to_json_object("output", timestamp->output);
   if (joutput == NULL) {
-    json_destroy(jout_c);
-    json_destroy(jout_h);
-    json_destroy(jin_c);
-    json_destroy(jin_h);
     json_destroy(jtimestamp);
-    return 1;
+    return NULL;
   }
-  json_push(jtimestamp, json_object("output", joutput));
+  json_push(jtimestamp, joutput);
   // Serialize and add the forget gate cache (cache_f).
-  struct json *jcache_f = vector_serialize_to_json(timestamp->cache_f);
+  struct json *jcache_f = vector_serialize_to_json_object("cache_f", timestamp->cache_f);
   if (jcache_f == NULL) {
-    json_destroy(joutput);
-    json_destroy(jout_c);
-    json_destroy(jout_h);
-    json_destroy(jin_c);
-    json_destroy(jin_h);
     json_destroy(jtimestamp);
-    return 1;
+    return NULL;
   }
-  json_push(jtimestamp, json_object("cache_f", jcache_f));
-
+  json_push(jtimestamp, jcache_f);
   // Serialize and add the input gate cache (cache_i).
-  struct json *jcache_i = vector_serialize_to_json(timestamp->cache_i);
+  struct json *jcache_i = vector_serialize_to_json_object("cache_i", timestamp->cache_i);
   if (jcache_i == NULL) {
-    json_destroy(jcache_f);
-    json_destroy(joutput);
-    json_destroy(jout_c);
-    json_destroy(jout_h);
-    json_destroy(jin_c);
-    json_destroy(jin_h);
     json_destroy(jtimestamp);
-    return 1;
+    return NULL;
   }
-  json_push(jtimestamp, json_object("cache_i", jcache_i));
+  json_push(jtimestamp, jcache_i);
   // Serialize and add the candidate gate cache (cache_c).
-  struct json *jcache_c = vector_serialize_to_json(timestamp->cache_c);
+  struct json *jcache_c = vector_serialize_to_json_object("cache_c", timestamp->cache_c);
   if (jcache_c == NULL) {
-    json_destroy(jcache_i);
-    json_destroy(jcache_f);
-    json_destroy(joutput);
-    json_destroy(jout_c);
-    json_destroy(jout_h);
-    json_destroy(jin_c);
-    json_destroy(jin_h);
     json_destroy(jtimestamp);
-    return 1;
+    return NULL;
   }
-  json_push(jtimestamp, json_object("cache_c", jcache_c));
+  json_push(jtimestamp, jcache_c);
   // Serialize and add the output gate cache (cache_o).
-  struct json *jcache_o = vector_serialize_to_json(timestamp->cache_o);
+  struct json *jcache_o = vector_serialize_to_json_object("cache_o", timestamp->cache_o);
   if (jcache_o == NULL) {
-    json_destroy(jcache_c);
-    json_destroy(jcache_i);
-    json_destroy(jcache_f);
-    json_destroy(joutput);
-    json_destroy(jout_c);
-    json_destroy(jout_h);
-    json_destroy(jin_c);
-    json_destroy(jin_h);
     json_destroy(jtimestamp);
-    return 1;
+    return NULL;
   }
-  json_push(jtimestamp, json_object("cache_o", jcache_o));
+  json_push(jtimestamp, jcache_o);
   // Serialize and add the input and previous hidden state cache (cache_x).
-  struct json *jcache_x = vector_serialize_to_json(timestamp->cache_x);
+  struct json *jcache_x = vector_serialize_to_json_object("cache_x", timestamp->cache_x);
   if (jcache_x == NULL) {
-    json_destroy(jcache_o);
-    json_destroy(jcache_c);
-    json_destroy(jcache_i);
-    json_destroy(jcache_f);
-    json_destroy(joutput);
-    json_destroy(jout_c);
-    json_destroy(jout_h);
-    json_destroy(jin_c);
-    json_destroy(jin_h);
     json_destroy(jtimestamp);
-    return 1;
+    return NULL;
   }
-  json_push(jtimestamp, json_object("cache_x", jcache_x));
-  // Return success response.
-  return 0;
+  json_push(jtimestamp, jcache_x);
+  // Return the JSON object representing the timestamp.
+  return jtimestamp;
 }
 
 /**
@@ -394,8 +302,8 @@ static int _lstm_serialize_timestamps(struct LSTMCell *cell, struct json *jcell)
     return 0;
   }
   // Create the JSON array for the timestamps.
-  struct json *jtimestamps = json_object("timestamps", NULL);
-  if (jtimestamps == NULL) {
+  struct json *jarray = json_array();
+  if (jarray == NULL) {
     return 1;
   }
   // Serialize each timestamp and add it to the JSON array.
@@ -404,20 +312,23 @@ static int _lstm_serialize_timestamps(struct LSTMCell *cell, struct json *jcell)
     if (timestamp == NULL) {
       continue;
     }
-    // Create JSON object for the current timestamp.
-    struct json *jtimestamp = json_array();
     // Serialize the current timestamp.
-    if (_lstm_serialize_timestamp(timestamp, jtimestamp) == 1) {
-      json_destroy(jtimestamp);
-      json_destroy(jtimestamps);
+    struct json *jtimestamp = _lstm_serialize_timestamp(timestamp);
+    // Serialize the current timestamp.
+    if (jtimestamp == NULL) {
+      json_destroy(jarray);
       return 1;
     }
-
     // Add the serialized timestamp object to the timestamps array.
-    json_push(jtimestamps, jtimestamp);
+    json_push(jarray, jtimestamp);
   }
-
-  // Add the JSON timestamps array to the parent JSON object.
+  // Create the JSON object for the timestamps property.
+  struct json *jtimestamps = json_object("timestamps", jarray);
+  if (jtimestamps == NULL) {
+    json_destroy(jarray);
+    return 1;
+  }
+  // Add the JSON timestamps object to the parent JSON cell object.
   json_push(jcell, jtimestamps);
   // Return success response.
   return 0;
@@ -449,10 +360,6 @@ char *lstm_serialize(struct LSTMCell *cell) {
   }
   // Encode the JSON object.
   char *data = json_encode(json_cell);
-  if (data == NULL) {
-    json_destroy(json_cell);
-    return NULL;
-  }
   // Free the memory.
   json_destroy(json_cell);
   // Return the serialize data.
