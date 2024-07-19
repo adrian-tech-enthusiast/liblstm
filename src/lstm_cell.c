@@ -62,7 +62,7 @@ void lstm_cell_destroy(struct LSTMCell *cell) {
 /**
  * {@inheritdoc}
  */
-int lstm_cell_init(struct LSTMCell *cell, struct vector *in_h, struct vector *in_c) {
+int lstm_cell_init(struct LSTMCell *cell, const struct vector *in_h, const struct vector *in_c) {
   if (lstm_cell_timestamps_init(cell) == 1) {
     return 1;
   }
@@ -70,8 +70,8 @@ int lstm_cell_init(struct LSTMCell *cell, struct vector *in_h, struct vector *in
   if (timestamp == NULL) {
     return 1;
   }
-  timestamp->in_h = in_h;
-  timestamp->in_c = in_c;
+  timestamp->in_h = vector_clone((struct vector *) in_h);
+  timestamp->in_c = vector_clone((struct vector *) in_c);
   return 0;
 }
 

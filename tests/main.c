@@ -49,7 +49,7 @@ int main(int argc, char const *argv[]) {
   // Train the LSTM Cell.
   struct LSTMCellTrainingResult *training_result = lstm_cell_train(cell, x, y);
   if (training_result != NULL) {
-    printf("For Single Batch :\n");
+    printf("For Single Batch:\n");
     printf("Loss       = %.10Lf\n", training_result->loss);
     printf("Perplexity = %.10Lf\n", training_result->perplexity);
     printf("Accuracy   = %.10Lf\n", training_result->accuracy);
@@ -63,12 +63,12 @@ int main(int argc, char const *argv[]) {
     free(lstm_serialized);
   }
   // Release memory.
-  lstm_cell_destroy(cell);
   lstm_cell_training_result_destroy(training_result);
   vector_destroy_multiple(x, units);
   vector_destroy_multiple(y, units);
   vector_destroy(h_prev);
   vector_destroy(c_prev);
+  lstm_cell_destroy(cell);
   // Return success response.
   return 0;
 }
