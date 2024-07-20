@@ -25,13 +25,13 @@ static int _lstm_serialize_properties(struct LSTMCell *cell, struct json *json_c
   }
   // Define JSON properties.
   struct json *properties[] = {
-    json_object_number("units", (double)cell->units),
-    json_object_number("input_size", (double)cell->input_size),
-    json_object_number("output_size", (double)cell->output_size),
-    json_object_number("cell_state_size", (double)cell->cell_state_size),
-    json_object_number("hidden_size", (double)cell->hidden_size),
-    json_object_number("offset", (double)cell->offset),
-    json_object_number_string("learning_rate", (double)cell->learning_rate)
+    json_object_number("units", cell->units),
+    json_object_number("input_size", cell->input_size),
+    json_object_number("output_size", cell->output_size),
+    json_object_number("cell_state_size", cell->cell_state_size),
+    json_object_number("hidden_size", cell->hidden_size),
+    json_object_number("offset", cell->offset),
+    json_object_number_string("learning_rate", cell->learning_rate)
   };
   int size = sizeof(properties) / sizeof(properties[0]);
   // Add JSON properties to the JSON cell.
@@ -126,7 +126,7 @@ static struct json *_lstm_serialize_timestamp(struct LSTMCellTimestamp *timestam
   }
   // Define JSON properties.
   struct json *properties[] = {
-    json_object_number("id", (double)timestamp->id),
+    json_object_number("id", timestamp->id),
     vector_serialize_to_json_object("in_h", timestamp->in_h),
     vector_serialize_to_json_object("in_c", timestamp->in_c),
     vector_serialize_to_json_object("out_h", timestamp->out_h),
@@ -218,32 +218,36 @@ static int _lstm_serialize_timestamps(struct LSTMCell *cell, struct json *jcell)
  *   A pointer to the LSTMCell structure to be converted into a JSON object.
  *
  * @return struct json*
- *   Returns the JSON object representing the LSTMCell. Returns NULL if any part of the 
+ *   Returns the JSON object representing the LSTMCell. Returns NULL if any part of the
  *   conversion process fails.
  */
 static struct json *_convert_lstm_cell_to_json_object(struct LSTMCell *cell) {
-    // Create the JSON object for the LSTM cell.
-    struct json *json_cell = json_object("LSTMCell", NULL);
-    if (json_cell == NULL) {
-        return NULL;
-    }
-    // Serialize properties of the LSTM cell to the JSON object.
-    if (_lstm_serialize_properties(cell, json_cell) == 1) {
-        json_destroy(json_cell);
-        return NULL;
-    }
-    // Serialize trainable params of the LSTM cell to the JSON object.
-    if (_lstm_serialize_trainable_params(cell, json_cell) == 1) {
-        json_destroy(json_cell);
-        return NULL;
-    }
-    // Serialize timestamps of the LSTM cell to the JSON object.
-    if (_lstm_serialize_timestamps(cell, json_cell) == 1) {
-        json_destroy(json_cell);
-        return NULL;
-    }
-    // Return the JSON cell representation.
-    return json_cell;
+  // Validate input parameters.
+  if (cell == NULL) {
+    return NULL;
+  }
+  // Create the JSON object for the LSTM cell.
+  struct json *json_cell = json_object("LSTMCell", NULL);
+  if (json_cell == NULL) {
+    return NULL;
+  }
+  // Serialize properties of the LSTM cell to the JSON object.
+  if (_lstm_serialize_properties(cell, json_cell) == 1) {
+    json_destroy(json_cell);
+    return NULL;
+  }
+  // Serialize trainable params of the LSTM cell to the JSON object.
+  if (_lstm_serialize_trainable_params(cell, json_cell) == 1) {
+    json_destroy(json_cell);
+    return NULL;
+  }
+  // Serialize timestamps of the LSTM cell to the JSON object.
+  if (_lstm_serialize_timestamps(cell, json_cell) == 1) {
+    json_destroy(json_cell);
+    return NULL;
+  }
+  // Return the JSON cell representation.
+  return json_cell;
 }
 
 /**
@@ -253,7 +257,7 @@ char *lstm_serialize(struct LSTMCell *cell) {
   // Convert the LSTMCell object to a JSON object.
   struct json *json_cell = _convert_lstm_cell_to_json_object(cell);
   if (json_cell == NULL) {
-      return NULL;
+    return NULL;
   }
   // Encode the JSON object.
   char *data = json_encode(json_cell);
