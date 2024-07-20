@@ -209,28 +209,51 @@ static int _lstm_serialize_timestamps(struct LSTMCell *cell, struct json *jcell)
 }
 
 /**
+ * Converts an LSTMCell object into a JSON object.
+ *
+ * This function combines the serialized properties, trainable parameters, and timestamps
+ * of an LSTMCell into a single JSON object.
+ *
+ * @param struct LSTMCell *cell
+ *   A pointer to the LSTMCell structure to be converted into a JSON object.
+ *
+ * @return struct json*
+ *   Returns the JSON object representing the LSTMCell. Returns NULL if any part of the 
+ *   conversion process fails.
+ */
+static struct json *_convert_lstm_cell_to_json_object(struct LSTMCell *cell) {
+    // Create the JSON object for the LSTM cell.
+    struct json *json_cell = json_object("LSTMCell", NULL);
+    if (json_cell == NULL) {
+        return NULL;
+    }
+    // Serialize properties of the LSTM cell to the JSON object.
+    if (_lstm_serialize_properties(cell, json_cell) == 1) {
+        json_destroy(json_cell);
+        return NULL;
+    }
+    // Serialize trainable params of the LSTM cell to the JSON object.
+    if (_lstm_serialize_trainable_params(cell, json_cell) == 1) {
+        json_destroy(json_cell);
+        return NULL;
+    }
+    // Serialize timestamps of the LSTM cell to the JSON object.
+    if (_lstm_serialize_timestamps(cell, json_cell) == 1) {
+        json_destroy(json_cell);
+        return NULL;
+    }
+    // Return the JSON cell representation.
+    return json_cell;
+}
+
+/**
  * {@inheritdoc}
  */
 char *lstm_serialize(struct LSTMCell *cell) {
-  // Set the cell.
-  struct json *json_cell = json_object("LSTMCell", NULL);
+  // Convert the LSTMCell object to a JSON object.
+  struct json *json_cell = _convert_lstm_cell_to_json_object(cell);
   if (json_cell == NULL) {
-    return NULL;
-  }
-  // Serializes properties of the LSTM cell to the JSON object.
-  if (_lstm_serialize_properties(cell, json_cell) == 1) {
-    json_destroy(json_cell);
-    return NULL;
-  }
-  // Serializes trainable params of the LSTM cell to the JSON object.
-  if (_lstm_serialize_trainable_params(cell, json_cell) == 1) {
-    json_destroy(json_cell);
-    return NULL;
-  }
-  // Serializes timestamp of the LSTM cell to the JSON object.
-  if (_lstm_serialize_timestamps(cell, json_cell) == 1) {
-    json_destroy(json_cell);
-    return NULL;
+      return NULL;
   }
   // Encode the JSON object.
   char *data = json_encode(json_cell);
