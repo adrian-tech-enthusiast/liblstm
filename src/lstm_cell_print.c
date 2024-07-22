@@ -7,10 +7,13 @@
  */
 void lstm_cell_print(struct LSTMCell *cell) {
   printf("LSTM Cell: \n");
+  printf("- Units: [%d]\n", cell->units);
   printf("- Input Size: [%d]\n", cell->input_size);
   printf("- Output Size: [%d]\n", cell->output_size);
   printf("- Hidden Size: [%d]\n", cell->hidden_size);
   printf("- Cell State Size: [%d]\n", cell->cell_state_size);
+  printf("- Offset: [%d]\n", cell->offset);
+  printf("- Learning Rate: [%.13Lf]\n", cell->learning_rate);
 
   // Print the cell trainable parameters.
   struct LSTMCellTrainableParams *params = cell->params;

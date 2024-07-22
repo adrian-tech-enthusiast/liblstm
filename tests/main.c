@@ -3,6 +3,107 @@
 #include "../include/lstm.h"
 
 /**
+ * Creates and configures an LSTM cell object.
+ *
+ * @return struct LSTMCell*
+ *   Returns a pointer to the created and configured LSTM cell object.
+ */
+static struct LSTMCell *create_and_configure_lstm_cell() {
+  // Configure parameters.
+  int units = 1;
+  int input_size = 3;
+  int output_size = 3;
+  int hidden_size = 2;
+  int cell_state_size = 2;
+  long double learning_rate = 0.00001;
+  // Create the LSTM cell object.
+  return lstm_cell_create(units, input_size, output_size, cell_state_size, hidden_size, learning_rate);
+}
+
+/**
+ * Tests the training of an LSTM cell.
+ *
+ * @param struct LSTMCell *cell
+ *   Pointer to the LSTM cell to be trained.
+ */
+static void test_lstm_training(struct LSTMCell *cell) {
+  // Prepare the input set.
+  struct vector **x = vector_create_multiple(cell->units);
+  // First input is {1, 0, 0}
+  x[0] = vector_create(cell->input_size);
+  vector_setl(x[0], 0, 1);
+  vector_setl(x[0], 1, 0);
+  vector_setl(x[0], 2, 0);
+  // Prepare the output set.
+  struct vector **y = vector_create_multiple(cell->units);
+  // First output is {0, 1, 0}
+  y[0] = vector_create(cell->input_size);
+  vector_setl(y[0], 0, 0);
+  vector_setl(y[0], 1, 1);
+  vector_setl(y[0], 2, 0);
+  // Set the Initial Hidden State values: {1, 0}
+  struct vector *h_prev = vector_create(cell->hidden_size);
+  vector_setl(h_prev, 0, 1);
+  vector_setl(h_prev, 1, 0);
+  // Set the Initial Cell State values: {0, 0}
+  struct vector *c_prev = vector_create(cell->cell_state_size);
+  vector_setl(c_prev, 0, 0);
+  vector_setl(c_prev, 1, 0);
+  // Initialize the cell state.
+  lstm_cell_init(cell, h_prev, c_prev);
+  // Train the LSTM Cell.
+  struct LSTMCellTrainingResult *training_result = lstm_cell_train(cell, x, y);
+  if (training_result != NULL) {
+    printf("For Single Batch:\n");
+    printf("Loss       = %.10Lf\n", training_result->loss);
+    printf("Perplexity = %.10Lf\n", training_result->perplexity);
+    printf("Accuracy   = %.10Lf\n", training_result->accuracy);
+  }
+  // Release memory.
+  lstm_cell_training_result_destroy(training_result);
+  vector_destroy_multiple(x, cell->units);
+  vector_destroy_multiple(y, cell->units);
+  vector_destroy(h_prev);
+  vector_destroy(c_prev);
+}
+
+/**
+ * Tests the serialization of an LSTM cell.
+ *
+ * @param struct LSTMCell *cell
+ *   Pointer to the LSTM cell to be serialized.
+ */
+static void test_lstm_serialization(struct LSTMCell *cell) {
+  // Print the current state of the LSMT cell.
+  printf("---------------------- [LSMT Cell Current State] ----------------------\n");
+  lstm_cell_print(cell);
+  printf("---------------------- [LSMT Cell Current State] ----------------------\n");
+  // Serialize the LSTM cell.
+  char *lstm_serialized = lstm_serialize(cell);
+  if (lstm_serialized == NULL) {
+    printf("---------------------- [LSMT Cell Serialized - Failed] ----------------------\n");
+    return;
+  }
+  printf("---------------------- [LSMT Cell Serialized] ----------------------\n");
+  printf("%s\n", lstm_serialized);
+  printf("---------------------- [LSMT Cell Serialized] ----------------------\n");
+  // Unserialize the JSON string.
+  struct LSTMCell *cell_unserialized = lstm_unserialize(lstm_serialized);
+  if (cell_unserialized == NULL) {
+    free(lstm_serialized);
+    printf("---------------------- [LSMT Cell Unserialized - Failed] ----------------------\n");
+    return;
+  }
+  // Print the LSMT cell unserialized .
+  printf("---------------------- [LSMT Cell Unserialized] ----------------------\n");
+  lstm_cell_print(cell_unserialized);
+  printf("---------------------- [LSMT Cell Unserialized] ----------------------\n");
+  // Free memory.
+  free(lstm_serialized);
+  lstm_cell_destroy(cell_unserialized);
+}
+
+/**
  * Main controller function.
  *
  * @param int argc
@@ -14,60 +115,13 @@
  *   The constant that represent the exit status.
  */
 int main(int argc, char const *argv[]) {
-  // Create a single LSTM cell object.
-  int units = 1;
-  int input_size = 3;
-  int output_size = 3;
-  int hidden_size = 2;
-  int cell_state_size = 2;
-  long double learning_rate = 0.00001;
-  struct LSTMCell *cell = lstm_cell_create(units, input_size, output_size, cell_state_size, hidden_size, learning_rate);
-  // Preparte the input set.
-  struct vector **x = vector_create_multiple(units);
-  // First input is {1, 0, 0}
-  x[0] = vector_create(input_size);
-  vector_setl(x[0], 0, 1);
-  vector_setl(x[0], 1, 0);
-  vector_setl(x[0], 2, 0);
-  // Prepare the output set.
-  struct vector **y = vector_create_multiple(units);
-  // First input is {0, 1, 0}
-  y[0] = vector_create(input_size);
-  vector_setl(y[0], 0, 0);
-  vector_setl(y[0], 1, 1);
-  vector_setl(y[0], 2, 0);
-  // Set the Inital Cell State values: {1, 0}.
-  struct vector *h_prev = vector_create(hidden_size);
-  vector_setl(h_prev, 0, 1);
-  vector_setl(h_prev, 1, 0);
-  // Set the Inital Hidden State values: {0, 0}.
-  struct vector *c_prev = vector_create(cell_state_size);
-  vector_setl(c_prev, 0, 0);
-  vector_setl(c_prev, 1, 0);
-  // Set initial state values.
-  lstm_cell_init(cell, h_prev, c_prev);
-  // Train the LSTM Cell.
-  struct LSTMCellTrainingResult *training_result = lstm_cell_train(cell, x, y);
-  if (training_result != NULL) {
-    printf("For Single Batch:\n");
-    printf("Loss       = %.10Lf\n", training_result->loss);
-    printf("Perplexity = %.10Lf\n", training_result->perplexity);
-    printf("Accuracy   = %.10Lf\n", training_result->accuracy);
-  }
-  // Print the LSTM cell.
-  char *lstm_serialized = lstm_serialize(cell);
-  if (lstm_serialized != NULL) {
-    printf("---------------------------------\n");
-    printf("%s\n", lstm_serialized);
-    printf("---------------------------------\n");
-    free(lstm_serialized);
-  }
+  // Create and configure the LSTM cell.
+  struct LSTMCell *cell = create_and_configure_lstm_cell();
+  // Test LSTM training.
+  test_lstm_training(cell);
+  // Test LSTM serialization.
+  test_lstm_serialization(cell);
   // Release memory.
-  lstm_cell_training_result_destroy(training_result);
-  vector_destroy_multiple(x, units);
-  vector_destroy_multiple(y, units);
-  vector_destroy(h_prev);
-  vector_destroy(c_prev);
   lstm_cell_destroy(cell);
   // Return success response.
   return 0;

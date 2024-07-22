@@ -78,6 +78,10 @@ int lstm_cell_timestamps_init(struct LSTMCell *cell) {
  * {@inheritdoc}
  */
 void lstm_cell_timestamps_destroy(struct LSTMCell *cell) {
+  if (cell->timestamps == NULL) {
+    // Uninitialized Cell timestamps.
+    return;
+  }
   lstm_cell_timestamps_rewind(cell);
   struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_current(cell);
   while (timestamp != NULL) {
