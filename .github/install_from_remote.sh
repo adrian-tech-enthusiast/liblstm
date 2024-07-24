@@ -29,6 +29,9 @@ install_dependencies_from_remote() {
 
    # Install 'libjson' library dependency locally from remote(Github repo).
    install_library_from_remote "adrian-tech-enthusiast" "libjson" "v1.1.0" "libjson.so" "json.h";
+
+   # Install 'libmatrixmath_serializer' library dependency locally from remote(Github repo).
+   install_library_from_remote "adrian-tech-enthusiast" "libmatrixmath_serializer" "v1.0.0" "libmatrixmath_serializer.so" "matrixmath_serializer.h";
 }
 
 # Call the function.
