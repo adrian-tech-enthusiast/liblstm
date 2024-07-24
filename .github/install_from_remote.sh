@@ -16,19 +16,19 @@ source "$SCRIPT_DIR/helper.sh";
 # Ensure that library dependencies are installed on the local system.
 install_dependencies_from_remote() {
    # Install 'libmatrixmath' library dependency locally from remote(Github repo).
-   install_library_from_remote "adrian-tech-enthusiast" "libmatrixmath" "v1.1.0" "libmatrixmath.so" "matrixmath.h";
+   install_library_from_remote "adrian-tech-enthusiast" "libmatrixmath" "v1.1.5" "libmatrixmath.so" "matrixmath.h";
 
    # Install 'libactivation' library dependency locally from remote(Github repo).
-   install_library_from_remote "adrian-tech-enthusiast" "libactivation" "v1.0.1" "libactivation.so" "activation.h";
+   install_library_from_remote "adrian-tech-enthusiast" "libactivation" "v1.0.2" "libactivation.so" "activation.h";
 
    # Install 'libstr' library dependency locally from remote(Github repo).
-   install_library_from_remote "adrian-tech-enthusiast" "libstr" "v1.0.1" "libstr.so" "strutils.h";
+   install_library_from_remote "adrian-tech-enthusiast" "libstr" "v1.1.0" "libstr.so" "strutils.h";
 
    # Install 'libfile' library dependency locally from remote(Github repo).
-   install_library_from_remote "adrian-tech-enthusiast" "libfile" "v1.0.0" "libfile.so" "filehelper.h";
+   install_library_from_remote "adrian-tech-enthusiast" "libfile" "v1.0.1" "libfile.so" "filehelper.h";
 
    # Install 'libjson' library dependency locally from remote(Github repo).
-   install_library_from_remote "adrian-tech-enthusiast" "libjson" "v1.0.0" "libjson.so" "json.h";
+   install_library_from_remote "adrian-tech-enthusiast" "libjson" "v1.1.0" "libjson.so" "json.h";
 }
 
 # Call the function.

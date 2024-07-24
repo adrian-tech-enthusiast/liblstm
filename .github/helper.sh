@@ -21,6 +21,7 @@
 # - remove_precompiled_headers: Removes precompiled header files from a specified directory.
 # - clean_project_precompiled_headers: Cleans precompiled header files from the project directories.
 # - ensure_sudo: Ensures the script or function is run with sudo privileges.
+# - build_project: Orchestrates the entire build process for the project.
 
 # Function to get the list of code files to compile.
 #
@@ -33,10 +34,19 @@
 # Usage:
 #   files_to_compile=$(get_files_to_compile "$SEARCH_PATHS");
 get_files_to_compile() {
+  # Get the arguments.
   local code_search_paths=$1;
-  local header_files=$(find $code_search_paths -maxdepth 3 -type f -name "*.h" ! -path '*/\.*' | sort);
-  local source_files=$(find $code_search_paths -maxdepth 3 -type f -name "*.c" ! -path '*/\.*' | sort);
-  echo "$header_files $source_files";
+  local header_files=""
+  local source_files=""
+  # Search headers and source files.
+  for dir in $code_search_paths; do
+    if [ -d "$dir" ]; then
+      header_files="$header_files $(find $dir -maxdepth 3 -type f -name "*.h" ! -path '*/\.*' | sort)"
+      source_files="$source_files $(find $dir -maxdepth 3 -type f -name "*.c" ! -path '*/\.*' | sort)"
+    fi
+  done
+  # Return the list of files to compile using 'xargs' to clean up the output and remove any extra spaces.
+  echo "$header_files $source_files" | xargs;
 }
 
 # Function to clean up a directory.
@@ -200,6 +210,11 @@ install_library_from_local() {
     echo "Installing $library_name library into '/usr/local/lib/'..."
     # Install the library.
     cp "$file" /usr/local/lib/;
+    # Check if the file was successfully copied.
+    if [[ ! -f "/usr/local/lib/$library_name" ]]; then
+      echo "Error: Failed to install $library_name library."
+      exit 1
+    fi
   done
 
   # Install header files to /usr/local/include.
@@ -209,6 +224,11 @@ install_library_from_local() {
     header_name=$(basename "$file");
     echo "Installing $header_name header into '/usr/local/include/'..."
     cp "$file" /usr/local/include/;
+    # Check if the file was successfully copied.
+    if [[ ! -f "/usr/local/include/$header_name" ]]; then
+      echo "Error: Failed to install $header_name header."
+      exit 1
+    fi
   done
 }
 
@@ -251,10 +271,8 @@ install_library_from_remote() {
 
   # Download the shared library.
   echo "Downloading $library_name";
-  if curl -L "$lib_url" -o "$temp_lib_path"; then
+  if curl -L -f "$lib_url" -o "$temp_lib_path"; then
     mv "$temp_lib_path" "$lib_dest_path";
-    ldconfig;
-    ldconfig -p | grep "${library_name%.so}";
   else
     echo "Error: Failed to download $library_name";
     rm -f "$temp_lib_path";
@@ -263,14 +281,16 @@ install_library_from_remote() {
 
   # Download the header file.
   echo "Downloading $header_name";
-  if curl -L "$header_url" -o "$temp_header_path"; then
+  if curl -L -f "$header_url" -o "$temp_header_path"; then
     mv "$temp_header_path" "$header_dest_path";
   else
     echo "Error: Failed to download $header_name";
     rm -f "$temp_header_path";
     exit 1;
   fi
-
+  # Cler the loader cache.
+  ldconfig;
+  ldconfig -p | grep "${library_name%.so}";
   # Cleanup temporary files.
   rm -f "$temp_lib_path" "$temp_header_path";
 }
@@ -318,4 +338,56 @@ clean_project_precompiled_headers() {
   remove_precompiled_headers "$project_path/src";
   remove_precompiled_headers "$project_path/include";
   remove_precompiled_headers "$project_path/tests";
+}
+
+# Function to build the project.
+#
+# Arguments:
+#   $1: Base name for the project.
+#   $2: Root path of the project.
+#   $3: Dependencies for tests.
+#   $4: Dependencies for libraries.
+#   $5: The project namespace.
+#
+# Usage:
+#   build_project "project_base_name" "/path/to/project" "test_dependencies" "library_dependencies" "namespace";
+build_project() {
+  # Get arguments.
+  local base_name="$1"; # Base name for the project.
+  local project_path="$2"; # Root path of the project.
+  local test_dependencies="$3"; # Dependencies for tests.
+  local library_dependencies="$4"; # Dependencies for libraries.
+  local project_namespace="$5"; # The project namespace.
+
+  # Search paths for library and test code.
+  local library_code_search_paths="$project_path/include $project_path/src/$project_namespace";
+  local test_code_search_paths="$library_code_search_paths $project_path/tests/$project_namespace";
+
+  # Build paths.
+  local base_build_path="$project_path/build/$project_namespace";
+  local library_build_path="$base_build_path/library";
+  local test_build_path="$base_build_path/test";
+
+  # Output paths.
+  local bin_path="$project_path/bin";
+  local app_name="$base_name.app";
+
+  # Clean up build directory before start the build.
+  clean_directory "$base_build_path";
+
+  # Build the main app.
+  local app_files_to_compile;
+  app_files_to_compile=$(get_files_to_compile "$test_code_search_paths");
+  build_app "$app_files_to_compile" $test_build_path $app_name "$test_dependencies" $bin_path;
+
+  # Create shared and static libraries.
+  local library_files_to_compile;
+  library_files_to_compile=$(get_files_to_compile "$library_code_search_paths");
+  create_libraries "$library_files_to_compile" $library_build_path $base_name "$library_dependencies" $bin_path;
+
+  # Clean precompiled header files from the project directories.
+  clean_project_precompiled_headers "$project_path" > /dev/null;
+
+  # Test the APP execution.
+  "$bin_path/$app_name";
 }
