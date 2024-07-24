@@ -30,7 +30,7 @@ SCRIPT_DIR=$(dirname "$(readlink -f "$0")");
 source "$SCRIPT_DIR/helper.sh";
 
 # Global Settings.
-BASE_NAME='libjson';   # Base name for the project.
+BASE_NAME='liblstm';   # Base name for the project.
 PROJECT_PATH=$(pwd);   # Root path of the project.
 
 # Dependencies for tests and library (add as needed).
