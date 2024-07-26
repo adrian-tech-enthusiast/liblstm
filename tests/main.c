@@ -10,7 +10,7 @@
  */
 static struct LSTMCell *create_and_configure_lstm_cell() {
   // Configure parameters.
-  int units = 1;
+  int units = 2;
   int input_size = 3;
   int output_size = 3;
   int hidden_size = 2;
@@ -29,18 +29,22 @@ static struct LSTMCell *create_and_configure_lstm_cell() {
 static void test_lstm_training(struct LSTMCell *cell) {
   // Prepare the input set.
   struct vector **x = vector_create_multiple(cell->units);
-  // First input is {1, 0, 0}
-  x[0] = vector_create(cell->input_size);
-  vector_setl(x[0], 0, 1);
-  vector_setl(x[0], 1, 0);
-  vector_setl(x[0], 2, 0);
+  for (size_t i = 0; i < cell->units; i++) {
+    // First input is {1, 0, 0}
+    x[i] = vector_create(cell->input_size);
+    vector_setl(x[i], 0, 1);
+    vector_setl(x[i], 1, 0);
+    vector_setl(x[i], 2, 0);
+  }
   // Prepare the output set.
   struct vector **y = vector_create_multiple(cell->units);
-  // First output is {0, 1, 0}
-  y[0] = vector_create(cell->input_size);
-  vector_setl(y[0], 0, 0);
-  vector_setl(y[0], 1, 1);
-  vector_setl(y[0], 2, 0);
+  for (size_t i = 0; i < cell->units; i++) {
+    // First output is {0, 1, 0}
+    y[i] = vector_create(cell->input_size);
+    vector_setl(y[i], 0, 0);
+    vector_setl(y[i], 1, 1);
+    vector_setl(y[i], 2, 0);
+  }
   // Set the Initial Hidden State values: {1, 0}
   struct vector *h_prev = vector_create(cell->hidden_size);
   vector_setl(h_prev, 0, 1);

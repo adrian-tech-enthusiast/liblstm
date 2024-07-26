@@ -31,36 +31,57 @@ struct LSTMCellTimestamp *lstm_cell_timestamp_create(int id) {
  */
 void lstm_cell_timestamp_destroy(struct LSTMCellTimestamp *timestamp) {
   if (timestamp == NULL) {
-    // Uninitialized Cell timestamp object.
+    // The LSTMCellTimestamp object is not initialized.
     return;
   }
-  // Releases memory for the cell and hidden states.
+  // Free the input hidden state vector.
   vector_destroy(timestamp->in_h);
+  timestamp->in_h = NULL;
+  // Free the input cell state vector.
   vector_destroy(timestamp->in_c);
+  timestamp->in_c = NULL;
+  // Free the output hidden state vector.
   vector_destroy(timestamp->out_h);
+  timestamp->out_h = NULL;
+  // Free the output cell state vector.
   vector_destroy(timestamp->out_c);
+  timestamp->out_c = NULL;
+  // Free the output vector.
   vector_destroy(timestamp->output);
+  timestamp->output = NULL;
+  // Free the forget gate cache vector.
   vector_destroy(timestamp->cache_f);
+  timestamp->cache_f = NULL;
+  // Free the input gate cache vector.
   vector_destroy(timestamp->cache_i);
+  timestamp->cache_i = NULL;
+  // Free the cell state cache vector.
   vector_destroy(timestamp->cache_c);
+  timestamp->cache_c = NULL;
+  // Free the output gate cache vector.
   vector_destroy(timestamp->cache_o);
+  timestamp->cache_o = NULL;
+  // Free the input cache vector.
   vector_destroy(timestamp->cache_x);
-  // Releases the specified block of memory booked for the base cell timestamp.
+  timestamp->cache_x = NULL;
+  // Free the LSTMCellTimestamp object itself.
   free(timestamp);
-  timestamp = NULL;
 }
 
 /**
  * {@inheritdoc}
  */
 int lstm_cell_timestamps_init(struct LSTMCell *cell) {
+  if (cell == NULL || cell->units <= 0) {
+    return 1;
+  }
   // Allocate memory for the expected timestamps.
   size_t timestamps_size = sizeof(struct LSTMCellTimestamp *) * cell->units;
   cell->timestamps = (struct LSTMCellTimestamp **)malloc(timestamps_size);
   if (cell->timestamps == NULL) {
     return 1;
   }
-  // Init LSTM cell timestamps properties.
+  // Initialize LSTM cell timestamps properties.
   for (size_t i = 0; i < cell->units; i++) {
     cell->timestamps[i] = lstm_cell_timestamp_create(i);
     if (cell->timestamps[i] == NULL) {
@@ -78,7 +99,7 @@ int lstm_cell_timestamps_init(struct LSTMCell *cell) {
  * {@inheritdoc}
  */
 void lstm_cell_timestamps_destroy(struct LSTMCell *cell) {
-  if (cell->timestamps == NULL) {
+  if (cell == NULL || cell->timestamps == NULL) {
     // Uninitialized Cell timestamps.
     return;
   }
@@ -87,6 +108,7 @@ void lstm_cell_timestamps_destroy(struct LSTMCell *cell) {
   while (timestamp != NULL) {
     // Destroy current timestamp.
     lstm_cell_timestamp_destroy(timestamp);
+    cell->timestamps[cell->offset] = NULL;
     // Move the cursor forward.
     lstm_cell_timestamps_next(cell);
     timestamp = lstm_cell_timestamps_current(cell);
@@ -99,31 +121,41 @@ void lstm_cell_timestamps_destroy(struct LSTMCell *cell) {
  * {@inheritdoc}
  */
 void lstm_cell_timestamps_rewind(struct LSTMCell *cell) {
-  cell->offset = 0;
+  if (cell != NULL) {
+    cell->offset = 0;
+  }
 }
 
 /**
  * {@inheritdoc}
  */
 void lstm_cell_timestamps_end(struct LSTMCell *cell) {
-  int key_last = cell->units - 1;
-  cell->offset = key_last;
+  // Validate input.
+  if (cell == NULL || cell->units <= 0) {
+    return;
+  }
+  cell->offset = cell->units - 1;
 }
 
 /**
  * {@inheritdoc}
  */
 struct LSTMCellTimestamp *lstm_cell_timestamps_current(struct LSTMCell *cell) {
-  if (lstm_cell_timestamps_valid(cell) == 0) {
-    return cell->timestamps[cell->offset];
+  // Validate input.
+  if (cell == NULL || lstm_cell_timestamps_valid(cell) != 0) {
+    return NULL;
   }
-  return NULL;
+  return cell->timestamps[cell->offset];
 }
 
 /**
  * {@inheritdoc}
  */
 void lstm_cell_timestamps_next(struct LSTMCell *cell) {
+  // Validate input.
+  if (cell == NULL || cell->offset >= cell->units) {
+    return;
+  }
   cell->offset += 1;
 }
 
@@ -131,6 +163,10 @@ void lstm_cell_timestamps_next(struct LSTMCell *cell) {
  * {@inheritdoc}
  */
 void lstm_cell_timestamps_prev(struct LSTMCell *cell) {
+  // Validate input.
+  if (cell == NULL) {
+    return;
+  }
   cell->offset -= 1;
 }
 
@@ -138,7 +174,9 @@ void lstm_cell_timestamps_prev(struct LSTMCell *cell) {
  * {@inheritdoc}
  */
 int lstm_cell_timestamps_valid(struct LSTMCell *cell) {
-  int key_first = 0;
-  int key_last = cell->units - 1;
-  return (cell->offset >= key_first && cell->offset <= key_last) ? 0 : 1;
+  // Validate input.
+  if (cell == NULL) {
+    return 1;
+  }
+  return (cell->offset >= 0 && cell->offset < cell->units) ? 0 : 1;
 }

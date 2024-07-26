@@ -55,18 +55,28 @@ void lstm_cell_trainable_params_destroy(struct LSTMCellTrainableParams *params) 
   // 1. Forget Gate.
   matrix_destroy(params->w_f);
   vector_destroy(params->b_f);
+  params->w_f = NULL;
+  params->b_f = NULL;
   // 2. Input Gate.
   matrix_destroy(params->w_i);
   vector_destroy(params->b_i);
+  params->w_i = NULL;
+  params->b_i = NULL;
   // 3. Candidate Gate.
   matrix_destroy(params->w_c);
   vector_destroy(params->b_c);
+  params->w_c = NULL;
+  params->b_c = NULL;
   // 4. Output Gate.
   matrix_destroy(params->w_o);
   vector_destroy(params->b_o);
+  params->w_o = NULL;
+  params->b_o = NULL;
   // 5. Cell Output.
   matrix_destroy(params->w_y);
   vector_destroy(params->b_y);
+  params->w_y = NULL;
+  params->b_y = NULL;
   // Releases the specified block of memory booked for the base params.
   free(params);
   params = NULL;
