@@ -52,6 +52,7 @@ void lstm_cell_destroy(struct LSTMCell *cell) {
   }
   // Release memory for trainable params.
   lstm_cell_trainable_params_destroy(cell->params);
+  cell->params = NULL;
   // Release memory for timestamps.
   lstm_cell_timestamps_destroy(cell);
   // Releases the specified block of memory booked for the base cell.
@@ -63,15 +64,12 @@ void lstm_cell_destroy(struct LSTMCell *cell) {
  * {@inheritdoc}
  */
 int lstm_cell_init(struct LSTMCell *cell, const struct vector *in_h, const struct vector *in_c) {
-  if (lstm_cell_timestamps_init(cell) == NULL) {
+  struct LSTMCellTimestamp *first_timestamp = lstm_cell_timestamps_init(cell);
+  if (first_timestamp == NULL) {
     return 1;
   }
-  struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_current(cell);
-  if (timestamp == NULL) {
-    return 1;
-  }
-  timestamp->in_h = vector_clone((struct vector *) in_h);
-  timestamp->in_c = vector_clone((struct vector *) in_c);
+  first_timestamp->in_h = vector_clone((struct vector *)in_h);
+  first_timestamp->in_c = vector_clone((struct vector *)in_c);
   return 0;
 }
 
@@ -128,8 +126,8 @@ int lstm_cell_forward(struct LSTMCell *cell, struct vector *input) {
   // Move the cell timestamp cursor forward.
   struct LSTMCellTimestamp *next_timestamp = lstm_cell_timestamps_next(cell);
   if (next_timestamp != NULL) {
-    next_timestamp->in_h = h_next;
-    next_timestamp->in_c = c_next;
+    next_timestamp->in_h = vector_clone(h_next);
+    next_timestamp->in_c = vector_clone(c_next);
   }
   // Return success response.
   return 0;
@@ -242,6 +240,7 @@ void lstm_cell_update_trainable_params(struct LSTMCell *cell, struct LSTMCellTra
 struct LSTMCellTrainingResult *lstm_cell_train(struct LSTMCell *cell, struct vector **inputs, struct vector **outputs) {
   // 1. Forward Propagation: The input data is passed through the network,
   // layer by layer, to produce an output.
+  lstm_cell_timestamps_reset(cell);
   for (size_t i = 0; i < cell->units; i++) {
     if (lstm_cell_forward(cell, inputs[i]) == 1) {
       return NULL;

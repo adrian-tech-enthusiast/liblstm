@@ -2,6 +2,7 @@
 #include <json.h>
 #include <matrixmath_serializer.h>
 #include "../include/lstm.h"
+#include "lstm_cell_timestamp.h"
 
 /**
  * Serializes properties of an LSTM cell to a JSON object.
@@ -180,12 +181,11 @@ static int _lstm_serialize_timestamps(struct LSTMCell *cell, struct json *jcell)
   if (jarray == NULL) {
     return 1;
   }
-  // Serialize each timestamp and add it to the JSON array.
-  for (int i = 0; i < cell->units; ++i) {
-    struct LSTMCellTimestamp *timestamp = cell->timestamps[i];
-    if (timestamp == NULL) {
-      continue;
-    }
+
+  // Rewind the iterator to the beginning of the timestamp array.
+  struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_reset(cell);
+  // Iterate through all timestamps and serialize each one.
+  while (timestamp != NULL) {
     // Serialize the current timestamp.
     struct json *jtimestamp = _lstm_serialize_timestamp(timestamp);
     // Serialize the current timestamp.
@@ -195,6 +195,8 @@ static int _lstm_serialize_timestamps(struct LSTMCell *cell, struct json *jcell)
     }
     // Add the serialized timestamp object to the timestamps array.
     json_push(jarray, jtimestamp);
+    // Move the iterator to the next timestamp.
+    timestamp = lstm_cell_timestamps_next(cell);
   }
   // Create the JSON object for the timestamps property.
   struct json *jtimestamps = json_object("timestamps", jarray);
@@ -263,6 +265,6 @@ char *lstm_serialize(struct LSTMCell *cell) {
   char *data = json_encode(json_cell);
   // Free the memory.
   json_destroy(json_cell);
-  // Return the serialize data.
+  // Return the serialized cell.
   return data;
 }
