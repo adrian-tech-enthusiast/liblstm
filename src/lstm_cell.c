@@ -63,7 +63,7 @@ void lstm_cell_destroy(struct LSTMCell *cell) {
  * {@inheritdoc}
  */
 int lstm_cell_init(struct LSTMCell *cell, const struct vector *in_h, const struct vector *in_c) {
-  if (lstm_cell_timestamps_init(cell) == 1) {
+  if (lstm_cell_timestamps_init(cell) == NULL) {
     return 1;
   }
   struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_current(cell);
@@ -126,8 +126,7 @@ int lstm_cell_forward(struct LSTMCell *cell, struct vector *input) {
   timestamp->cache_o = o;
   timestamp->cache_x = concat;
   // Move the cell timestamp cursor forward.
-  lstm_cell_timestamps_next(cell);
-  struct LSTMCellTimestamp *next_timestamp = lstm_cell_timestamps_current(cell);
+  struct LSTMCellTimestamp *next_timestamp = lstm_cell_timestamps_next(cell);
   if (next_timestamp != NULL) {
     next_timestamp->in_h = h_next;
     next_timestamp->in_c = c_next;
@@ -145,8 +144,7 @@ struct LSTMCellTrainableParams *lstm_cell_backward(struct LSTMCell *cell, struct
   // Initialize the gradients of the trainable parameters.
   struct LSTMCellTrainableParams *gradients = lstm_cell_trainable_params_create(cell, 0);
   // Iterate through the cell timestamps in reverse order and calculate the gradient at each timestamp.
-  lstm_cell_timestamps_end(cell);
-  struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_current(cell);
+  struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_end(cell);
   // Calculate and accumulate gradients.
   while (timestamp != NULL) {
     struct vector *expected_output = outputs[timestamp->id];
@@ -181,8 +179,7 @@ struct LSTMCellTrainableParams *lstm_cell_backward(struct LSTMCell *cell, struct
     struct vector *bc = lstm_cell_compute_gradient_bc(timestamp, params, expected_output);
     vector_add_dest(gradients->b_c, bc, gradients->b_c);
     // Move the cursor backward to the previous timestamp.
-    lstm_cell_timestamps_prev(cell);
-    timestamp = lstm_cell_timestamps_current(cell);
+    timestamp = lstm_cell_timestamps_prev(cell);
     // Release Memory.
     matrix_destroy(wy);
     vector_destroy(by);

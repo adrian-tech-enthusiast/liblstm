@@ -252,7 +252,7 @@ static int _lstm_unserialize_timestamps(struct json *json_cell, struct LSTMCell 
     return 0;
   }
   // Initialize the timestamps in the LSTMCell.
-  if (lstm_cell_timestamps_init(cell) == 1) {
+  if (lstm_cell_timestamps_init(cell) == NULL) {
     // Error: Initialization of timestamps failed.
     return 1;
   }
@@ -267,8 +267,7 @@ static int _lstm_unserialize_timestamps(struct json *json_cell, struct LSTMCell 
     }
     // Move to the next timestamp.
     jtimestamp = json_timestamps->next;
-    lstm_cell_timestamps_next(cell);
-    timestamp = lstm_cell_timestamps_current(cell);
+    timestamp = lstm_cell_timestamps_next(cell);
   }
   // Return Success Response.
   return 0;

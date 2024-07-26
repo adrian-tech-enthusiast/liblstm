@@ -67,8 +67,7 @@ struct LSTMCellTrainingResult *lstm_cell_training_result_compute(struct LSTMCell
   long double loss = 0;
   long double accuracy = 0;
   // Rewind timestamps to the beginning.
-  lstm_cell_timestamps_rewind(cell);
-  struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_current(cell);
+  struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_reset(cell);
   // Variables to hold expected and predicted outputs and their respective losses and accuracies.
   struct vector *expected_output, *predicted_output;
   long double timestamp_loss, timestamp_accuracy;
@@ -85,8 +84,7 @@ struct LSTMCellTrainingResult *lstm_cell_training_result_compute(struct LSTMCell
     // Add the timestamp loss to the overall accuracy.
     accuracy += timestamp_accuracy;
     // Move to the next timestamp.
-    lstm_cell_timestamps_next(cell);
-    timestamp = lstm_cell_timestamps_current(cell);
+    timestamp = lstm_cell_timestamps_next(cell);
   }
   // Compute the average loss.
   loss = loss / cell->units;
