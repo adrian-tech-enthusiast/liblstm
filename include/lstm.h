@@ -158,7 +158,7 @@ struct LSTMCell {
   int cell_state_size;
 
   /**
-   * The size of hidden state vector.
+   * The size of the hidden state vector.
    */
   int hidden_size;
 
@@ -168,7 +168,7 @@ struct LSTMCell {
   int offset;
 
   /**
-   * The the rate at which the model updates its parameters.
+   * The rate at which the model updates its parameters.
    */
   long double learning_rate;
 
@@ -251,27 +251,27 @@ void lstm_cell_destroy(struct LSTMCell *cell);
  * @param struct LSTMCell* cell
  *   The cell with the state values at the current timestamp.
  * @param const struct vector *in_h
- *   The initial hidden state for the LSTM cell(Input hidden state).
+ *   The initial hidden state for the LSTM cell (Input hidden state).
  * @param const struct vector *in_c
- *   The initial cell state for the LSTM cell(Input cell state).
+ *   The initial cell state for the LSTM cell (Input cell state).
  *
  * @return int
- *   Returns 0 if the init operation succeeded, otherwise 1.
+ *   Returns 0 if the initialization operation succeeded, otherwise 1.
  */
 int lstm_cell_init(struct LSTMCell *cell, const struct vector *in_h, const struct vector *in_c);
 
 /**
  * LSTM Cell forward pass (How information travels through an LSTM).
  *
- * @param struct LSTMCell* cell
+ * @param struct LSTMCell *cell
  *   The cell with the state values at the current timestamp.
- * @param struct vector *input
- *   The cell input at the current timestamp.
+ * @param struct vector **inputs
+ *   The inputs used during training.
  *
  * @return int
  *   Returns 0 if the forward operation succeeded, otherwise 1.
  */
-int lstm_cell_forward(struct LSTMCell *cell, struct vector *input);
+int lstm_cell_forward(struct LSTMCell *cell, struct vector **inputs);
 
 /**
  * LSTM Cell backward pass (How gradient information travels backwards through the LSTM).
@@ -384,7 +384,7 @@ struct LSTMCell *lstm_unserialize(char *data);
  * an LSTMCell object from its content.
  *
  * @param const char* filepath
- *   The filepath containing the LSTM cell object content
+ *   The filepath containing the LSTM cell object content.
  *
  * @return struct LSTMCell*
  *   A pointer to the LSTMCell object if successful, otherwise NULL.

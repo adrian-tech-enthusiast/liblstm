@@ -56,15 +56,20 @@ static void test_lstm_training(struct LSTMCell *cell) {
   // Initialize the cell state.
   lstm_cell_init(cell, h_prev, c_prev);
   // Train the LSTM Cell.
-  struct LSTMCellTrainingResult *training_result = lstm_cell_train(cell, x, y);
-  if (training_result != NULL) {
-    printf("For Single Batch:\n");
-    printf("Loss       = %.10Lf\n", training_result->loss);
-    printf("Perplexity = %.10Lf\n", training_result->perplexity);
-    printf("Accuracy   = %.10Lf\n", training_result->accuracy);
+  int epochs = 10;
+  for (int i = 0; i < epochs; i++) {
+    struct LSTMCellTrainingResult *training_result = lstm_cell_train(cell, x, y);
+    if (training_result != NULL) {
+      printf("---------------------------------------\n");
+      printf("Batch or epoch #%d:\n", (i + 1));
+      printf("Loss       = %.10Lf\n", training_result->loss);
+      printf("Perplexity = %.10Lf\n", training_result->perplexity);
+      printf("Accuracy   = %.10Lf\n", training_result->accuracy);
+      printf("---------------------------------------\n\n");
+    }
+    lstm_cell_training_result_destroy(training_result);
   }
   // Release memory.
-  lstm_cell_training_result_destroy(training_result);
   vector_destroy_multiple(x, cell->units);
   vector_destroy_multiple(y, cell->units);
   vector_destroy(h_prev);
