@@ -157,7 +157,7 @@ static void test_lstm_serialization(struct LSTMCell *cell) {
  * @return int
  *   Returns 0 on successful execution, or a non-zero value if an error occurs.
  */
-int main(int argc, char const *argv[]) {
+int main2(int argc, char const *argv[]) {
   // Create and configure the LSTM cell.
   struct LSTMCell *cell = create_and_configure_lstm_cell();
   // Test LSTM training.
