@@ -56,4 +56,31 @@ struct data_row *random_generate_addition_row(int min, int max);
  */
 struct dataset *random_generate_additions(int count, int min, int max);
 
+/**
+ * Generates a one-hot encoded dataset from randomly generated arithmetic additions.
+ *
+ * This function creates a dataset of randomly generated arithmetic additions, converts
+ * it into a string-based dataset, and then one-hot encodes the string representations.
+ *
+ * The steps involved include:
+ * 1. Generating a dataset of random integer additions.
+ * 2. Printing the generated integer dataset.
+ * 3. Converting the integer dataset into a string-based dataset.
+ * 4. Printing the string-based dataset.
+ * 5. Defining a set of tokens (digits 0-9, the plus sign '+', and a space ' ') used
+ *    for encoding.
+ * 6. Encoding the string dataset into an integer dataset based on the defined tokens.
+ * 7. Printing the encoded integer dataset.
+ * 8. One-hot encoding the integer dataset.
+ * 9. Cleaning up dynamically allocated memory.
+ *
+ * @param int count
+ *   The number of random arithmetic additions to generate in the dataset.
+ *
+ * @return struct dataset*
+ *   Returns a pointer to the one-hot encoded dataset. The caller is responsible for
+ *   freeing the memory allocated for this dataset using `dataset_destroy`.
+ */
+struct dataset *generate_arithmetic_operations_dataset(int count);
+
 #endif // ARITHMETIC_OPERATIONS_H

@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #include "arithmetic_operations.h"
 
@@ -97,4 +98,34 @@ struct dataset *random_generate_additions(int count, int min, int max) {
   }
   // Return the populated dataset containing the generated rows.
   return data;
+}
+
+/**
+ * {@inheritdoc}
+ */
+struct dataset *generate_arithmetic_operations_dataset(int count) {
+  // Generate a dataset with random additions.
+  int min = 10;
+  int max = 40;
+  struct dataset *int_dataset = random_generate_additions(count, min, max);
+  // Print the integer dataset.
+  dataset_print(int_dataset, &data_entry_print_int);
+  // Convert the integer dataset to a string dataset.
+  struct dataset *string_dataset = dataset_string_encode(int_dataset);
+  // Print the string dataset.
+  dataset_print(string_dataset, &data_entry_print_string);
+  // Define the list of supported tokens to prepare the array for one hot encoding..
+  char tokens[] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+', ' ', '\0'};
+  int tokens_size = strlen(tokens);
+  struct dataset *int_encoded_dataset = dataset_int_encode(string_dataset, tokens, tokens_size);
+  // Print the integer encoded dataset.
+  dataset_print(int_encoded_dataset, &data_entry_print_int);
+  // One hot encode
+  struct dataset *one_hot_encoded_dataset = dataset_one_hot_encode(int_encoded_dataset, tokens_size);
+  // Clean up memory.
+  dataset_destroy(int_dataset);
+  dataset_destroy(string_dataset);
+  dataset_destroy(int_encoded_dataset);
+  // Return the dataset.
+  return one_hot_encoded_dataset;
 }
