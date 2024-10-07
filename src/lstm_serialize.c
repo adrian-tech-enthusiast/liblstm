@@ -120,16 +120,41 @@ static struct json *_lstm_serialize_timestamp(struct LSTMCellTimestamp *timestam
   if (timestamp == NULL) {
     return NULL;
   }
-  // Define JSON properties.
+  // Create an empty JSON object to represent the timestamp.
   struct json *jtimestamp = json_empty_object();
   if (jtimestamp == NULL) {
+    // Allocation failure.
     return NULL;
   }
-  // Define JSON properties.
-  struct json *properties[] = {
+  // Define and serialize required properties.
+  struct json *required_properties[] = {
     json_object_number("id", timestamp->id),
     vector_serialize_to_json_object("in_h", timestamp->in_h),
     vector_serialize_to_json_object("in_c", timestamp->in_c),
+  };
+  int required_size = sizeof(required_properties) / sizeof(required_properties[0]);
+  // Check for any serialization failures and free allocated memory if necessary.
+  for (int i = 0; i < required_size; ++i) {
+    if (!required_properties[i]) {
+      // Cleanup on failure.
+      json_destroy_multiple(required_properties, required_size);
+      json_destroy(jtimestamp);
+      return NULL;
+    }
+  }
+  // Add JSON required properties to the JSON timestamp object.
+  if (json_push_multiple(jtimestamp, required_properties, required_size) == 1) {
+    json_destroy_multiple(required_properties, required_size);
+    json_destroy(jtimestamp);
+    return NULL;
+  }
+  // If there are no optional properties (out_h and out_c are NULL), return early.
+  if (timestamp->out_h == NULL || timestamp->out_c == NULL) {
+    // Optional properties are absent, return the serialized JSON object.
+    return jtimestamp;
+  }
+  // Define and serialize optional properties.
+  struct json *optional_properties[] = {
     vector_serialize_to_json_object("out_h", timestamp->out_h),
     vector_serialize_to_json_object("out_c", timestamp->out_c),
     vector_serialize_to_json_object("output", timestamp->output),
@@ -139,13 +164,23 @@ static struct json *_lstm_serialize_timestamp(struct LSTMCellTimestamp *timestam
     vector_serialize_to_json_object("cache_o", timestamp->cache_o),
     vector_serialize_to_json_object("cache_x", timestamp->cache_x)
   };
-  int size = sizeof(properties) / sizeof(properties[0]);
-  // Add JSON properties to the JSON timestamp.
-  if (json_push_multiple(jtimestamp, properties, size) == 1) {
-    json_destroy_multiple(properties, size);
+  int optional_size = sizeof(optional_properties) / sizeof(optional_properties[0]);
+  // Check for any serialization failures and free allocated memory if necessary.
+  for (int j = 0; j < optional_size; ++j) {
+    if (!optional_properties[j]) {
+      // Cleanup on failure.
+      json_destroy_multiple(optional_properties, optional_size);
+      json_destroy(jtimestamp);  // Destroy the parent JSON object.
+      return NULL;
+    }
+  }
+  // Add JSON optional properties to the JSON timestamp object.
+  if (json_push_multiple(jtimestamp, optional_properties, optional_size) == 1) {
+    json_destroy_multiple(optional_properties, optional_size);
+    json_destroy(jtimestamp);
     return NULL;
   }
-  // Return the JSON object representing the timestamp.
+  // Return the successfully serialized JSON timestamp object.
   return jtimestamp;
 }
 
