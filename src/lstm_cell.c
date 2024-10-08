@@ -12,12 +12,12 @@
  */
 struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, int cell_state_size, int hidden_size, long double learning_rate) {
   // Validate parameters to ensure they are positive.
-  if (units <= 0 || input_size <= 0 || output_size <= 0 || hidden_size <= 0) {
+  if (units <= 0 || input_size <= 0 || output_size <= 0 || hidden_size <= 0 || cell_state_size <= 0 || learning_rate <= 0) {
     return NULL;
   }
   // Allocate memory for the LSTM cell structure.
   size_t cell_size = sizeof(struct LSTMCell);
-  struct LSTMCell *cell = (struct LSTMCell *)malloc(cell_size);
+  struct LSTMCell *cell = malloc(cell_size);
   if (cell == NULL) {
     return NULL;
   }
@@ -29,10 +29,8 @@ struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, in
   cell->hidden_size = hidden_size;
   cell->learning_rate = learning_rate;
   cell->timestamps = NULL;
-  // Initialize trainable parameters with zero values by default.
-  const long double default_value = 0;
-  // Initialize trainable params(weights and biases).
-  cell->params = lstm_cell_trainable_params_create(cell, default_value);
+  // Initialize trainable params(weights and biases) with zero values by default.
+  cell->params = lstm_cell_trainable_params_create(cell, 0);
   // Checks for failures.
   if (cell->params == NULL) {
     // If initialization of trainable parameters fails, destroy the cell and return NULL.
@@ -104,6 +102,9 @@ static struct LSTMCellTimestamp *lstm_cell_forward_step(struct LSTMCell *cell, s
   struct LSTMCellTrainableParams *params = cell->params;
   // Concatenate input and previous hidden state.
   struct vector *concat = vector_concatenate(input, h_prev);
+  if (concat == NULL) {
+    return NULL;
+  }
   // Compute Forget Gate: f = sigmoid(Wf * [xt, at-1] + bf). Wᵥ
   struct vector *f = lstm_cell_compute_gate(params->w_f, concat, params->b_f, &isigmoidl);
   // Compute Input Gate:  i = sigmoid(Wi * [xt, at-1] + bi).
@@ -119,7 +120,7 @@ static struct LSTMCellTimestamp *lstm_cell_forward_step(struct LSTMCell *cell, s
   // Cell Output: y = Wy x h_next + by.
   struct vector *output = lstm_cell_compute_gate(params->w_y, h_next, params->b_y, &identityl);
   // Check for any failures in vector operations.
-  if (concat == NULL || f == NULL || i == NULL || c == NULL || o == NULL || c_next == NULL || h_next == NULL || output == NULL) {
+  if (f == NULL || i == NULL || c == NULL || o == NULL || c_next == NULL || h_next == NULL || output == NULL) {
     // Clean up allocated vectors before returning NULL.
     vector_destroy(f);
     vector_destroy(i);
@@ -192,43 +193,42 @@ static void lstm_cell_backward_step(struct LSTMCell *cell, struct LSTMCellTraina
   // Compute and accumulate gradient for the cell output weights.
   struct matrix *wy = lstm_cell_compute_gradient_wy(timestamp, expected_output);
   matrix_add_dest(gradients->w_y, wy, gradients->w_y);
+  matrix_destroy(wy);
   // Compute and accumulate gradient for the cell output bias.
   struct vector *by = lstm_cell_compute_gradient_by(timestamp, expected_output);
   vector_add_dest(gradients->b_y, by, gradients->b_y);
+  vector_destroy(by);
   // Compute and accumulate gradient for the output gate weights.
   struct matrix *wo = lstm_cell_compute_gradient_wo(timestamp, params, expected_output);
   matrix_add_dest(gradients->w_o, wo, gradients->w_o);
-  // Compute and accumulate gradient for the output gate bias.
+  matrix_destroy(wo);
+  // Compute and accumulate gr7adient for the output gate bias.
   struct vector *bo = lstm_cell_compute_gradient_bo(timestamp, params, expected_output);
   vector_add_dest(gradients->b_o, bo, gradients->b_o);
+  vector_destroy(bo);
   // Compute and accumulate gradient for the forget gate weights.
   struct matrix *wf = lstm_cell_compute_gradient_wf(timestamp, params, expected_output);
   matrix_add_dest(gradients->w_f, wf, gradients->w_f);
+  matrix_destroy(wf);
   // Compute and accumulate gradient for the forget gate bias.
   struct vector *bf = lstm_cell_compute_gradient_bf(timestamp, params, expected_output);
   vector_add_dest(gradients->b_f, bf, gradients->b_f);
+  vector_destroy(bf);
   // Compute and accumulate gradient for the input gate weights.
   struct matrix *wi = lstm_cell_compute_gradient_wi(timestamp, params, expected_output);
   matrix_add_dest(gradients->w_i, wi, gradients->w_i);
+  matrix_destroy(wi);
   // Compute and accumulate gradient for the input gate bias.
   struct vector *bi = lstm_cell_compute_gradient_bi(timestamp, params, expected_output);
   vector_add_dest(gradients->b_i, bi, gradients->b_i);
+  vector_destroy(bi);
   // Compute and accumulate gradient for the candidate gate weights.
   struct matrix *wc = lstm_cell_compute_gradient_wc(timestamp, params, expected_output);
   matrix_add_dest(gradients->w_c, wc, gradients->w_c);
+  matrix_destroy(wc);
   // Compute and accumulate gradient for the candidate gate bias.
   struct vector *bc = lstm_cell_compute_gradient_bc(timestamp, params, expected_output);
   vector_add_dest(gradients->b_c, bc, gradients->b_c);
-  // Free memory allocated for temporary matrices and vectors used in gradient computation.
-  matrix_destroy(wy);
-  vector_destroy(by);
-  matrix_destroy(wo);
-  vector_destroy(bo);
-  matrix_destroy(wf);
-  vector_destroy(bf);
-  matrix_destroy(wi);
-  vector_destroy(bi);
-  matrix_destroy(wc);
   vector_destroy(bc);
 }
 
@@ -237,7 +237,7 @@ static void lstm_cell_backward_step(struct LSTMCell *cell, struct LSTMCellTraina
  */
 struct LSTMCellTrainableParams *lstm_cell_backward(struct LSTMCell *cell, struct vector **inputs, struct vector **outputs) {
   // Initialize gradients for trainable parameters.
-  struct LSTMCellTrainableParams *gradients = lstm_cell_trainable_params_create(cell, 0);
+  struct LSTMCellTrainableParams *gradients = lstm_cell_trainable_params_create(cell, 1);
   if (gradients == NULL) {
     // Failed to create gradients.
     return NULL;
