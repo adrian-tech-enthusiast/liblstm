@@ -12,7 +12,7 @@
  */
 struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, int cell_state_size, int hidden_size, long double learning_rate) {
   // Validate parameters to ensure they are positive.
-  if (units <= 0 || input_size <= 0 || output_size <= 0 || hidden_size <= 0 || cell_state_size <= 0 || learning_rate <= 0) {
+  if (units <= 0 || input_size <= 0 || output_size <= 0 || hidden_size <= 0 || cell_state_size <= 0 || learning_rate < 0) {
     return NULL;
   }
   // Allocate memory for the LSTM cell structure.
@@ -55,7 +55,6 @@ void lstm_cell_destroy(struct LSTMCell *cell) {
   lstm_cell_timestamps_destroy(cell);
   // Free the memory for the LSTM cell structure itself.
   free(cell);
-  cell = NULL;
 }
 
 /**
@@ -169,6 +168,11 @@ int lstm_cell_forward(struct LSTMCell *cell, struct vector **inputs) {
     if (timestamp != NULL) {
       timestamp->in_h = vector_clone(result->out_h);
       timestamp->in_c = vector_clone(result->out_c);
+      // Check for valid values.
+      if (timestamp->in_h == NULL || timestamp->in_c == NULL) {
+        // Forward pass failed.
+        return 1;
+      }
     }
   }
   // Return a success exit code.
