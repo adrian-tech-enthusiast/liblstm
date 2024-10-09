@@ -7,10 +7,11 @@
  * {@inheritdoc}
  */
 struct LSTMCellTrainingResult *lstm_cell_training_result_create(long double loss, long double perplexity, long double accuracy) {
-  // Allocate memory.
+  // Allocate memory for the training result structure.
   size_t result_size = sizeof(struct LSTMCellTrainingResult);
-  struct LSTMCellTrainingResult *result = (struct LSTMCellTrainingResult *)malloc(result_size);
+  struct LSTMCellTrainingResult *result = malloc(result_size);
   if (result == NULL) {
+    // Memory allocation failed.
     return NULL;
   }
   // Set object properties.
@@ -25,38 +26,74 @@ struct LSTMCellTrainingResult *lstm_cell_training_result_create(long double loss
  * {@inheritdoc}
  */
 void lstm_cell_training_result_destroy(struct LSTMCellTrainingResult *training_result) {
-  if (training_result == NULL) {
-    // Uninitialized object.
-    return;
+  if (training_result != NULL) {
+    free(training_result);
   }
-  free(training_result);
-  training_result = NULL;
 }
 
-long double calculate_timestamp_loss(struct vector *predicted_output, struct vector *expected_output) {
-  int n = expected_output->capacity;
-  long double diff, square_diff, timestamp_loss = 0;
-  for (size_t i = 0; i < n; i++) {
-    diff = vector_getl(expected_output, i) - vector_getl(predicted_output, i);
-    square_diff = diff * diff;
-    timestamp_loss += square_diff;
+/**
+ * Calculate the mean squared error loss between predicted and expected outputs.
+ *
+ * @param struct vector *predicted_output
+ *   The predicted output vector.
+ * @param struct vector *expected_output
+ *   The expected output vector.
+ *
+ * @return
+ *   The calculated loss value.
+ */
+static long double calculate_timestamp_loss(struct vector *predicted_output, struct vector *expected_output) {
+  int num_elements = expected_output->capacity;
+  if (num_elements == 0) {
+    return 0.0;
   }
-  timestamp_loss = timestamp_loss * (1 / n);
-  return timestamp_loss;
-}
-
-long double calculate_timestamp_accuracy(struct vector *predicted_output, struct vector *expected_output) {
-  int n = expected_output->capacity;
-  int correct = 0;
-  long double diff;
-  for (size_t i = 0; i < n; i++) {
-    diff = vector_getl(expected_output, i) - vector_getl(predicted_output, i);
-    // Use a small tolerance for floating-point comparison.
-    if (fabs(diff) < 0.001) {
-      correct++;
+  long double diff, square_diff, timestamp_loss = 0.0;
+  long double *expected_val, *predicted_val;
+  for (size_t i = 0; i < num_elements; i++) {
+    expected_val = vector_getl(expected_output, i);
+    predicted_val = vector_getl(predicted_output, i);
+    if (expected_val != NULL && predicted_val != NULL) {
+      diff = *expected_val - *predicted_val;
+      square_diff = diff * diff;
+      timestamp_loss += square_diff;
     }
   }
-  return (long double)correct / n;
+  // Return the mean squared error.
+  return timestamp_loss / num_elements;
+}
+
+/**
+ * Calculate the accuracy of the predicted output against the expected output.
+ *
+ * @param struct vector *predicted_output
+ *   The predicted output vector.
+ * @param struct vector *expected_output
+ *   The expected output vector.
+ *
+ * @return
+ *   The accuracy as a decimal value.
+ */
+static long double calculate_timestamp_accuracy(struct vector *predicted_output, struct vector *expected_output) {
+  int num_elements = expected_output->capacity;
+  if (num_elements == 0) {
+    return 0.0;
+  }
+  int correct_predictions = 0;
+  long double diff;
+  long double *expected_val, *predicted_val;
+  for (size_t i = 0; i < num_elements; i++) {
+    expected_val = vector_getl(expected_output, i);
+    predicted_val = vector_getl(predicted_output, i);
+    if (expected_val != NULL && predicted_val != NULL) {
+      diff = *expected_val - *predicted_val;
+      // Use a small tolerance for floating-point comparison.
+      if (fabs(diff) < 0.001) {
+        correct_predictions++;
+      }
+    }
+  }
+  // Return the accuracy.
+  return (long double)correct_predictions / num_elements;
 }
 
 /**
@@ -64,8 +101,8 @@ long double calculate_timestamp_accuracy(struct vector *predicted_output, struct
  */
 struct LSTMCellTrainingResult *lstm_cell_training_result_compute(struct LSTMCell *cell, struct vector **outputs) {
   // Initialize loss and accuracy to zero.
-  long double loss = 0;
-  long double accuracy = 0;
+  long double loss = 0.0;
+  long double accuracy = 0.0;
   // Rewind timestamps to the beginning.
   struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_reset(cell);
   // Variables to hold expected and predicted outputs and their respective losses and accuracies.
@@ -75,22 +112,19 @@ struct LSTMCellTrainingResult *lstm_cell_training_result_compute(struct LSTMCell
   while (timestamp != NULL) {
     expected_output = outputs[timestamp->id];
     predicted_output = timestamp->output;
-    // Calculate the timestamp loss.
+    // Calculate and accumulate timestamp loss.
     timestamp_loss = calculate_timestamp_loss(predicted_output, expected_output);
-    // Add the timestamp loss to the overall loss.
     loss += timestamp_loss;
-    // Calculate the timestamp accuracy.
+    // Calculate and accumulate timestamp accuracy.
     timestamp_accuracy = calculate_timestamp_accuracy(predicted_output, expected_output);
-    // Add the timestamp loss to the overall accuracy.
     accuracy += timestamp_accuracy;
     // Move to the next timestamp.
     timestamp = lstm_cell_timestamps_next(cell);
   }
-  // Compute the average loss.
+  // Compute the average loss and accuracy.
   loss = loss / cell->units;
-  // Compute the average accuracy.
   accuracy = accuracy / cell->units;
-  // Compute perplexity from the loss.
+  // Compute perplexity from the loss (using softmax entropy if applicable).
   long double perplexity = expl(loss);
   // Create and return the result object.
   return lstm_cell_training_result_create(loss, perplexity, accuracy);
