@@ -173,6 +173,16 @@ struct LSTMCell {
   long double learning_rate;
 
   /**
+   * The minimum possible value for weights and biases during training.
+   */
+  long double min;
+
+  /**
+   * The maximum possible value for weights and biases during training.
+   */
+  long double max;
+
+  /**
    * The cell timestamps used to unfold(walk) the LSTM cell through time.
    */
   struct LSTMCellTrainableParams *params;

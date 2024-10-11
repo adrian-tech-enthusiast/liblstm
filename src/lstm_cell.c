@@ -29,8 +29,10 @@ struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, in
   cell->hidden_size = hidden_size;
   cell->learning_rate = learning_rate;
   cell->timestamps = NULL;
-  // Initialize trainable params(weights and biases) with zero values by default.
-  cell->params = lstm_cell_trainable_params_create(cell, 0);
+  cell->min = 0.0;
+  cell->max = 1.0;
+  // Initialize trainable params(weights and biases) with random values by default.
+  cell->params = lstm_cell_trainable_params_create(cell);
   // Checks for failures.
   if (cell->params == NULL) {
     // If initialization of trainable parameters fails, destroy the cell and return NULL.
@@ -241,7 +243,7 @@ static void lstm_cell_backward_step(struct LSTMCell *cell, struct LSTMCellTraina
  */
 struct LSTMCellTrainableParams *lstm_cell_backward(struct LSTMCell *cell, struct vector **inputs, struct vector **outputs) {
   // Initialize gradients for trainable parameters.
-  struct LSTMCellTrainableParams *gradients = lstm_cell_trainable_params_create(cell, 1);
+  struct LSTMCellTrainableParams *gradients = lstm_cell_trainable_params_create(cell);
   if (gradients == NULL) {
     // Failed to create gradients.
     return NULL;
@@ -321,7 +323,6 @@ struct LSTMCellTrainingResult *lstm_cell_train(struct LSTMCell *cell, struct vec
   // actual values.
   struct LSTMCellTrainingResult *training_result = lstm_cell_training_result_compute(cell, outputs);
   if (training_result == NULL) {
-
     return NULL;
   }
   // 3. Backward Propagation: The network computes the gradient of the loss

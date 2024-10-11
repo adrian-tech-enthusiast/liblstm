@@ -8,7 +8,7 @@ struct LSTMCellTimestamp *lstm_cell_timestamp_create(int id) {
   // Calculate the size of the LSTMCellTimestamp structure.
   size_t cell_timestamp_size = sizeof(struct LSTMCellTimestamp);
   // Allocate memory for the LSTMCellTimestamp object.
-  struct LSTMCellTimestamp *timestamp = (struct LSTMCellTimestamp *)malloc(cell_timestamp_size);
+  struct LSTMCellTimestamp *timestamp = malloc(cell_timestamp_size);
   // Check if memory allocation was successful.
   if (timestamp == NULL) {
     // Return NULL if memory allocation failed.
