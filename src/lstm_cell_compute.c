@@ -17,7 +17,7 @@ struct vector *lstm_cell_compute_gate(struct matrix *w, struct vector *x, struct
     return NULL;
   }
   // Apply the activation function.
-  if (vector_walk(f, activation) == 0) {
+  if (activation != NULL && vector_walk(f, activation) == 0) {
     vector_destroy(mul);
     return NULL;
   }

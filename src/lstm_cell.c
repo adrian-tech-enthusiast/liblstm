@@ -119,7 +119,8 @@ static struct LSTMCellTimestamp *lstm_cell_forward_step(struct LSTMCell *cell, s
   // Hidden State Update Mechanism: h_next = o x tanh(c_next).
   struct vector *h_next = lstm_cell_compute_hidden_state(o, c_next, &itanhl);
   // Cell Output: y = Wy x h_next + by.
-  struct vector *output = lstm_cell_compute_gate(params->w_y, h_next, params->b_y, &identityl);
+  struct vector *output = lstm_cell_compute_gate(params->w_y, h_next, params->b_y, NULL);
+  // @todo: complete this.
   // Check for any failures in vector operations.
   if (f == NULL || i == NULL || c == NULL || o == NULL || c_next == NULL || h_next == NULL || output == NULL) {
     // Clean up allocated vectors before returning NULL.
@@ -154,6 +155,7 @@ int lstm_cell_forward(struct LSTMCell *cell, struct vector **inputs) {
   struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_reset(cell);
   if (timestamp == NULL) {
     // Failure in resetting timestamps.
+    fprintf(stderr, "Error: Failed to reset timestamps in lstm_cell_timestamps_reset().\n");
     return 1;
   }
   // Process each timestamp in the forward pass.
@@ -162,6 +164,7 @@ int lstm_cell_forward(struct LSTMCell *cell, struct vector **inputs) {
     struct LSTMCellTimestamp *result = lstm_cell_forward_step(cell, timestamp, inputs[timestamp->id]);
     if (result == NULL) {
       // Forward pass failed.
+      fprintf(stderr, "Error: Forward pass failed at timestamp %d in lstm_cell_forward_step().\n", timestamp->id);
       return 1;
     }
     // Move to the next timestamp in the sequence.
@@ -173,6 +176,7 @@ int lstm_cell_forward(struct LSTMCell *cell, struct vector **inputs) {
       // Check for valid values.
       if (timestamp->in_h == NULL || timestamp->in_c == NULL) {
         // Forward pass failed.
+        fprintf(stderr, "Error: Failed to clone input states at timestamp %d in lstm_cell_forward_step().\n", timestamp->id);
         return 1;
       }
     }
@@ -316,6 +320,7 @@ struct LSTMCellTrainingResult *lstm_cell_train(struct LSTMCell *cell, struct vec
   // layer by layer, to produce an output.
   if (lstm_cell_forward(cell, inputs) == 1) {
     // Forward propagation failed.
+    fprintf(stderr, "Error: Forward propagation failed in lstm_cell_forward().\n");
     return NULL;
   }
   // 2. Loss Calculation: The output is compared to the target output using a
@@ -323,6 +328,8 @@ struct LSTMCellTrainingResult *lstm_cell_train(struct LSTMCell *cell, struct vec
   // actual values.
   struct LSTMCellTrainingResult *training_result = lstm_cell_training_result_compute(cell, outputs);
   if (training_result == NULL) {
+    // Training result calculation failed.
+    fprintf(stderr, "Error: Loss calculation failed in lstm_cell_training_result_compute().\n");
     return NULL;
   }
   // 3. Backward Propagation: The network computes the gradient of the loss
@@ -331,6 +338,7 @@ struct LSTMCellTrainingResult *lstm_cell_train(struct LSTMCell *cell, struct vec
   struct LSTMCellTrainableParams *gradients = lstm_cell_backward(cell, inputs, outputs);
   if (gradients == NULL) {
     // Backward propagation failed.
+    fprintf(stderr, "Error: Backward propagation failed in lstm_cell_backward().\n");
     return NULL;
   }
   // 4. Parameter Update: The weights and biases are updated using an
