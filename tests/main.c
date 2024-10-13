@@ -1,149 +1,188 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
+#include "task.h"
 #include "../include/lstm.h"
 
+// File path for the task description file used in LSTM testing.
+const char *TASK_DESCRIPTION_FILE = "tests/task-description.txt";
+
 /**
- * Creates and configures an LSTM cell object with predefined parameters.
+ * Debug function to serialize and print the state of an LSTM cell.
  *
- * @return struct LSTMCell*
- *   Returns a pointer to the newly created and configured LSTM cell object.
+ * This function serializes the given LSTM cell's internal state into a
+ * JSON-like format and prints it to the standard output. If serialization
+ * fails, an error message is printed.
+ *
+ * @param struct LSTMCell *cell
+ *   Pointer to the LSTM cell to be serialized and debugged.
  */
-static struct LSTMCell *create_and_configure_lstm_cell() {
-  // Define parameters for the LSTM cell.
-  int units = 2;
-  int input_size = 3;
-  int output_size = 3;
-  int hidden_size = 2;
-  int cell_state_size = 2;
-  long double learning_rate = 0.00001;
-  // Create and configure the LSTM cell object with the defined parameters.
-  return lstm_cell_create(units, input_size, output_size, cell_state_size, hidden_size, learning_rate);
+void debug_lstm(struct LSTMCell *cell) {
+  // Serialize the LSTM cell's state.
+  char *lstm_serialized = lstm_serialize(cell);
+  if (lstm_serialized != NULL) {
+    // Print the LSTM state.
+    printf("%s\n", lstm_serialized);
+    // Free memory allocated during serialization.
+    free(lstm_serialized);
+  } else {
+    // If serialization fails, print an error message.
+    fprintf(stderr, "Error: LSTM object serialization failed.\n");
+  }
+}
+
+/**
+ * Performs a single epoch of LSTM cell training and adjusts the learning rate if necessary.
+ *
+ * @param struct LSTMCell *cell
+ *   The LSTM cell to be trained.
+ * @param struct vector **inputs
+ *   The array of input vectors for training.
+ * @param struct vector **outputs
+ *   The array of expected output vectors for training.
+ * @param min_loss
+ *   The minimum loss from the previous epoch for comparison.
+ *
+ * @return long double
+ *   The current loss after the training step, or -1 if training fails.
+ */
+static long double lstm_cell_do_train(struct LSTMCell *cell, struct vector **inputs, struct vector **outputs, long double min_loss) {
+  // Perform a training step.
+  struct LSTMCellTrainingResult *training_result = lstm_cell_train(cell, inputs, outputs);
+  // Check if the training result is valid.
+  if (training_result == NULL) {
+    fprintf(stderr, "Error: Training failed.\n");
+    // Return -1 to indicate failure.
+    return -1;
+  }
+  // Print the training results.
+  lstm_cell_training_result_print(training_result);
+  // Update the loss for the next iteration.
+  long double current_loss = training_result->loss;
+  // Check if the loss has stopped decreasing (i.e., current loss >= previous min_loss).
+  if (current_loss >= min_loss) {
+    // Reduce the learning rate by an order of magnitude.
+    long double old_learning_rate = cell->learning_rate;
+    cell->learning_rate /= 10.0;
+    printf("Learning rate adjusted:\n");
+    printf("- Old: %.13Lf\n", old_learning_rate);
+    printf("- New: %.13Lf\n\n", cell->learning_rate);
+    // Stop training if the learning rate is too small.
+    if (cell->learning_rate <= 0.0000000001) {
+      printf("Learning rate too small. Stopping training.\n\n");
+      // Clean up.
+      lstm_cell_training_result_destroy(training_result);
+      // Return current loss.
+      return current_loss;
+    }
+    // Clean up.
+    lstm_cell_training_result_destroy(training_result);
+    // Train one more time with the new learning rate.
+    return min_loss;
+  }
+  // Clean up the training result.
+  lstm_cell_training_result_destroy(training_result);
+  // Return the current loss.
+  return current_loss;
 }
 
 /**
  * Tests the training of an LSTM cell.
  *
- * @param struct LSTMCell *cell
+ * This function sets up input and output vectors from a dataset,
+ * initializes the LSTM cell, and trains it over a specified number of epochs.
+ *
+ * @param cell
  *   Pointer to the LSTM cell to be trained.
+ * @param data
+ *   Pointer to the dataset containing training data.
+ * @param epochs
+ *   Number of epochs to train the LSTM cell.
  */
-static void test_lstm_training(struct LSTMCell *cell) {
-  // Prepare the input set.
-  struct vector **x = vector_create_multiple(cell->units);
-  for (size_t i = 0; i < cell->units; i++) {
-    // First input is {1, 0, 0}
-    x[i] = vector_create(cell->input_size);
-    vector_setl(x[i], 0, 1);
-    vector_setl(x[i], 1, 0);
-    vector_setl(x[i], 2, 0);
-  }
-  // Prepare the output set.
-  struct vector **y = vector_create_multiple(cell->units);
-  for (size_t i = 0; i < cell->units; i++) {
-    // First output is {0, 1, 0}
-    y[i] = vector_create(cell->input_size);
-    vector_setl(y[i], 0, 0);
-    vector_setl(y[i], 1, 1);
-    vector_setl(y[i], 2, 0);
-  }
-  // Set the Initial Hidden State values: {1, 0}
-  struct vector *h_prev = vector_create(cell->hidden_size);
-  vector_setl(h_prev, 0, 1);
-  vector_setl(h_prev, 1, 0);
-  // Set the Initial Cell State values: {0, 0}
-  struct vector *c_prev = vector_create(cell->cell_state_size);
-  vector_setl(c_prev, 0, 0);
-  vector_setl(c_prev, 1, 0);
-  // Initialize the cell state.
-  lstm_cell_init(cell, h_prev, c_prev);
-  // Train the LSTM Cell.
-  int epochs = 10;
-  for (int i = 0; i < epochs; i++) {
-    struct LSTMCellTrainingResult *training_result = lstm_cell_train(cell, x, y);
-    if (training_result != NULL) {
-      printf("---------------------------------------\n");
-      printf("Batch or epoch #%d:\n", (i + 1));
-      printf("Loss       = %.10Lf\n", training_result->loss);
-      printf("Perplexity = %.10Lf\n", training_result->perplexity);
-      printf("Accuracy   = %.10Lf\n", training_result->accuracy);
-      printf("---------------------------------------\n\n");
+static void test_lstm_training(struct LSTMCell *cell, struct dataset *data, int epochs) {
+  // Get the reference to the first row in the dataset.
+  struct data_row *current = data->iterator;
+  // Calculate the size of the input and output vectors based on the dataset.
+  int size_inputs = current->inputs->size * data->size;
+  int size_outputs = current->outputs->size * data->size;
+  // Create arrays to hold input and output vectors.
+  struct vector **x = vector_create_multiple(size_inputs);
+  struct vector **y = vector_create_multiple(size_outputs);
+  // Initialize index counters for input and output vectors.
+  int inputs_i = 0;
+  int outputs_j = 0;
+  // Iterate over each row in the dataset to extract inputs and outputs.
+  while (current != NULL) {
+    // Set inputs by extracting from the current row's input data entries.
+    struct data_entries *inputs = current->inputs;
+    for (size_t i = 0; i < inputs->size; i++) {
+      x[inputs_i] = vector_create(inputs->size);
+      long double input_value = (long double)(*((int *)(inputs->entries[i]->data)));
+      vector_fill(x[inputs_i], input_value);
+      inputs_i++;
     }
-    lstm_cell_training_result_destroy(training_result);
+    // Set outputs by extracting from the current row's output data entries.
+    struct data_entries *outputs = current->outputs;
+    for (size_t j = 0; j < outputs->size; j++) {
+      y[outputs_j] = vector_create(outputs->size);
+      long double output_value = (long double)(*((int *)(outputs->entries[j]->data)));
+      vector_fill(y[outputs_j], output_value);
+      outputs_j++;
+    }
+    // Move to the next row in the dataset.
+    current = current->next;
   }
-  // Release memory.
-  vector_destroy_multiple(x, cell->units);
-  vector_destroy_multiple(y, cell->units);
+  // Print the input and output vectors for debugging purposes.
+  printf("--------------------- Begin Inputs - Outputs Vectors ------------------\n");
+  for (size_t k = 0; k < size_inputs; k++) {
+    printf("Input: ");
+    vector_print(x[k]);
+    printf(" - Output: ");
+    vector_print(y[k]);
+    printf("\n");
+  }
+  printf("--------------------- End Inputs - Outputs Vectors ------------------\n\n");
+  // Seed the random number generator for LSTM cell initialization.
+  srandom(time(NULL));
+  // Create and initialize hidden and cell state vectors with zeroes.
+  struct vector *h_prev = vector_create(cell->hidden_size);
+  struct vector *c_prev = vector_create(cell->cell_state_size);
+  vector_fill(c_prev, 0); // Set initial cell state to zero.
+  vector_fill(h_prev, 0); // Set initial hidden state to zero.
+  // Initialize the LSTM cell with the initial hidden and cell states.
+  lstm_cell_init(cell, h_prev, c_prev);
+  // Initialize the previous loss to a high value.
+  long double min_loss = 100;
+  // Train the LSTM cell for the specified number of epochs.
+  for (int i = 0; i < epochs; i++) {
+    // Debug the LSTM cell before epoch training.
+    // debug_lstm(cell);
+    // Train the LSTM cell and obtain the training result.
+    long double current_loss = lstm_cell_do_train(cell, x, y, min_loss);
+    // If training should stop based on the returned loss.
+    if (current_loss == -1) {
+      fprintf(stderr, "Error: Training failed at epoch %d.\n", i + 1);
+      break;
+    }
+    // Check if training should stop.
+    if (current_loss > min_loss) {
+      printf("Stopping training at epoch %d due to no improvement.\n", i + 1);
+      printf("- Previous Loss: %.13Lf.\n", min_loss);
+      printf("- Current Loss:  %.13Lf.\n\n", current_loss);
+      break;
+    }
+    // Update min loss.
+    min_loss = current_loss;
+  }
+  // Clean up memory used for input and output vectors.
+  for (size_t l = 0; l < size_inputs; l++) {
+    x[l] = NULL;
+    y[l] = NULL;
+  }
+  free(x);
+  free(y);
   vector_destroy(h_prev);
   vector_destroy(c_prev);
-}
-
-/**
- * Serializes the LSTM cell to a JSON string.
- *
- * @param struct LSTMCell *cell
- *   Pointer to the LSTM cell to be serialized.
- *
- * @return char*
- *   JSON string representing the serialized LSTM cell, or NULL if serialization fails.
- */
-static char *test_lstm_serialize(struct LSTMCell *cell) {
-  // Serialize the LSTM cell.
-  char *lstm_serialized = lstm_serialize(cell);
-  if (lstm_serialized == NULL) {
-    printf("---------------------- [LSMT Cell Serialized - Failed] ----------------------\n");
-    return NULL;
-  }
-  printf("---------------------- [LSMT Cell Serialized] ----------------------\n");
-  printf("%s\n", lstm_serialized);
-  printf("---------------------- [LSMT Cell Serialized] ----------------------\n");
-  return lstm_serialized;
-}
-
-/**
- * Unserializes the LSTM cell from a JSON string.
- *
- * @param char *lstm_serialized
- *   JSON string of the serialized LSTM cell.
- * @return struct LSTMCell*
- *   Pointer to the unserialized LSTM cell, or NULL if unserialization fails.
- */
-static struct LSTMCell *test_lstm_unserialize(char *lstm_serialized) {
-  // Unserialize the JSON string.
-  struct LSTMCell *cell_unserialized = lstm_unserialize(lstm_serialized);
-  if (cell_unserialized == NULL) {
-    printf("---------------------- [LSMT Cell Unserialized - Failed] ----------------------\n");
-    return NULL;
-  }
-  printf("---------------------- [LSMT Cell Unserialized] ----------------------\n");
-  lstm_cell_print(cell_unserialized);
-  printf("---------------------- [LSMT Cell Unserialized] ----------------------\n");
-  return cell_unserialized;
-}
-
-/**
- * Tests the full serialization and unserialization process of an LSTM cell.
- *
- * @param struct LSTMCell *cell
- *   Pointer to the LSTM cell to be serialized and then unserialized.
- */
-static void test_lstm_serialization(struct LSTMCell *cell) {
-  // Print the current state of the LSMT cell.
-  printf("---------------------- [LSMT Cell Current State] ----------------------\n");
-  lstm_cell_print(cell);
-  printf("---------------------- [LSMT Cell Current State] ----------------------\n");
-  // Serialize the LSTM cell.
-  char *lstm_serialized = test_lstm_serialize(cell);
-  if (lstm_serialized == NULL) {
-    return;
-  }
-  // Unserialize the JSON string.
-  struct LSTMCell *cell_unserialized = test_lstm_unserialize(lstm_serialized);
-  if (cell_unserialized == NULL) {
-    free(lstm_serialized);
-    return;
-  }
-  // Free memory.
-  free(lstm_serialized);
-  lstm_cell_destroy(cell_unserialized);
 }
 
 /**
@@ -157,14 +196,43 @@ static void test_lstm_serialization(struct LSTMCell *cell) {
  * @return int
  *   Returns 0 on successful execution, or a non-zero value if an error occurs.
  */
-int main2(int argc, char const *argv[]) {
-  // Create and configure the LSTM cell.
-  struct LSTMCell *cell = create_and_configure_lstm_cell();
-  // Test LSTM training.
-  test_lstm_training(cell);
-  // Test LSTM serialization.
-  test_lstm_serialization(cell);
-  // Clean up and release allocated memory for the LSTM cell.
+int main(int argc, char const *argv[]) {
+  // Attempt to describe the task used to test the LSTM implementation.
+  if (task_describe(TASK_DESCRIPTION_FILE) != EXIT_SUCCESS) {
+    // Return failure status if the task description could not be read.
+    return EXIT_FAILURE;
+  }
+  // Generate the train dataset for the task with 1000 sequences.
+  struct dataset *train_data = task_dataset(1000);
+  if (train_data == NULL) {
+    // Return failure if dataset generation fails.
+    fprintf(stderr, "Error: Failed to generate the raw dataset.\n");
+    return EXIT_FAILURE;
+  }
+  // Print the raw dataset with integer entries.
+  dataset_print(train_data, &data_entry_print_int);
+  // LSTM cell configuration parameters.
+  int units = 2;
+  int input_size = 1;
+  int output_size = 1;
+  int hidden_size = 2;
+  int cell_state_size = 2;
+  long double learning_rate = 0.00001;
+  // Create and configure the LSTM cell with the specified parameters.
+  struct LSTMCell *cell = lstm_cell_create(units, input_size, output_size, cell_state_size, hidden_size, learning_rate);
+  if (cell == NULL) {
+    // Clean up datasets and return failure if LSTM cell creation fails.
+    fprintf(stderr, "Error: Failed to create the LSTM cell.\n");
+    dataset_destroy(train_data);
+    return EXIT_FAILURE;
+  }
+  // Test the LSTM training with the created dataset over 1000 epochs.
+  int epochs = 100000;
+  test_lstm_training(cell, train_data, epochs);
+  // Debug the final state of the LSTM cell.
+  debug_lstm(cell);
+  // Clean up memory for the dataset and LSTM cell to prevent memory leaks.
+  dataset_destroy(train_data);
   lstm_cell_destroy(cell);
   // Return success status.
   return EXIT_SUCCESS;

@@ -342,6 +342,14 @@ struct LSTMCellTrainingResult *lstm_cell_train(struct LSTMCell *cell, struct vec
  */
 void lstm_cell_training_result_destroy(struct LSTMCellTrainingResult *training_result);
 
+/**
+ * Prints the LSTM cell training result in a fixed format, updating the console output.
+ *
+ * @param struct LSTMCellTrainingResult *training_result
+ *   The training result to be printed.
+ */
+void lstm_cell_training_result_print(struct LSTMCellTrainingResult *training_result);
+
 #endif // LSTM_CELL_H
 
 #ifndef LSTM_CELL_PRINT_H

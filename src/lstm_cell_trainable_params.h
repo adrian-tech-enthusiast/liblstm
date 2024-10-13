@@ -23,12 +23,4 @@ struct LSTMCellTrainableParams *lstm_cell_trainable_params_create(struct LSTMCel
  */
 void lstm_cell_trainable_params_destroy(struct LSTMCellTrainableParams *params);
 
-/**
- * Prints the given LSTM cell trainable parameters.
- *
- * @param struct LSTMCellTrainableParams *params
- *   The LSTM Cell trainable params object to print.
- */
-void lstm_cell_trainable_params_print(const struct LSTMCellTrainableParams *params);
-
 #endif // LSTM_CELL_TRAINABLE_PARAMS_H

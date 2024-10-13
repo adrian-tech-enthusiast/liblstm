@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include "lstm_cell_training_result.h"
@@ -128,4 +129,20 @@ struct LSTMCellTrainingResult *lstm_cell_training_result_compute(struct LSTMCell
   long double perplexity = expl(loss);
   // Create and return the result object.
   return lstm_cell_training_result_create(loss, perplexity, accuracy);
+}
+
+/**
+ * {@inheritdoc}
+ */
+void lstm_cell_training_result_print(struct LSTMCellTrainingResult *training_result) {
+  // Move cursor up 6 lines and clear them (Assuming the output takes 6 lines).
+  printf("\033[6A"); // Move cursor up 6 lines.
+  // Clear the current lines by using \033[K to clear from the cursor to the end of each line.
+  printf("\033[K---------------------------------------\n");          // Clear and print separator.
+  printf("\033[KLoss       = %.13Lf\n", training_result->loss);       // Print loss and clear line.
+  printf("\033[KPerplexity = %.13Lf\n", training_result->perplexity); // Print perplexity and clear line.
+  printf("\033[KAccuracy   = %.13Lf\n", training_result->accuracy);   // Print accuracy and clear line.
+  printf("\033[K---------------------------------------\n\n");        // Print separator and clear line.
+  // Flush output to ensure it's printed immediately.
+  fflush(stdout);
 }
