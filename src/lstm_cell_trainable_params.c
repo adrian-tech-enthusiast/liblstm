@@ -20,19 +20,19 @@ struct LSTMCellTrainableParams *lstm_cell_trainable_params_create(struct LSTMCel
   // Initialize weights and biases.
   // 1. Forget Gate.
   params->w_f = matrix_create_random(matrix_rows, matrix_columns, cell->min, cell->max);
-  params->b_f = vector_create_random(vector_capacity, cell->min, cell->max);
+  params->b_f = vector_create_zeros(vector_capacity);
   // 2. Input Gate.
   params->w_i = matrix_create_random(matrix_rows, matrix_columns, cell->min, cell->max);
-  params->b_i = vector_create_random(vector_capacity, cell->min, cell->max);
+  params->b_i = vector_create_zeros(vector_capacity);
   // 3. Candidate Gate.
   params->w_c = matrix_create_random(matrix_rows, matrix_columns, cell->min, cell->max);
-  params->b_c = vector_create_random(vector_capacity, cell->min, cell->max);
+  params->b_c = vector_create_zeros(vector_capacity);
   // 4. Output Gate.
   params->w_o = matrix_create_random(matrix_rows, matrix_columns, cell->min, cell->max);
-  params->b_o = vector_create_random(vector_capacity, cell->min, cell->max);
+  params->b_o = vector_create_zeros(vector_capacity);
   // 5. Cell Output.
   params->w_y = matrix_create_random(cell->output_size, cell->hidden_size, cell->min, cell->max);
-  params->b_y = vector_create_random(cell->output_size, cell->min, cell->max);
+  params->b_y = vector_create_zeros(cell->output_size);
   // Check for allocation failures across all gates and cell output.
   if (params->w_f == NULL || params->b_f == NULL || params->w_i == NULL || params->b_i == NULL || params->w_c == NULL || params->b_c == NULL || params->w_o == NULL || params->b_o == NULL || params->w_y == NULL || params->b_y == NULL) {
     // Clean up on failure.
