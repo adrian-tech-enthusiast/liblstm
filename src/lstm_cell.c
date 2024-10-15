@@ -62,17 +62,17 @@ void lstm_cell_destroy(struct LSTMCell *cell) {
 /**
  * {@inheritdoc}
  */
-int lstm_cell_init(struct LSTMCell *cell, const struct vector *in_h, const struct vector *in_c) {
+int lstm_cell_init(struct LSTMCell *cell) {
   // Initialize the timestamps for the LSTM cell.
   struct LSTMCellTimestamp *first_timestamp = lstm_cell_timestamps_init(cell);
   if (first_timestamp == NULL) {
     // Failure in timestamp initialization.
     return 1;
   }
-  // Clone the initial hidden and cell state vectors.
-  first_timestamp->in_h = vector_clone((struct vector *)in_h);
-  first_timestamp->in_c = vector_clone((struct vector *)in_c);
-  // Check for failures during the vector clones.
+  // Create and initialize hidden and cell state vectors with zeros.
+  first_timestamp->in_h = vector_create_zeros(cell->hidden_size);
+  first_timestamp->in_c = vector_create_zeros(cell->cell_state_size);
+  // Check for failures during the vector initialization.
   if (first_timestamp->in_h == NULL || first_timestamp->in_c == NULL) {
     vector_destroy(first_timestamp->in_h);
     vector_destroy(first_timestamp->in_c);

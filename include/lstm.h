@@ -260,15 +260,11 @@ void lstm_cell_destroy(struct LSTMCell *cell);
  *
  * @param struct LSTMCell* cell
  *   The cell with the state values at the current timestamp.
- * @param const struct vector *in_h
- *   The initial hidden state for the LSTM cell (Input hidden state).
- * @param const struct vector *in_c
- *   The initial cell state for the LSTM cell (Input cell state).
  *
  * @return int
  *   Returns 0 if the initialization operation succeeded, otherwise 1.
  */
-int lstm_cell_init(struct LSTMCell *cell, const struct vector *in_h, const struct vector *in_c);
+int lstm_cell_init(struct LSTMCell *cell);
 
 /**
  * LSTM Cell forward pass (How information travels through an LSTM).

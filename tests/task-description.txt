@@ -1,0 +1,51 @@
+===================================
+ Sequence to Sequence Copy Task
+===================================
+
+Problem: 
+  The task is to have the LSTM learn to reproduce an input sequence as the output sequence.
+
+Why This Problem?
+  - Basic Temporal Dependency:
+      This task tests the LSTM’s ability to remember and reproduce sequences,
+      showcasing its memory capabilities without needing complex data.
+
+  - Single LSTM Layer:
+      Perfectly suited for a single LSTM layer, as no other transformations are required.
+
+  - Clear Evaluation:
+      Easy to evaluate—output should match the input exactly, making debugging straightforward.
+
+-----------------------------------
+ Implementation Steps
+-----------------------------------
+
+1. Generate Data:
+   - Create sequences of random numbers (e.g., integers or floats).
+     For instance, generate sequences of length 10 with values ranging between 0 and 9.
+
+2. Prepare Input-Output Pairs:
+   - Each input sequence should directly correspond to the output sequence.
+     Example: if the input is [3, 1, 4, 1, 5], the expected output should be [3, 1, 4, 1, 5].
+
+3. LSTM Setup:
+   - Use your single LSTM layer to read the input sequence and output the same sequence.
+
+4. Training:
+   - Train the LSTM using a sequence loss function such as Mean Squared Error (MSE) for numerical sequences 
+     or Cross-Entropy Loss for categorical sequences.
+
+5. Testing:
+   - Test with unseen random sequences to verify if the LSTM can accurately copy any given sequence.
+
+-----------------------------------
+ Benefits
+-----------------------------------
+
+  - Tests the LSTM’s ability to handle sequential data, manage memory, and understand dependencies 
+    without the complexity of specific patterns like sine waves.
+
+  - Helps ensure your LSTM’s forward pass, backpropagation, and state management are working correctly.
+
+This task is simple yet powerful for verifying that your LSTM implementation behaves correctly when dealing with sequential data.
+
