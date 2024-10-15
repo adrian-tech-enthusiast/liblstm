@@ -144,13 +144,8 @@ static void test_lstm_training(struct LSTMCell *cell, struct dataset *data, int 
   printf("--------------------- End Inputs - Outputs Vectors ------------------\n\n");
   // Seed the random number generator for LSTM cell initialization.
   srandom(time(NULL));
-  // Create and initialize hidden and cell state vectors with zeroes.
-  struct vector *h_prev = vector_create(cell->hidden_size);
-  struct vector *c_prev = vector_create(cell->cell_state_size);
-  vector_fill(c_prev, 0); // Set initial cell state to zero.
-  vector_fill(h_prev, 0); // Set initial hidden state to zero.
   // Initialize the LSTM cell with the initial hidden and cell states.
-  lstm_cell_init(cell, h_prev, c_prev);
+  lstm_cell_init(cell);
   // Initialize the previous loss to a high value.
   long double min_loss = 100;
   // Train the LSTM cell for the specified number of epochs.
@@ -181,8 +176,6 @@ static void test_lstm_training(struct LSTMCell *cell, struct dataset *data, int 
   }
   free(x);
   free(y);
-  vector_destroy(h_prev);
-  vector_destroy(c_prev);
 }
 
 /**
@@ -212,7 +205,7 @@ int main(int argc, char const *argv[]) {
   // Print the raw dataset with integer entries.
   dataset_print(train_data, &data_entry_print_int);
   // LSTM cell configuration parameters.
-  int units = 2;
+  int units = 50;
   int input_size = 1;
   int output_size = 1;
   int hidden_size = 2;
@@ -227,7 +220,7 @@ int main(int argc, char const *argv[]) {
     return EXIT_FAILURE;
   }
   // Test the LSTM training with the created dataset over 1000 epochs.
-  int epochs = 100000;
+  int epochs = 1000;
   test_lstm_training(cell, train_data, epochs);
   // Debug the final state of the LSTM cell.
   debug_lstm(cell);
