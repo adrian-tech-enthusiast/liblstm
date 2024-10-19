@@ -29,8 +29,7 @@ static int _lstm_serialize_properties(struct LSTMCell *cell, struct json *json_c
     json_object_number("units", cell->units),
     json_object_number("input_size", cell->input_size),
     json_object_number("output_size", cell->output_size),
-    json_object_number("cell_state_size", cell->cell_state_size),
-    json_object_number("hidden_size", cell->hidden_size),
+    json_object_number("states_size", cell->states_size),
     json_object_number("offset", cell->offset),
     json_object_number_string("learning_rate", cell->learning_rate)
   };

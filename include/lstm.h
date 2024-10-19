@@ -153,14 +153,10 @@ struct LSTMCell {
   int output_size;
 
   /**
-   * The size of the cell state vector.
+   * The size of the states (hidden state and cell state).
+   * This size is shared between both states.
    */
-  int cell_state_size;
-
-  /**
-   * The size of the hidden state vector.
-   */
-  int hidden_size;
+  int states_size;
 
   /**
    * The current position in the timestamps array.
@@ -235,17 +231,15 @@ struct LSTMCellTrainingResult {
  *   The vector/array size for the input.
  * @param int output_size
  *   The vector/array size for the output.
- * @param int cell_state_size
- *   The vector/array size for the cell state.
- * @param int hidden_size
- *   The vector/array size for the hidden state.
+ * @param int states_size
+ *   The vector/array size for both the hidden state and cell state.
  * @param long double learning_rate
  *   The learning rate.
  *
  * @return struct LSTMCell*
  *   The pointer to the LSTMCell object, otherwise NULL.
  */
-struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, int cell_state_size, int hidden_size, long double learning_rate);
+struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, int states_size, long double learning_rate);
 
 /**
  * Destroys an LSTM cell, freeing all allocated memory.

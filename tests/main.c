@@ -97,7 +97,7 @@ static long double lstm_cell_do_train(struct LSTMCell *cell, struct vector **inp
  * @param data
  *   Pointer to the dataset containing training data.
  * @param epochs
- *   Number of epochs to train the LSTM cell.
+ *   Number of epochs(training phases) the network goes through.
  */
 static void test_lstm_training(struct LSTMCell *cell, struct dataset *data, int epochs) {
   // Get the reference to the first row in the dataset.
@@ -208,11 +208,10 @@ int main(int argc, char const *argv[]) {
   int units = 50;
   int input_size = 1;
   int output_size = 1;
-  int hidden_size = 2;
-  int cell_state_size = 2;
+  int states_size = 5;
   long double learning_rate = 0.00001;
   // Create and configure the LSTM cell with the specified parameters.
-  struct LSTMCell *cell = lstm_cell_create(units, input_size, output_size, cell_state_size, hidden_size, learning_rate);
+  struct LSTMCell *cell = lstm_cell_create(units, input_size, output_size, states_size, learning_rate);
   if (cell == NULL) {
     // Clean up datasets and return failure if LSTM cell creation fails.
     fprintf(stderr, "Error: Failed to create the LSTM cell.\n");
@@ -220,7 +219,7 @@ int main(int argc, char const *argv[]) {
     return EXIT_FAILURE;
   }
   // Test the LSTM training with the created dataset over 1000 epochs.
-  int epochs = 1000;
+  int epochs = 10000;
   test_lstm_training(cell, train_data, epochs);
   // Debug the final state of the LSTM cell.
   debug_lstm(cell);

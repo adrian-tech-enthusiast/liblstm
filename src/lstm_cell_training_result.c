@@ -91,6 +91,8 @@ static long double calculate_timestamp_accuracy(struct vector *predicted_output,
       if (fabs(diff) < 0.001) {
         correct_predictions++;
       }
+      // Print the Expected vs Predicted value.
+      printf("> Expected: %.13Lf - Predicted: %.13Lf\n", *expected_val, *predicted_val);
     }
   }
   // Return the accuracy.

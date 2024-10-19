@@ -10,8 +10,7 @@ void lstm_cell_print(struct LSTMCell *cell) {
   printf("- Units: [%d]\n", cell->units);
   printf("- Input Size: [%d]\n", cell->input_size);
   printf("- Output Size: [%d]\n", cell->output_size);
-  printf("- Hidden Size: [%d]\n", cell->hidden_size);
-  printf("- Cell State Size: [%d]\n", cell->cell_state_size);
+  printf("- States Size: [%d]\n", cell->states_size);
   printf("- Offset: [%d]\n", cell->offset);
   printf("- Learning Rate: [%.13Lf]\n", cell->learning_rate);
   printf("- Min: [%.13Lf]\n", cell->min);

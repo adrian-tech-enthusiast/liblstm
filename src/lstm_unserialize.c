@@ -41,18 +41,12 @@ static struct LSTMCell *_lstm_unserialize_properties(struct json *json_cell) {
     return NULL;
   }
   int output_size = json_number_value_to_int(number);
-  // Extract "cell_state_size" property from the JSON Object.
-  number = json_get_number(json_cell, "cell_state_size");
+  // Extract "states_size" property from the JSON Object.
+  number = json_get_number(json_cell, "states_size");
   if (number == NULL) {
     return NULL;
   }
-  int cell_state_size = json_number_value_to_int(number);
-  // Extract "hidden_size" property from the JSON Object.
-  number = json_get_number(json_cell, "hidden_size");
-  if (number == NULL) {
-    return NULL;
-  }
-  int hidden_size = json_number_value_to_int(number);
+  int states_size = json_number_value_to_int(number);
   // Extract "offset" property from the JSON Object.
   number = json_get_number(json_cell, "offset");
   if (number == NULL) {
@@ -66,7 +60,7 @@ static struct LSTMCell *_lstm_unserialize_properties(struct json *json_cell) {
   }
   long double learning_rate = json_number_string_value_to_long_double(number);
   // Create the LSTM cell instance with the extracted properties.
-  struct LSTMCell *cell = lstm_cell_create(units, input_size, output_size, cell_state_size, hidden_size, learning_rate);
+  struct LSTMCell *cell = lstm_cell_create(units, input_size, output_size, states_size, learning_rate);
   if (cell == NULL) {
     return NULL;
   }

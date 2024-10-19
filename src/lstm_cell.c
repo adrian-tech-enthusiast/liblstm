@@ -10,9 +10,9 @@
 /**
  * {@inheritdoc}
  */
-struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, int cell_state_size, int hidden_size, long double learning_rate) {
+struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, int states_size, long double learning_rate) {
   // Validate parameters to ensure they are positive.
-  if (units <= 0 || input_size <= 0 || output_size <= 0 || hidden_size <= 0 || cell_state_size <= 0 || learning_rate < 0) {
+  if (units <= 0 || input_size <= 0 || output_size <= 0 || states_size <= 0 || learning_rate < 0) {
     return NULL;
   }
   // Allocate memory for the LSTM cell structure.
@@ -25,8 +25,7 @@ struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, in
   cell->units = units;
   cell->input_size = input_size;
   cell->output_size = output_size;
-  cell->cell_state_size = cell_state_size;
-  cell->hidden_size = hidden_size;
+  cell->states_size = states_size;
   cell->learning_rate = learning_rate;
   cell->timestamps = NULL;
   cell->min = 0.0;
@@ -70,8 +69,8 @@ int lstm_cell_init(struct LSTMCell *cell) {
     return 1;
   }
   // Create and initialize hidden and cell state vectors with zeros.
-  first_timestamp->in_h = vector_create_zeros(cell->hidden_size);
-  first_timestamp->in_c = vector_create_zeros(cell->cell_state_size);
+  first_timestamp->in_h = vector_create_zeros(cell->states_size);
+  first_timestamp->in_c = vector_create_zeros(cell->states_size);
   // Check for failures during the vector initialization.
   if (first_timestamp->in_h == NULL || first_timestamp->in_c == NULL) {
     vector_destroy(first_timestamp->in_h);

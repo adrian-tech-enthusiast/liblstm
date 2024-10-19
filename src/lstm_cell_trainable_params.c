@@ -14,8 +14,8 @@ struct LSTMCellTrainableParams *lstm_cell_trainable_params_create(struct LSTMCel
     return NULL;
   }
   // Calculate the memory size for the weight matrix and bias vector.
-  int matrix_rows = cell->cell_state_size;
-  int matrix_columns = cell->input_size + cell->hidden_size;
+  int matrix_rows = cell->states_size;
+  int matrix_columns = cell->input_size + cell->states_size;
   int vector_capacity = matrix_rows;
   // Initialize weights and biases.
   // 1. Forget Gate.
@@ -31,7 +31,7 @@ struct LSTMCellTrainableParams *lstm_cell_trainable_params_create(struct LSTMCel
   params->w_o = matrix_create_random(matrix_rows, matrix_columns, cell->min, cell->max);
   params->b_o = vector_create_zeros(vector_capacity);
   // 5. Cell Output.
-  params->w_y = matrix_create_random(cell->output_size, cell->hidden_size, cell->min, cell->max);
+  params->w_y = matrix_create_random(cell->output_size, cell->states_size, cell->min, cell->max);
   params->b_y = vector_create_zeros(cell->output_size);
   // Check for allocation failures across all gates and cell output.
   if (params->w_f == NULL || params->b_f == NULL || params->w_i == NULL || params->b_i == NULL || params->w_c == NULL || params->b_c == NULL || params->w_o == NULL || params->b_o == NULL || params->w_y == NULL || params->b_y == NULL) {
