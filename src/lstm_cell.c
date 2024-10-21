@@ -69,12 +69,42 @@ int lstm_cell_init(struct LSTMCell *cell) {
     return 1;
   }
   // Create and initialize hidden and cell state vectors with zeros.
+  return lstm_cell_reset(cell);
+}
+
+/**
+ * {@inheritdoc}
+ */
+int lstm_cell_reset(struct LSTMCell *cell) {
+  if (cell == NULL) {
+    // Return error if the cell is NULL.
+    fprintf(stderr, "Error: LSTM cell pointer is NULL.\n");
+    return 1;
+  }
+  // Reset timestamps and get the first timestamp.
+  struct LSTMCellTimestamp *first_timestamp = lstm_cell_timestamps_reset(cell);
+  if (first_timestamp == NULL) {
+    // Failure in resetting timestamps.
+    fprintf(stderr, "Error: Failed to reset timestamps in lstm_cell_timestamps_reset().\n");
+    return 1;
+  }
+  // Clean any previous memory state values
+  if (first_timestamp->in_h != NULL) {
+    vector_destroy(first_timestamp->in_h);
+    first_timestamp->in_h = NULL;
+  }
+  if (first_timestamp->in_c != NULL) {
+    vector_destroy(first_timestamp->in_c);
+    first_timestamp->in_c = NULL;
+  }
+  // Create and initialize hidden and cell state vectors with zeros
   first_timestamp->in_h = vector_create_zeros(cell->states_size);
   first_timestamp->in_c = vector_create_zeros(cell->states_size);
-  // Check for failures during the vector initialization.
+  // Check if vector allocation was successful
   if (first_timestamp->in_h == NULL || first_timestamp->in_c == NULL) {
     vector_destroy(first_timestamp->in_h);
     vector_destroy(first_timestamp->in_c);
+    fprintf(stderr, "Error: Failed to create zero-initialized vectors for hidden and cell states.\n");
     return 1;
   }
   // Return a success exit code.
@@ -315,6 +345,14 @@ void lstm_cell_update_trainable_params(struct LSTMCell *cell, struct LSTMCellTra
  * {@inheritdoc}
  */
 struct LSTMCellTrainingResult *lstm_cell_train(struct LSTMCell *cell, struct vector **inputs, struct vector **outputs) {
+  // 0. Clears the hidden and cell states, initializing them to zeros. This function
+  // ensures that the network does not use stale information from previous time steps,
+  // allowing it to learn effectively over time.
+  if (lstm_cell_reset(cell) == 1) {
+    // Reset failed.
+    fprintf(stderr, "Error: cell states reset failed in lstm_cell_reset().\n");
+    return NULL;
+  }
   // 1. Forward Propagation: The input data is passed through the network,
   // layer by layer, to produce an output.
   if (lstm_cell_forward(cell, inputs) == 1) {

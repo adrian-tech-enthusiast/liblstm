@@ -261,6 +261,32 @@ void lstm_cell_destroy(struct LSTMCell *cell);
 int lstm_cell_init(struct LSTMCell *cell);
 
 /**
+ * Reset LSTM cell states to prevent using outdated information.
+ *
+ * This function clears the hidden and cell states, initializing them to zeros.
+ * To prevent the network from using information it shouldn’t have, the network's
+ * memory must be wiped before each forward propagation.
+ *
+ * This is analogous to taking flashcards from a student before asking a question:
+ * you remove the written answer but not their preexisting knowledge.
+ * In the same way, wiping the network's memory prevents it from cheating but not
+ * from learning.
+ *
+ * This memory wiping is done in the reset function. At the same time, we also initialize
+ * the hidden_states and cell_states dictionaries with blank entries.
+ * The network will still need hidden and cell states when it first starts, even though
+ * there is not information to recall from the past.
+ * Therefore, we initialize the two memory cells with zeros.
+ *
+ * @param struct LSTMCell *cell
+ *   The LSTM cell whose states will be reset.
+ *
+ * @return int
+ *   Returns 0 if the reset operation succeeded, otherwise 1.
+ */
+int lstm_cell_reset(struct LSTMCell *cell);
+
+/**
  * LSTM Cell forward pass (How information travels through an LSTM).
  *
  * @param struct LSTMCell *cell
@@ -306,6 +332,7 @@ void lstm_cell_update_trainable_params(struct LSTMCell *cell, struct LSTMCellTra
  * Train an LSTM cell.
  *
  * The training process of the cell can be summarized in the following steps:
+ * 0. Resetting the cell states.
  * 1. Initialize Trainable Parameters.
  * 2. Forward Propagation.
  * 3. Calculate Loss, Perplexity, and Accuracy.
