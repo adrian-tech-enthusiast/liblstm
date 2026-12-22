@@ -1,0 +1,8 @@
+# The libraries this one needs, in dependency order: name, tag, and public or private.
+libmatrixmath v1.4.0 public
+libactivation v1.0.2 public
+libstr v1.1.0 public
+libfile v1.0.1 public
+libjson v1.1.1 public
+libmatrixmath_serializer v1.0.0 public
+libdataset v1.0.0 public
