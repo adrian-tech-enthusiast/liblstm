@@ -11,7 +11,7 @@
  * errors occur during opening or reading the file, an error message is
  * displayed, and the function exits with a failure status.
  *
- * @param const char* filename
+ * @param const char *filename
  *   The name of the file to be read.
  *
  * @return int
@@ -25,7 +25,7 @@ int task_describe(const char *filename);
  * This function creates a dataset with random sequences of integers,
  * with each sequence being a row in the dataset.
  *
- * @param count
+ * @param int count
  *   The number of random sequences to generate in the dataset.
  *
  * @return struct dataset*
@@ -43,7 +43,7 @@ struct dataset *task_dataset(int count);
  * 3. Converts the integer indices into one-hot encoded vectors.
  * 4. Cleans up all intermediate datasets to prevent memory leaks.
  *
- * @param int_dataset
+ * @param struct dataset *int_dataset
  *   Pointer to the integer dataset to be converted.
  *
  * @return struct dataset*

@@ -19,7 +19,7 @@
  *   Returns 0 if all properties were successfully serialized and added to the JSON object,
  *   otherwise returns 1 if any serialization or addition failed.
  */
-static int _lstm_serialize_properties(struct lstm_cell *cell, struct json *json_cell) {
+static int lstm_serialize_properties(struct lstm_cell *cell, struct json *json_cell) {
   // Validate input parameters.
   if (cell == NULL || json_cell == NULL) {
     return 1;
@@ -62,7 +62,7 @@ static int _lstm_serialize_properties(struct lstm_cell *cell, struct json *json_
  *   JSON object. Returns 1 if any serialization or addition failed, which can occur if
  *   memory allocation fails or if there is an issue with the JSON object.
  */
-static int _lstm_serialize_trainable_params(struct lstm_cell *cell, struct json *json_cell) {
+static int lstm_serialize_trainable_params(struct lstm_cell *cell, struct json *json_cell) {
   // Validate input parameters.
   if (cell == NULL || json_cell == NULL) {
     return 1;
@@ -103,6 +103,47 @@ static int _lstm_serialize_trainable_params(struct lstm_cell *cell, struct json 
 }
 
 /**
+ * Serializes the outputs and the caches of a timestamp, and adds them to its JSON object.
+ *
+ * @param struct lstm_cell_timestamp *timestamp
+ *   Pointer to the timestamp, whose outputs are set.
+ * @param struct json *jtimestamp
+ *   Pointer to the JSON object of the timestamp.
+ *
+ * @return int
+ *   Returns 0 on success, otherwise 1.
+ */
+static int lstm_serialize_timestamp_outputs(struct lstm_cell_timestamp *timestamp, struct json *jtimestamp) {
+  // Define and serialize optional properties.
+  struct json *optional_properties[] = {
+    vector_serialize_to_json_object("out_h", timestamp->out_h),
+    vector_serialize_to_json_object("out_c", timestamp->out_c),
+    vector_serialize_to_json_object("output", timestamp->output),
+    vector_serialize_to_json_object("cache_f", timestamp->cache_f),
+    vector_serialize_to_json_object("cache_i", timestamp->cache_i),
+    vector_serialize_to_json_object("cache_c", timestamp->cache_c),
+    vector_serialize_to_json_object("cache_o", timestamp->cache_o),
+    vector_serialize_to_json_object("cache_x", timestamp->cache_x)
+  };
+  int optional_size = sizeof(optional_properties) / sizeof(optional_properties[0]);
+  // Check for any serialization failures and free allocated memory if necessary.
+  for (int j = 0; j < optional_size; ++j) {
+    if (optional_properties[j] == NULL) {
+      // Cleanup on failure.
+      json_destroy_multiple(optional_properties, optional_size);
+      return 1;
+    }
+  }
+  // Add JSON optional properties to the JSON timestamp object.
+  if (json_push_multiple(jtimestamp, optional_properties, optional_size) == 1) {
+    json_destroy_multiple(optional_properties, optional_size);
+    return 1;
+  }
+  // The properties are part of the timestamp now.
+  return 0;
+}
+
+/**
  * Serializes a single LSTM cell timestamp to a JSON object.
  *
  * This function takes an lstm_cell_timestamp structure and serializes its properties,
@@ -111,10 +152,10 @@ static int _lstm_serialize_trainable_params(struct lstm_cell *cell, struct json 
  * @param struct lstm_cell_timestamp *timestamp
  *   Pointer to the lstm_cell_timestamp structure containing the properties to serialize.
  *
- * @return json *
+ * @return struct json*
  *   Returns the JSON object, otherwise returns NULL if the serialization failed.
  */
-static struct json *_lstm_serialize_timestamp(struct lstm_cell_timestamp *timestamp) {
+static struct json *lstm_serialize_timestamp(struct lstm_cell_timestamp *timestamp) {
   // Validate input parameters.
   if (timestamp == NULL) {
     return NULL;
@@ -134,7 +175,7 @@ static struct json *_lstm_serialize_timestamp(struct lstm_cell_timestamp *timest
   int required_size = sizeof(required_properties) / sizeof(required_properties[0]);
   // Check for any serialization failures and free allocated memory if necessary.
   for (int i = 0; i < required_size; ++i) {
-    if (!required_properties[i]) {
+    if (required_properties[i] == NULL) {
       // Cleanup on failure.
       json_destroy_multiple(required_properties, required_size);
       json_destroy(jtimestamp);
@@ -152,30 +193,8 @@ static struct json *_lstm_serialize_timestamp(struct lstm_cell_timestamp *timest
     // Optional properties are absent, return the serialized JSON object.
     return jtimestamp;
   }
-  // Define and serialize optional properties.
-  struct json *optional_properties[] = {
-    vector_serialize_to_json_object("out_h", timestamp->out_h),
-    vector_serialize_to_json_object("out_c", timestamp->out_c),
-    vector_serialize_to_json_object("output", timestamp->output),
-    vector_serialize_to_json_object("cache_f", timestamp->cache_f),
-    vector_serialize_to_json_object("cache_i", timestamp->cache_i),
-    vector_serialize_to_json_object("cache_c", timestamp->cache_c),
-    vector_serialize_to_json_object("cache_o", timestamp->cache_o),
-    vector_serialize_to_json_object("cache_x", timestamp->cache_x)
-  };
-  int optional_size = sizeof(optional_properties) / sizeof(optional_properties[0]);
-  // Check for any serialization failures and free allocated memory if necessary.
-  for (int j = 0; j < optional_size; ++j) {
-    if (!optional_properties[j]) {
-      // Cleanup on failure.
-      json_destroy_multiple(optional_properties, optional_size);
-      json_destroy(jtimestamp);  // Destroy the parent JSON object.
-      return NULL;
-    }
-  }
-  // Add JSON optional properties to the JSON timestamp object.
-  if (json_push_multiple(jtimestamp, optional_properties, optional_size) == 1) {
-    json_destroy_multiple(optional_properties, optional_size);
+  // Add the optional properties; without them the timestamp is incomplete.
+  if (lstm_serialize_timestamp_outputs(timestamp, jtimestamp) == 1) {
     json_destroy(jtimestamp);
     return NULL;
   }
@@ -201,7 +220,7 @@ static struct json *_lstm_serialize_timestamp(struct lstm_cell_timestamp *timest
  *   JSON object. Returns 1 if any serialization or addition failed, which can occur if
  *   memory allocation fails or if there is an issue with the JSON object.
  */
-static int _lstm_serialize_timestamps(struct lstm_cell *cell, struct json *jcell) {
+static int lstm_serialize_timestamps(struct lstm_cell *cell, struct json *jcell) {
   // Validate input parameters.
   if (cell == NULL || jcell == NULL) {
     return 1;
@@ -221,7 +240,7 @@ static int _lstm_serialize_timestamps(struct lstm_cell *cell, struct json *jcell
   // Iterate through all timestamps and serialize each one.
   while (timestamp != NULL) {
     // Serialize the current timestamp.
-    struct json *jtimestamp = _lstm_serialize_timestamp(timestamp);
+    struct json *jtimestamp = lstm_serialize_timestamp(timestamp);
     // Serialize the current timestamp.
     if (jtimestamp == NULL) {
       json_destroy(jarray);
@@ -257,7 +276,7 @@ static int _lstm_serialize_timestamps(struct lstm_cell *cell, struct json *jcell
  *   Returns the JSON object representing the lstm_cell. Returns NULL if any part of the
  *   conversion process fails.
  */
-static struct json *_convert_lstm_cell_to_json_object(struct lstm_cell *cell) {
+static struct json *convert_lstm_cell_to_json_object(struct lstm_cell *cell) {
   // Validate input parameters.
   if (cell == NULL) {
     return NULL;
@@ -268,17 +287,17 @@ static struct json *_convert_lstm_cell_to_json_object(struct lstm_cell *cell) {
     return NULL;
   }
   // Serialize properties of the LSTM cell to the JSON object.
-  if (_lstm_serialize_properties(cell, json_cell) == 1) {
+  if (lstm_serialize_properties(cell, json_cell) == 1) {
     json_destroy(json_cell);
     return NULL;
   }
   // Serialize trainable params of the LSTM cell to the JSON object.
-  if (_lstm_serialize_trainable_params(cell, json_cell) == 1) {
+  if (lstm_serialize_trainable_params(cell, json_cell) == 1) {
     json_destroy(json_cell);
     return NULL;
   }
   // Serialize timestamps of the LSTM cell to the JSON object.
-  if (_lstm_serialize_timestamps(cell, json_cell) == 1) {
+  if (lstm_serialize_timestamps(cell, json_cell) == 1) {
     json_destroy(json_cell);
     return NULL;
   }
@@ -286,12 +305,10 @@ static struct json *_convert_lstm_cell_to_json_object(struct lstm_cell *cell) {
   return json_cell;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 char *lstm_serialize(struct lstm_cell *cell) {
   // Convert the lstm_cell object to a JSON object.
-  struct json *json_cell = _convert_lstm_cell_to_json_object(cell);
+  struct json *json_cell = convert_lstm_cell_to_json_object(cell);
   if (json_cell == NULL) {
     return NULL;
   }

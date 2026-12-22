@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include "dataset.h"
+#include <dataset.h>
 #include "task.h"
 
 // Range for generating sequence of random integers.
@@ -11,9 +11,7 @@
 // The length of each generated sequence.
 #define SEQUENCE_LENGTH 1
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int task_describe(const char *filename) {
   // Open the file in read mode ("r")
   FILE *file = fopen(filename, "r");
@@ -163,16 +161,12 @@ static struct dataset *random_generate_dataset(int count, int length, int min, i
   return data;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct dataset *task_dataset(int count) {
   return random_generate_dataset(count, SEQUENCE_LENGTH, MIN_VALUE, MAX_VALUE);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct dataset *task_dataset_one_hot_encode(struct dataset *int_dataset) {
   // Convert the integer dataset to a string dataset.
   struct dataset *string_dataset = dataset_string_encode(int_dataset);

@@ -13,56 +13,78 @@ struct lstm_cell_timestamp {
 
   /**
    * The Unique identifier for the timestamp.
+   *
+   * @var int id.
    */
   int id;
 
   /**
    * The input hidden state at the current timestamp.
+   *
+   * @var struct vector *in_h.
    */
   struct vector *in_h;
 
   /**
    * The input cell state at the current timestamp.
+   *
+   * @var struct vector *in_c.
    */
   struct vector *in_c;
 
   /**
    * The output hidden state at the current timestamp.
+   *
+   * @var struct vector *out_h.
    */
   struct vector *out_h;
 
   /**
    * The output cell state at the next timestamp.
+   *
+   * @var struct vector *out_c.
    */
   struct vector *out_c;
 
   /**
    * The output value of the LSTM cell at the current timestamp.
+   *
+   * @var struct vector *output.
    */
   struct vector *output;
 
   /**
    * The cache for the Forget Gate.
+   *
+   * @var struct vector *cache_f.
    */
   struct vector *cache_f;
 
   /**
    * The cache for the Input Gate.
+   *
+   * @var struct vector *cache_i.
    */
   struct vector *cache_i;
 
   /**
    * The cache for the Candidate Gate.
+   *
+   * @var struct vector *cache_c.
    */
   struct vector *cache_c;
 
   /**
    * The cache for the Output Gate.
+   *
+   * @var struct vector *cache_o.
    */
   struct vector *cache_o;
 
   /**
    * The cache for the input and previous hidden state.
+   *
+   * @var struct vector *cache_x.
    */
   struct vector *cache_x;
 };
@@ -78,51 +100,71 @@ struct lstm_cell_trainable_params {
 
   /**
    * The weights for the forget gate.
+   *
+   * @var struct matrix *w_f.
    */
   struct matrix *w_f;
 
   /**
    * The bias for the forget gate.
+   *
+   * @var struct vector *b_f.
    */
   struct vector *b_f;
 
   /**
    * The weights for the input gate.
+   *
+   * @var struct matrix *w_i.
    */
   struct matrix *w_i;
 
   /**
    * The bias for the input gate.
+   *
+   * @var struct vector *b_i.
    */
   struct vector *b_i;
 
   /**
    * The weights for the candidate gate.
+   *
+   * @var struct matrix *w_c.
    */
   struct matrix *w_c;
 
   /**
    * The bias for the candidate gate.
+   *
+   * @var struct vector *b_c.
    */
   struct vector *b_c;
 
   /**
    * The weights for the output gate.
+   *
+   * @var struct matrix *w_o.
    */
   struct matrix *w_o;
 
   /**
    * The bias for the output gate.
+   *
+   * @var struct vector *b_o.
    */
   struct vector *b_o;
 
   /**
    * The weights for the cell output.
+   *
+   * @var struct matrix *w_y.
    */
   struct matrix *w_y;
 
   /**
    * The bias for the cell output.
+   *
+   * @var struct vector *b_y.
    */
   struct vector *b_y;
 };
@@ -139,52 +181,72 @@ struct lstm_cell {
   /**
    * The number of units, or time steps, is the number of times the cell will
    * unfold/unroll through time.
+   *
+   * @var int units.
    */
   int units;
 
   /**
    * The size of input vector.
+   *
+   * @var int input_size.
    */
   int input_size;
 
   /**
    * The size of output vector.
+   *
+   * @var int output_size.
    */
   int output_size;
 
   /**
    * The size of the states (hidden state and cell state).
    * This size is shared between both states.
+   *
+   * @var int states_size.
    */
   int states_size;
 
   /**
    * The current position in the timestamps array.
+   *
+   * @var int offset.
    */
   int offset;
 
   /**
    * The rate at which the model updates its parameters.
+   *
+   * @var long double learning_rate.
    */
   long double learning_rate;
 
   /**
    * The minimum possible value for weights and biases during training.
+   *
+   * @var long double min.
    */
   long double min;
 
   /**
    * The maximum possible value for weights and biases during training.
+   *
+   * @var long double max.
    */
   long double max;
 
   /**
-   * The cell timestamps used to unfold(walk) the LSTM cell through time.
+   * The weights and biases that the training adjusts.
+   *
+   * @var struct lstm_cell_trainable_params *params.
    */
   struct lstm_cell_trainable_params *params;
 
   /**
    * The cell timestamps used to unfold(walk) the LSTM cell through time.
+   *
+   * @var struct lstm_cell_timestamp **timestamps.
    */
   struct lstm_cell_timestamp **timestamps;
 };
@@ -202,6 +264,8 @@ struct lstm_cell_training_result {
    * Typically, a common loss function such as cross-entropy is used for
    * classification tasks. The loss function computes the cross-entropy loss
    * for each time step, and the final loss is averaged over the sequence length.
+   *
+   * @var long double loss.
    */
   long double loss;
 
@@ -210,6 +274,8 @@ struct lstm_cell_training_result {
    *
    * Perplexity is the exponential of the averaged loss, indicating how well
    * the probability model predicts a sample.
+   *
+   * @var long double perplexity.
    */
   long double perplexity;
 
@@ -218,6 +284,8 @@ struct lstm_cell_training_result {
    *
    * Measures how often the model's predictions match the actual labels.
    * It is computed by comparing the model's predictions with the target values.
+   *
+   * @var long double accuracy.
    */
   long double accuracy;
 };
@@ -244,7 +312,7 @@ struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, i
 /**
  * Destroys an LSTM cell, freeing all allocated memory.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *   The cell to be destroy.
  */
 void lstm_cell_destroy(struct lstm_cell *cell);
@@ -252,7 +320,7 @@ void lstm_cell_destroy(struct lstm_cell *cell);
 /**
  * Set initial LSTM cell state values.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *   The cell with the state values at the current timestamp.
  *
  * @return int
@@ -306,7 +374,7 @@ int lstm_cell_forward(struct lstm_cell *cell, struct vector **inputs);
  * so that they cause the actual output to be closer the target output, thereby minimizing
  * the error for each output neuron and the network as a whole.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *   The cell with the state values at the current timestamp.
  * @param struct vector **inputs
  *   The inputs used during training.
@@ -370,7 +438,7 @@ void lstm_cell_training_result_print(struct lstm_cell_training_result *training_
 /**
  * Prints the internal state and structure of an LSTM cell.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *   The LSTM Cell object to print.
  */
 void lstm_cell_print(struct lstm_cell *cell);
@@ -378,7 +446,7 @@ void lstm_cell_print(struct lstm_cell *cell);
 /**
  * Generates a string representation of the given LSTM cell object.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *   The LSTM cell object to serialize.
  *
  * @return char*
@@ -389,7 +457,7 @@ char *lstm_serialize(struct lstm_cell *cell);
 /**
  * Creates a LSTM cell object object from the given serialized data string.
  *
- * @param char* data
+ * @param char *data
  *   The serialized string.
  *
  * @return struct lstm_cell*
@@ -403,7 +471,7 @@ struct lstm_cell *lstm_unserialize(char *data);
  * This function reads the file specified by the filepath and creates
  * an lstm_cell object from its content.
  *
- * @param const char* filepath
+ * @param const char *filepath
  *   The filepath containing the LSTM cell object content.
  *
  * @return struct lstm_cell*
@@ -419,7 +487,7 @@ struct lstm_cell *lstm_file_open(const char *filepath);
  *
  * @param struct lstm_cell *cell
  *   The LSTM cell object to save.
- * @param const char* filepath
+ * @param const char *filepath
  *   The filepath where the LSTM cell object content will be saved.
  *
  * @return int
@@ -427,4 +495,4 @@ struct lstm_cell *lstm_file_open(const char *filepath);
  */
 int lstm_file_save(struct lstm_cell *cell, const char *filepath);
 
-#endif /* LSTM_H */
+#endif // LSTM_H

@@ -3,9 +3,7 @@
 #include <stdio.h>
 #include "lstm_cell_trainable_params.h"
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_trainable_params *lstm_cell_trainable_params_create(struct lstm_cell *cell) {
   // Allocate memory.
   size_t params_size = sizeof(struct lstm_cell_trainable_params);
@@ -43,9 +41,7 @@ struct lstm_cell_trainable_params *lstm_cell_trainable_params_create(struct lstm
   return params;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void lstm_cell_trainable_params_destroy(struct lstm_cell_trainable_params *params) {
   if (params == NULL) {
     return;
@@ -80,9 +76,7 @@ void lstm_cell_trainable_params_destroy(struct lstm_cell_trainable_params *param
   free(params);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void lstm_cell_trainable_params_print(const struct lstm_cell_trainable_params *params) {
   if (params == NULL) {
     return;

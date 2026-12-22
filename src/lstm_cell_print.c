@@ -2,9 +2,7 @@
 #include <stdlib.h>
 #include "../include/lstm.h"
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void lstm_cell_print(struct lstm_cell *cell) {
   printf("LSTM Cell: \n");
   printf("- Units: [%d]\n", cell->units);

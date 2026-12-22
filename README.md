@@ -1,71 +1,117 @@
-## Lib LSTM: Cutting-Edge Library for Long Short Term Memory (LSTM) Networks in C.
+# liblstm
 
-Welcome to the C LSTM Library, your go-to solution for implementing Long Short Term Memory (LSTM) networks in C. This library provides a set of powerful tools and utilities to seamlessly integrate LSTM functionality into your C projects, enabling you to tackle complex deep learning tasks with ease.
+A C library for long short-term memory (LSTM) networks: a cell that reads a sequence step by step
+and keeps a memory of it, its training, and saving it to a file.
 
-Unlock the power of Long Short Term Memory networks in C with our high-performance library. Seamlessly implement advanced deep learning architectures for time-series analysis, natural language processing, and more. Empower your projects with state-of-the-art memory retention and predictive capabilities, thanks to our intuitive and efficient API.
+It is being built, and has no release yet. The functions may still change.
 
-- [LONG SHORT-TERM MEMORY](https://www.bioinf.jku.at/publications/older/2604.pdf)
+## Features
 
-### Features
+- **The cell:** the forget, input, candidate and output gates, with a forward pass over a whole
+  sequence.
+- **Training:** the backward pass through the steps, and the update of the weights.
+- **Saving:** a cell is written to a JSON file and read back.
 
-- **Efficient Implementation**: Our library offers an efficient implementation of LSTM networks, optimized for performance and memory usage in C.
-- **Flexibility**: Easily customize and adapt LSTM architectures to suit your specific project requirements.
-- **Scalability**: Scale your deep learning models with ease, thanks to our library's scalability features.
-- **Documentation**: Comprehensive documentation and examples are provided to help you get started quickly and easily.
-- **Open Source**: The library is open source and actively maintained, allowing for community contributions and enhancements.
+## Requirements
 
-## Prerequisites
+You need a C compiler, such as `gcc` or `clang`.
 
-Before installing the LSTM Library, you must have the following libraries installed:
+## Installation
 
-1. [**Lib Activation (libactivation)**](https://github.com/adrian-tech-enthusiast/libactivation?tab=readme-ov-file#installation) - Provides activation functions needed for neural networks. 
-2. [**Lib Matrix Math (libmatrixmath)**](https://github.com/adrian-tech-enthusiast/libmatrixmath?tab=readme-ov-file#installation) - Offers high-performance matrix and vector operations crucial for LSTM computations.
+There is no release to download yet. Clone the repository, then build the library and run its tests:
 
-### Getting Started
-
-To get started with the C LSTM Library, simply clone the repository and follow the installation instructions provided in the `README.md` file. Once installed, explore the documentation and examples to start incorporating LSTM functionality into your C projects.
-
-#### Example Usage
-
-Binary Addition Task using LSTM, Learn to Add Numbers with an Encoder-Decoder LSTM Recurrent Neural Network
-
-1. https://machinelearningmastery.com/learn-add-numbers-seq2seq-recurrent-neural-networks/
-2. https://medium.com/vincents-blog/recurrent-neural-network-from-scratch-binary-addition-task-e2c7fb5ca37b
-3. https://github.com/InFoCusp/lstm_deepdive/blob/master/Binary%20Addition%20using%20LSTM.ipynb
-4. http://www.jackdermody.net/brightwire/article/Teaching_a_Recurrent_Neural_Net_Binary_Addition
-
-Papers
-
-1. Sequence to Sequence Learning with Neural Networks, 2014 [PDF] - https://proceedings.neurips.cc/paper_files/paper/2014/file/a14ac55a4f27472c5d894ec1c3c743d2-Paper.pdf
-2. LSTM can Solve Hard Long Time Lag Problems [PDF] - https://proceedings.neurips.cc/paper_files/paper/1996/file/a4d2f0d23dcc84ce983ff9157f8b7f88-Paper.pdf
-3. Learn to Execute, 2014 [PDF] - https://arxiv.org/pdf/1410.4615.pdf
-
-```c
-#include <stdio.h>
-#include "lstm.h"
-
-int main() {
-    // Create LSTM model
-    lstm_model_t* model = lstm_model_create(...);
-
-    // Train the model
-    lstm_model_train(model, ...);
-
-    // Make predictions
-    lstm_model_predict(model, ...);
-
-    // Cleanup
-    lstm_model_destroy(model);
-
-    return 0;
-}
-
+```bash
+git clone https://github.com/adrian-tech-enthusiast/liblstm
+cd liblstm
+.github/build.sh
 ```
 
-### Contributions
+The library is then in `bin/`. To install it with its header, run `.github/build.sh install`, which
+writes to `/usr/local`, or to the folder in `PREFIX`. The libraries it needs are listed in
+[`.github/deps.txt`](.github/deps.txt) with their versions. The build downloads them, and a program
+that uses liblstm needs them installed.
 
-Contributions to the C LSTM Library are welcome! Whether it's reporting issues, suggesting new features, or submitting pull requests, we appreciate any and all contributions from the community. Please refer to the `CONTRIBUTING.md` file for guidelines on how to contribute.
+## Usage
 
-### License
+### Example
 
-This library is licensed under the `GNU General Public License v3.0` License. See the LICENSE file for details.
+It makes a cell for a sequence of two steps, runs the sequence through it, and prints the output of
+each step. The weights start with random values.
+
+```c
+#include <lstm.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+  // Two steps, two inputs and one output a step, a memory of four values, and
+  // a learning rate of 0.1.
+  struct lstm_cell *cell = lstm_cell_create(2, 2, 1, 4, 0.1L);
+  struct vector *inputs[] = {vector_create(2), vector_create(2)};
+  int status = EXIT_FAILURE;
+  if (cell != NULL && inputs[0] != NULL && inputs[1] != NULL && lstm_cell_init(cell) == 0) {
+    vector_fill(inputs[0], 0.0L);
+    vector_fill(inputs[1], 1.0L);
+    status = lstm_cell_forward(cell, inputs) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+  }
+  for (int step = 0; status == EXIT_SUCCESS && step < cell->units; step++) {
+    printf("step %d: ", step + 1);
+    vector_println(cell->timestamps[step]->output);
+  }
+  vector_destroy(inputs[0]);
+  vector_destroy(inputs[1]);
+  lstm_cell_destroy(cell);
+  return status;
+}
+```
+
+### Compiling
+
+Save an example as `my_program.c`, and link it with the library:
+
+```bash
+gcc -o my_program my_program.c -llstm -lmatrixmath_serializer -ldataset -ljson -lfile -lstr -lmatrixmath -lm
+```
+
+## API
+
+Each function is described in [`include/lstm.h`](include/lstm.h):
+
+| Function | What it does |
+|---|---|
+| `lstm_cell_create()`, `lstm_cell_init()`, `lstm_cell_reset()`, `lstm_cell_destroy()` | make a cell, prepare its steps, clear its memory, and free it |
+| `lstm_cell_forward()` | runs a sequence through the cell |
+| `lstm_cell_backward()`, `lstm_cell_update_trainable_params()` | compute the gradients, and apply them |
+| `lstm_cell_train()`, `lstm_cell_training_result_print()`, `lstm_cell_training_result_destroy()` | do one training step, and print and free its result |
+| `lstm_serialize()`, `lstm_unserialize()` | write a cell as text, and read it |
+| `lstm_file_save()`, `lstm_file_open()` | the same, for a file |
+| `lstm_cell_print()` | prints a cell |
+
+## References
+
+- Sepp Hochreiter and Jürgen Schmidhuber, "Long Short-Term Memory" (1997).
+  <https://www.bioinf.jku.at/publications/older/2604.pdf>
+- Sepp Hochreiter and Jürgen Schmidhuber, "LSTM can Solve Hard Long Time Lag Problems" (1996).
+  <https://proceedings.neurips.cc/paper_files/paper/1996/file/a4d2f0d23dcc84ce983ff9157f8b7f88-Paper.pdf>
+- Ilya Sutskever, Oriol Vinyals and Quoc V. Le, "Sequence to Sequence Learning with Neural Networks"
+  (2014).
+  <https://proceedings.neurips.cc/paper_files/paper/2014/file/a14ac55a4f27472c5d894ec1c3c743d2-Paper.pdf>
+- Wojciech Zaremba and Ilya Sutskever, "Learning to Execute" (2014).
+  <https://arxiv.org/abs/1410.4615>
+
+## Contributing
+
+Bug reports and pull requests are welcome.
+
+1. Fork the repository, and create a branch for your change.
+2. Make the change with a test for it, and run `.github/build.sh`, which builds the library and runs
+   the tests.
+3. Open a pull request that says what you changed and why.
+
+## License
+
+This library is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
+
+## Contact
+
+Mr. Adrián Morelos, <adrian.tech.enthusiast@gmail.com>

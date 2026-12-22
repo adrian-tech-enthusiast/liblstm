@@ -3,9 +3,7 @@
 #include <activation.h>
 #include "lstm_cell_compute.h"
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct vector *lstm_cell_compute_gate(struct matrix *w, struct vector *x, struct vector *b, long double (*activation)(long double)) {
   struct vector *mul = matrix_mul_vector(w, x);
   if (mul == NULL) {
@@ -27,9 +25,7 @@ struct vector *lstm_cell_compute_gate(struct matrix *w, struct vector *x, struct
   return f;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct vector *lstm_cell_compute_cell_state(struct vector *f, struct vector *c_prev, struct vector *i, struct vector *c) {
   struct vector *a = vector_hadamard_product(f, c_prev);
   if (a == NULL) {
@@ -53,9 +49,7 @@ struct vector *lstm_cell_compute_cell_state(struct vector *f, struct vector *c_p
   return c_next;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct vector *lstm_cell_compute_hidden_state(struct vector *o, struct vector *c_next, long double (*activation)(long double)) {
   struct vector *a = vector_clone(c_next);
   if (a == NULL) {
@@ -76,9 +70,7 @@ struct vector *lstm_cell_compute_hidden_state(struct vector *o, struct vector *c
   return h_next;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct matrix *lstm_cell_compute_gradient_wy(struct lstm_cell_timestamp *timestamp, struct vector *expected_output) {
   // 1. Calculate: (ŷ - y).
   struct vector *error_v = vector_sub(timestamp->output, expected_output);
@@ -97,17 +89,13 @@ struct matrix *lstm_cell_compute_gradient_wy(struct lstm_cell_timestamp *timesta
   return gradient_wy;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct vector *lstm_cell_compute_gradient_by(struct lstm_cell_timestamp *timestamp, struct vector *expected_output) {
   // 1. Calculate: (ŷ - y) * 1.
   return vector_sub(timestamp->output, expected_output);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct matrix *lstm_cell_compute_gradient_wo(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output) {
   // 1. Calculate: (ŷ - y).
   struct vector *error_v = vector_sub(timestamp->output, expected_output);
@@ -155,9 +143,7 @@ struct matrix *lstm_cell_compute_gradient_wo(struct lstm_cell_timestamp *timesta
   return gradient_wo;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct vector *lstm_cell_compute_gradient_bo(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output) {
   // 1. Calculate: (ŷ - y).
   struct vector *error_v = vector_sub(timestamp->output, expected_output);
@@ -193,9 +179,7 @@ struct vector *lstm_cell_compute_gradient_bo(struct lstm_cell_timestamp *timesta
   return gradient_bo;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct matrix *lstm_cell_compute_gradient_wf(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output) {
   // 1. Calculate: (ŷ - y).
   struct vector *error_v = vector_sub(timestamp->output, expected_output);
@@ -254,9 +238,7 @@ struct matrix *lstm_cell_compute_gradient_wf(struct lstm_cell_timestamp *timesta
   return gradient_wf;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct vector *lstm_cell_compute_gradient_bf(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output) {
   // 1. Calculate: (ŷ - y).
   struct vector *error_v = vector_sub(timestamp->output, expected_output);
@@ -303,9 +285,7 @@ struct vector *lstm_cell_compute_gradient_bf(struct lstm_cell_timestamp *timesta
   return gradient_bf;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct matrix *lstm_cell_compute_gradient_wi(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output) {
   // 1. Calculate: (ŷ - y).
   struct vector *error_v = vector_sub(timestamp->output, expected_output);
@@ -364,9 +344,7 @@ struct matrix *lstm_cell_compute_gradient_wi(struct lstm_cell_timestamp *timesta
   return gradient_wi;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct vector *lstm_cell_compute_gradient_bi(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output) {
   // 1. Calculate: (ŷ - y).
   struct vector *error_v = vector_sub(timestamp->output, expected_output);
@@ -413,9 +391,7 @@ struct vector *lstm_cell_compute_gradient_bi(struct lstm_cell_timestamp *timesta
   return gradient_bi;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct matrix *lstm_cell_compute_gradient_wc(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output) {
   // 1. Calculate: (ŷ - y).
   struct vector *error_v = vector_sub(timestamp->output, expected_output);
@@ -471,9 +447,7 @@ struct matrix *lstm_cell_compute_gradient_wc(struct lstm_cell_timestamp *timesta
   return gradient_wc;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct vector *lstm_cell_compute_gradient_bc(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output) {
   // 1. Calculate: (ŷ - y).
   struct vector *error_v = vector_sub(timestamp->output, expected_output);

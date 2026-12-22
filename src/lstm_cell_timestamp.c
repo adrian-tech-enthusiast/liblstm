@@ -1,9 +1,7 @@
 #include <stdlib.h>
 #include "lstm_cell_timestamp.h"
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_timestamp *lstm_cell_timestamp_create(int id) {
   // Calculate the size of the lstm_cell_timestamp structure.
   size_t cell_timestamp_size = sizeof(struct lstm_cell_timestamp);
@@ -30,9 +28,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamp_create(int id) {
   return timestamp;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_timestamp *lstm_cell_timestamps_init(struct lstm_cell *cell) {
   // Check if the LSTM cell pointer is NULL or if the number of units is non-positive.
   if (cell == NULL || cell->units <= 0) {
@@ -42,7 +38,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_init(struct lstm_cell *cell) {
   // Calculate the size required to hold an array of pointers to lstm_cell_timestamp objects.
   size_t timestamps_size = sizeof(struct lstm_cell_timestamp *) * cell->units;
   // Allocate memory for the array of pointers to lstm_cell_timestamp objects.
-  cell->timestamps = (struct lstm_cell_timestamp **)malloc(timestamps_size);
+  cell->timestamps = malloc(timestamps_size);
   // Check if memory allocation was successful.
   if (cell->timestamps == NULL) {
     // Return NULL if memory allocation failed.
@@ -64,9 +60,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_init(struct lstm_cell *cell) {
   return lstm_cell_timestamps_reset(cell);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void lstm_cell_timestamps_destroy(struct lstm_cell *cell) {
   // Check if the LSTM cell pointer or its timestamps array is NULL.
   if (cell == NULL || cell->timestamps == NULL) {
@@ -89,9 +83,7 @@ void lstm_cell_timestamps_destroy(struct lstm_cell *cell) {
   cell->timestamps = NULL;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void lstm_cell_timestamp_destroy(struct lstm_cell_timestamp *timestamp) {
   // Check if the timestamp pointer is NULL.
   if (timestamp == NULL) {
@@ -132,9 +124,7 @@ void lstm_cell_timestamp_destroy(struct lstm_cell_timestamp *timestamp) {
   free(timestamp);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_timestamp *lstm_cell_timestamps_reset(struct lstm_cell *cell) {
   // Check if the LSTM cell pointer is NULL or if it has no timestamps.
   if (cell == NULL || cell->units <= 0) {
@@ -147,9 +137,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_reset(struct lstm_cell *cell) {
   return cell->timestamps[cell->offset];
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_timestamp *lstm_cell_timestamps_end(struct lstm_cell *cell) {
   // Check if the LSTM cell pointer is not NULL and if it has a valid number of units.
   if (cell == NULL || cell->units <= 0) {
@@ -162,9 +150,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_end(struct lstm_cell *cell) {
   return cell->timestamps[cell->offset];
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_timestamp *lstm_cell_timestamps_current(struct lstm_cell *cell) {
   // Check if the LSTM cell pointer is NULL or if the iterator position is out of bounds.
   if (cell == NULL || cell->offset < 0 || cell->offset >= cell->units) {
@@ -175,9 +161,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_current(struct lstm_cell *cell)
   return cell->timestamps[cell->offset];
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_timestamp *lstm_cell_timestamps_next(struct lstm_cell *cell) {
   // Check if the LSTM cell pointer is not NULL and if the iterator is not at the last position.
   if (cell == NULL || cell->offset >= (cell->units - 1)) {
@@ -190,9 +174,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_next(struct lstm_cell *cell) {
   return cell->timestamps[cell->offset];
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_timestamp *lstm_cell_timestamps_prev(struct lstm_cell *cell) {
   // Check if the LSTM cell pointer is not NULL and if the iterator is not at the first position.
   if (cell == NULL || cell->offset <= 0) {
