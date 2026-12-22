@@ -4,9 +4,7 @@
 #include "lstm_cell_training_result.h"
 #include "lstm_cell_timestamp.h"
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_training_result *lstm_cell_training_result_create(long double loss, long double perplexity, long double accuracy) {
   // Allocate memory for the training result structure.
   size_t result_size = sizeof(struct lstm_cell_training_result);
@@ -23,9 +21,7 @@ struct lstm_cell_training_result *lstm_cell_training_result_create(long double l
   return result;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void lstm_cell_training_result_destroy(struct lstm_cell_training_result *training_result) {
   if (training_result != NULL) {
     free(training_result);
@@ -40,7 +36,7 @@ void lstm_cell_training_result_destroy(struct lstm_cell_training_result *trainin
  * @param struct vector *expected_output
  *   The expected output vector.
  *
- * @return
+ * @return long double
  *   The calculated loss value.
  */
 static long double calculate_timestamp_loss(struct vector *predicted_output, struct vector *expected_output) {
@@ -71,7 +67,7 @@ static long double calculate_timestamp_loss(struct vector *predicted_output, str
  * @param struct vector *expected_output
  *   The expected output vector.
  *
- * @return
+ * @return long double
  *   The accuracy as a decimal value.
  */
 static long double calculate_timestamp_accuracy(struct vector *predicted_output, struct vector *expected_output) {
@@ -99,9 +95,7 @@ static long double calculate_timestamp_accuracy(struct vector *predicted_output,
   return (long double)correct_predictions / num_elements;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_training_result *lstm_cell_training_result_compute(struct lstm_cell *cell, struct vector **outputs) {
   // Initialize loss and accuracy to zero.
   long double loss = 0.0;
@@ -133,9 +127,7 @@ struct lstm_cell_training_result *lstm_cell_training_result_compute(struct lstm_
   return lstm_cell_training_result_create(loss, perplexity, accuracy);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void lstm_cell_training_result_print(struct lstm_cell_training_result *training_result) {
   // Move cursor up 6 lines and clear them (Assuming the output takes 6 lines).
   printf("\033[6A"); // Move cursor up 6 lines.

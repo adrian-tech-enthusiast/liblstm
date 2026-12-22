@@ -7,9 +7,7 @@
 #include "lstm_cell_compute.h"
 #include "lstm_cell_training_result.h"
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, long double learning_rate) {
   // Validate parameters to ensure they are positive.
   if (units <= 0 || input_size <= 0 || output_size <= 0 || states_size <= 0 || learning_rate < 0) {
@@ -42,9 +40,7 @@ struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, i
   return cell;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void lstm_cell_destroy(struct lstm_cell *cell) {
   if (cell == NULL) {
     // No action required for a NULL pointer.
@@ -58,9 +54,7 @@ void lstm_cell_destroy(struct lstm_cell *cell) {
   free(cell);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int lstm_cell_init(struct lstm_cell *cell) {
   // Initialize the timestamps for the LSTM cell.
   struct lstm_cell_timestamp *first_timestamp = lstm_cell_timestamps_init(cell);
@@ -72,9 +66,7 @@ int lstm_cell_init(struct lstm_cell *cell) {
   return lstm_cell_reset(cell);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int lstm_cell_reset(struct lstm_cell *cell) {
   if (cell == NULL) {
     // Return error if the cell is NULL.
@@ -176,9 +168,7 @@ static struct lstm_cell_timestamp *lstm_cell_forward_step(struct lstm_cell *cell
   return timestamp;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int lstm_cell_forward(struct lstm_cell *cell, struct vector **inputs) {
   // Reset timestamps and get the first timestamp.
   struct lstm_cell_timestamp *timestamp = lstm_cell_timestamps_reset(cell);
@@ -271,9 +261,7 @@ static void lstm_cell_backward_step(struct lstm_cell *cell, struct lstm_cell_tra
   vector_destroy(bc);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector **inputs, struct vector **outputs) {
   // Initialize gradients for trainable parameters.
   struct lstm_cell_trainable_params *gradients = lstm_cell_trainable_params_create(cell);
@@ -301,9 +289,7 @@ struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, st
   return gradients;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void lstm_cell_update_trainable_params(struct lstm_cell *cell, struct lstm_cell_trainable_params *gradients) {
   // Retrieve the Cell learning rate.
   long double learning_rate = cell->learning_rate;
@@ -341,9 +327,7 @@ void lstm_cell_update_trainable_params(struct lstm_cell *cell, struct lstm_cell_
   vector_sub_dest(params->b_c, gradients->b_c, params->b_c);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct vector **inputs, struct vector **outputs) {
   // 0. Clears the hidden and cell states, initializing them to zeros. This function
   // ensures that the network does not use stale information from previous time steps,

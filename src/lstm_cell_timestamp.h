@@ -1,6 +1,5 @@
-
-#ifndef LSTM_CELL_TIMESTAMPS_H
-#define LSTM_CELL_TIMESTAMPS_H
+#ifndef LSTM_CELL_TIMESTAMP_H
+#define LSTM_CELL_TIMESTAMP_H
 
 #include "../include/lstm.h"
 
@@ -12,7 +11,7 @@
  * @param int id
  *   The timestamp ID.
  *
- * @return struct lstm_cell*
+ * @return struct lstm_cell_timestamp*
  *   A pointer to the newly created lstm_cell_timestamp object, or NULL if the allocation fails.
  */
 struct lstm_cell_timestamp *lstm_cell_timestamp_create(int id);
@@ -36,7 +35,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_init(struct lstm_cell *cell);
  *
  * Deallocates memory for all LSTM cell timestamps and their associated vectors, then frees the timestamps array.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *   A pointer to the LSTM cell object whose timestamps need to be destroyed.
  */
 void lstm_cell_timestamps_destroy(struct lstm_cell *cell);
@@ -57,8 +56,11 @@ void lstm_cell_timestamp_destroy(struct lstm_cell_timestamp *timestamp);
  * Moves the internal iterator of the LSTM cell timestamps to the first timestamp in the array,
  * allowing access to the first timestamp in the collection.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *   A pointer to the LSTM cell object whose iterator is to be reset.
+ *
+ * @return struct lstm_cell_timestamp*
+ *   A pointer to the first timestamp, or NULL if the cell has none.
  */
 struct lstm_cell_timestamp *lstm_cell_timestamps_reset(struct lstm_cell *cell);
 
@@ -68,8 +70,11 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_reset(struct lstm_cell *cell);
  * Moves the internal iterator of the LSTM cell timestamps to the last timestamp in the array. This allows access
  * to the final timestamp in the collection.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *   A pointer to the LSTM cell object whose iterator is to be set to the end.
+ *
+ * @return struct lstm_cell_timestamp*
+ *   A pointer to the last timestamp, or NULL if the cell has none.
  */
 struct lstm_cell_timestamp *lstm_cell_timestamps_end(struct lstm_cell *cell);
 
@@ -78,7 +83,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_end(struct lstm_cell *cell);
  *
  * Retrieves the timestamp at the current iterator position.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *  A pointer to the LSTM cell object.
  *
  * @return struct lstm_cell_timestamp*
@@ -91,7 +96,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_current(struct lstm_cell *cell)
  *
  * Advances the iterator to the next timestamp in the array before returning the element value.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *   A pointer to the LSTM cell object.
  *
  * @return struct lstm_cell_timestamp*
@@ -104,7 +109,7 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_next(struct lstm_cell *cell);
  *
  * Rewinds the iterator to the previous timestamp in the array before returning the element value.
  *
- * @param struct lstm_cell* cell
+ * @param struct lstm_cell *cell
  *   A pointer to the LSTM cell object.
  *
  * @return struct lstm_cell_timestamp*
@@ -112,4 +117,4 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_next(struct lstm_cell *cell);
  */
 struct lstm_cell_timestamp *lstm_cell_timestamps_prev(struct lstm_cell *cell);
 
-#endif
+#endif // LSTM_CELL_TIMESTAMP_H

@@ -40,7 +40,7 @@ void debug_lstm(struct lstm_cell *cell) {
  *   The array of input vectors for training.
  * @param struct vector **outputs
  *   The array of expected output vectors for training.
- * @param min_loss
+ * @param long double min_loss
  *   The minimum loss from the previous epoch for comparison.
  *
  * @return long double
@@ -92,11 +92,11 @@ static long double lstm_cell_do_train(struct lstm_cell *cell, struct vector **in
  * This function sets up input and output vectors from a dataset,
  * initializes the LSTM cell, and trains it over a specified number of epochs.
  *
- * @param cell
+ * @param struct lstm_cell *cell
  *   Pointer to the LSTM cell to be trained.
- * @param data
+ * @param struct dataset *data
  *   Pointer to the dataset containing training data.
- * @param epochs
+ * @param int epochs
  *   Number of epochs(training phases) the network goes through.
  */
 static void test_lstm_training(struct lstm_cell *cell, struct dataset *data, int epochs) {

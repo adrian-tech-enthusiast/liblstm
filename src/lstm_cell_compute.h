@@ -234,4 +234,4 @@ struct matrix *lstm_cell_compute_gradient_wc(struct lstm_cell_timestamp *timesta
  */
 struct vector *lstm_cell_compute_gradient_bc(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output);
 
-#endif
+#endif // LSTM_CELL_COMPUTE_H
