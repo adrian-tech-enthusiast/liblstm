@@ -7,10 +7,34 @@
 #include "lstm_cell_compute.h"
 #include "lstm_cell_training_result.h"
 
+/**
+ * Tell whether the measures of a new cell can't be used.
+ *
+ * @param int units
+ *   The number of units.
+ * @param int input_size
+ *   The number of inputs.
+ * @param int output_size
+ *   The number of outputs.
+ * @param int states_size
+ *   The number of values in the hidden state and in the cell state.
+ * @param long double learning_rate
+ *   The learning rate.
+ *
+ * @return int
+ *   1 when a size is not positive or the learning rate is negative; otherwise 0.
+ */
+static int lstm_cell_has_wrong_measures(int units, int input_size, int output_size, int states_size, long double learning_rate) {
+  if (units <= 0 || input_size <= 0 || output_size <= 0 || states_size <= 0 || learning_rate < 0) {
+    return 1;
+  }
+  return 0;
+}
+
 /** {@inheritdoc} */
 struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, long double learning_rate) {
   // Validate parameters to ensure they are positive.
-  if (units <= 0 || input_size <= 0 || output_size <= 0 || states_size <= 0 || learning_rate < 0) {
+  if (lstm_cell_has_wrong_measures(units, input_size, output_size, states_size, learning_rate) != 0) {
     return NULL;
   }
   // Allocate memory for the LSTM cell structure.
@@ -104,6 +128,26 @@ int lstm_cell_reset(struct lstm_cell *cell) {
 }
 
 /**
+ * Tell whether one of the vectors is missing.
+ *
+ * @param const struct vector *const *vectors
+ *   The vectors.
+ * @param size_t vector_count
+ *   How many there are.
+ *
+ * @return int
+ *   1 when one of them is NULL; otherwise 0.
+ */
+static int lstm_cell_has_null_vector(const struct vector *const *vectors, size_t vector_count) {
+  for (size_t i = 0; i < vector_count; i++) {
+    if (vectors[i] == NULL) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/**
  * Performs a single forward pass step for an LSTM cell at a given timestamp.
  *
  * @param struct lstm_cell *cell
@@ -143,7 +187,9 @@ static struct lstm_cell_timestamp *lstm_cell_forward_step(struct lstm_cell *cell
   struct vector *output = lstm_cell_compute_gate(params->w_y, h_next, params->b_y, NULL);
   // @todo: complete this.
   // Check for any failures in vector operations.
-  if (f == NULL || i == NULL || c == NULL || o == NULL || c_next == NULL || h_next == NULL || output == NULL) {
+  const struct vector *results[] = {f, i, c, o, c_next, h_next, output};
+  size_t result_count = sizeof(results) / sizeof(results[0]);
+  if (lstm_cell_has_null_vector(results, result_count) != 0) {
     // Clean up allocated vectors before returning NULL.
     vector_destroy(f);
     vector_destroy(i);
