@@ -13,22 +13,22 @@
  * @param long double accuracy
  *   The accuracy after training.
  *
- * @return struct LSTMCellTrainingResult*
- *   The pointer to the LSTMCellTrainingResult object, otherwise NULL.
+ * @return struct lstm_cell_training_result*
+ *   The pointer to the lstm_cell_training_result object, otherwise NULL.
  */
-struct LSTMCellTrainingResult *lstm_cell_training_result_create(long double loss, long double perplexity, long double accuracy);
+struct lstm_cell_training_result *lstm_cell_training_result_create(long double loss, long double perplexity, long double accuracy);
 
 /**
  * Compute the LSTM cell training result.
  *
- * @param struct LSTMCell *cell
+ * @param struct lstm_cell *cell
  *   The LSTM cell object.
  * @param struct vector **outputs
  *   The expected outputs during the batch training.
  *
- * @return struct LSTMCellTrainingResult*
- *   The pointer to the LSTMCellTrainingResult object, otherwise NULL.
+ * @return struct lstm_cell_training_result*
+ *   The pointer to the lstm_cell_training_result object, otherwise NULL.
  */
-struct LSTMCellTrainingResult *lstm_cell_training_result_compute(struct LSTMCell *cell, struct vector **outputs);
+struct lstm_cell_training_result *lstm_cell_training_result_compute(struct lstm_cell *cell, struct vector **outputs);
 
 #endif // LSTM_CELL_TRAINING_RESULT_H

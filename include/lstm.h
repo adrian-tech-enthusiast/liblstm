@@ -1,5 +1,5 @@
-#ifndef LSTM_CELL_H
-#define LSTM_CELL_H
+#ifndef LSTM_H
+#define LSTM_H
 
 #include <matrixmath.h>
 
@@ -9,7 +9,7 @@
  * Represents a timestamp in the LSTM cell computation, It stores the input and
  * output states and values of the LSTM cell at a specific time step.
  */
-struct LSTMCellTimestamp {
+struct lstm_cell_timestamp {
 
   /**
    * The Unique identifier for the timestamp.
@@ -74,7 +74,7 @@ struct LSTMCellTimestamp {
  * These parameters are updated during the training process to minimize the
  * error between the network's predictions and the actual targets.
  */
-struct LSTMCellTrainableParams {
+struct lstm_cell_trainable_params {
 
   /**
    * The weights for the forget gate.
@@ -134,7 +134,7 @@ struct LSTMCellTrainableParams {
  * (input size, hidden size, gate weights and biases), and operational state
  * (timestamps).
  */
-struct LSTMCell {
+struct lstm_cell {
 
   /**
    * The number of units, or time steps, is the number of times the cell will
@@ -181,12 +181,12 @@ struct LSTMCell {
   /**
    * The cell timestamps used to unfold(walk) the LSTM cell through time.
    */
-  struct LSTMCellTrainableParams *params;
+  struct lstm_cell_trainable_params *params;
 
   /**
    * The cell timestamps used to unfold(walk) the LSTM cell through time.
    */
-  struct LSTMCellTimestamp **timestamps;
+  struct lstm_cell_timestamp **timestamps;
 };
 
 /**
@@ -194,7 +194,7 @@ struct LSTMCell {
  *
  * Contains metrics that evaluate the performance of the LSTM cell after training.
  */
-struct LSTMCellTrainingResult {
+struct lstm_cell_training_result {
 
   /**
    * The loss value after training.
@@ -236,29 +236,29 @@ struct LSTMCellTrainingResult {
  * @param long double learning_rate
  *   The learning rate.
  *
- * @return struct LSTMCell*
- *   The pointer to the LSTMCell object, otherwise NULL.
+ * @return struct lstm_cell*
+ *   The pointer to the lstm_cell object, otherwise NULL.
  */
-struct LSTMCell *lstm_cell_create(int units, int input_size, int output_size, int states_size, long double learning_rate);
+struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, long double learning_rate);
 
 /**
  * Destroys an LSTM cell, freeing all allocated memory.
  *
- * @param struct LSTMCell* cell
+ * @param struct lstm_cell* cell
  *   The cell to be destroy.
  */
-void lstm_cell_destroy(struct LSTMCell *cell);
+void lstm_cell_destroy(struct lstm_cell *cell);
 
 /**
  * Set initial LSTM cell state values.
  *
- * @param struct LSTMCell* cell
+ * @param struct lstm_cell* cell
  *   The cell with the state values at the current timestamp.
  *
  * @return int
  *   Returns 0 if the initialization operation succeeded, otherwise 1.
  */
-int lstm_cell_init(struct LSTMCell *cell);
+int lstm_cell_init(struct lstm_cell *cell);
 
 /**
  * Reset LSTM cell states to prevent using outdated information.
@@ -278,18 +278,18 @@ int lstm_cell_init(struct LSTMCell *cell);
  * there is not information to recall from the past.
  * Therefore, we initialize the two memory cells with zeros.
  *
- * @param struct LSTMCell *cell
+ * @param struct lstm_cell *cell
  *   The LSTM cell whose states will be reset.
  *
  * @return int
  *   Returns 0 if the reset operation succeeded, otherwise 1.
  */
-int lstm_cell_reset(struct LSTMCell *cell);
+int lstm_cell_reset(struct lstm_cell *cell);
 
 /**
  * LSTM Cell forward pass (How information travels through an LSTM).
  *
- * @param struct LSTMCell *cell
+ * @param struct lstm_cell *cell
  *   The cell with the state values at the current timestamp.
  * @param struct vector **inputs
  *   The inputs used during training.
@@ -297,7 +297,7 @@ int lstm_cell_reset(struct LSTMCell *cell);
  * @return int
  *   Returns 0 if the forward operation succeeded, otherwise 1.
  */
-int lstm_cell_forward(struct LSTMCell *cell, struct vector **inputs);
+int lstm_cell_forward(struct lstm_cell *cell, struct vector **inputs);
 
 /**
  * LSTM Cell backward pass (How gradient information travels backwards through the LSTM).
@@ -306,27 +306,27 @@ int lstm_cell_forward(struct LSTMCell *cell, struct vector **inputs);
  * so that they cause the actual output to be closer the target output, thereby minimizing
  * the error for each output neuron and the network as a whole.
  *
- * @param struct LSTMCell* cell
+ * @param struct lstm_cell* cell
  *   The cell with the state values at the current timestamp.
  * @param struct vector **inputs
  *   The inputs used during training.
  * @param struct vector **outputs
  *   The expected outputs.
  *
- * @return struct LSTMCellTrainableParams*
+ * @return struct lstm_cell_trainable_params*
  *   The gradients of the trainable parameters; otherwise NULL.
  */
-struct LSTMCellTrainableParams *lstm_cell_backward(struct LSTMCell *cell, struct vector **inputs, struct vector **outputs);
+struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector **inputs, struct vector **outputs);
 
 /**
  * Applies the computed gradients to update the LSTM cell's weights and biases.
  *
- * @param struct LSTMCell *cell
+ * @param struct lstm_cell *cell
  *   The cell object.
- * @param truct LSTMCellTrainableParams *gradients
+ * @param struct lstm_cell_trainable_params *gradients
  *   The computed gradients during the backward pass.
  */
-void lstm_cell_update_trainable_params(struct LSTMCell *cell, struct LSTMCellTrainableParams *gradients);
+void lstm_cell_update_trainable_params(struct lstm_cell *cell, struct lstm_cell_trainable_params *gradients);
 
 /**
  * Train an LSTM cell.
@@ -339,62 +339,52 @@ void lstm_cell_update_trainable_params(struct LSTMCell *cell, struct LSTMCellTra
  * 4. Backward Propagation.
  * 5. Update the Trainable Parameters.
  *
- * @param struct LSTMCell *cell
+ * @param struct lstm_cell *cell
  *   The LSTM cell to be trained.
  * @param struct vector **inputs
  *   The array of input vectors for training.
  * @param struct vector **outputs
  *   The array of expected output vectors for training.
  *
- * @return struct LSTMCellTrainingResult*
+ * @return struct lstm_cell_training_result*
  *   Pointer to the LSTM Cell training result; otherwise NULL.
  */
-struct LSTMCellTrainingResult *lstm_cell_train(struct LSTMCell *cell, struct vector **inputs, struct vector **outputs);
+struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct vector **inputs, struct vector **outputs);
 
 /**
  * Free the memory associated with an LSTM cell training result object.
  *
- * @param struct LSTMCellTrainingResult *training_result
+ * @param struct lstm_cell_training_result *training_result
  *   The object to be destroyed.
  */
-void lstm_cell_training_result_destroy(struct LSTMCellTrainingResult *training_result);
+void lstm_cell_training_result_destroy(struct lstm_cell_training_result *training_result);
 
 /**
  * Prints the LSTM cell training result in a fixed format, updating the console output.
  *
- * @param struct LSTMCellTrainingResult *training_result
+ * @param struct lstm_cell_training_result *training_result
  *   The training result to be printed.
  */
-void lstm_cell_training_result_print(struct LSTMCellTrainingResult *training_result);
-
-#endif // LSTM_CELL_H
-
-#ifndef LSTM_CELL_PRINT_H
-#define LSTM_CELL_PRINT_H
+void lstm_cell_training_result_print(struct lstm_cell_training_result *training_result);
 
 /**
  * Prints the internal state and structure of an LSTM cell.
  *
- * @param struct LSTMCell* cell
+ * @param struct lstm_cell* cell
  *   The LSTM Cell object to print.
  */
-void lstm_cell_print(struct LSTMCell *cell);
-
-#endif // LSTM_CELL_PRINT_H
-
-#ifndef LSTM_SERIALIZATION_H
-#define LSTM_SERIALIZATION_H
+void lstm_cell_print(struct lstm_cell *cell);
 
 /**
  * Generates a string representation of the given LSTM cell object.
  *
- * @param struct LSTMCell* cell
+ * @param struct lstm_cell* cell
  *   The LSTM cell object to serialize.
  *
  * @return char*
  *   Returns a string containing a representation of the LSTM cell object.
  */
-char *lstm_serialize(struct LSTMCell *cell);
+char *lstm_serialize(struct lstm_cell *cell);
 
 /**
  * Creates a LSTM cell object object from the given serialized data string.
@@ -402,37 +392,32 @@ char *lstm_serialize(struct LSTMCell *cell);
  * @param char* data
  *   The serialized string.
  *
- * @return struct LSTMCell*
+ * @return struct lstm_cell*
  *   The unserialize LSTM cell object object is returned, otherwise NULL.
  */
-struct LSTMCell *lstm_unserialize(char *data);
-
-#endif
-
-#ifndef LSTM_FILE_H
-#define LSTM_FILE_H
+struct lstm_cell *lstm_unserialize(char *data);
 
 /**
  * Opens an LSTM cell object from the provided file path.
  *
  * This function reads the file specified by the filepath and creates
- * an LSTMCell object from its content.
+ * an lstm_cell object from its content.
  *
  * @param const char* filepath
  *   The filepath containing the LSTM cell object content.
  *
- * @return struct LSTMCell*
- *   A pointer to the LSTMCell object if successful, otherwise NULL.
+ * @return struct lstm_cell*
+ *   A pointer to the lstm_cell object if successful, otherwise NULL.
  */
-struct LSTMCell *lstm_file_open(const char *filepath);
+struct lstm_cell *lstm_file_open(const char *filepath);
 
 /**
  * Saves an LSTM cell object to the provided file path.
  *
- * This function writes the content of the provided LSTMCell object
+ * This function writes the content of the provided lstm_cell object
  * to the file specified by the filepath.
  *
- * @param struct LSTMCell *cell
+ * @param struct lstm_cell *cell
  *   The LSTM cell object to save.
  * @param const char* filepath
  *   The filepath where the LSTM cell object content will be saved.
@@ -440,6 +425,6 @@ struct LSTMCell *lstm_file_open(const char *filepath);
  * @return int
  *   Returns 0 if the LSTM cell object was saved successfully, otherwise 1.
  */
-int lstm_file_save(struct LSTMCell *cell, const char *filepath);
+int lstm_file_save(struct lstm_cell *cell, const char *filepath);
 
-#endif // LSTM_FILE_H
+#endif /* LSTM_H */

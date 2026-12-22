@@ -6,7 +6,7 @@
 /**
  * {@inheritdoc}
  */
-struct LSTMCell *lstm_file_open(const char *filepath) {
+struct lstm_cell *lstm_file_open(const char *filepath) {
   if (filepath == NULL) {
     fprintf(stderr, "The provided filepath is invalid.\n");
     return NULL;
@@ -18,7 +18,7 @@ struct LSTMCell *lstm_file_open(const char *filepath) {
     return NULL;
   }
   // Un-serialize the data.
-  struct LSTMCell *cell = lstm_unserialize(data);
+  struct lstm_cell *cell = lstm_unserialize(data);
   if (cell == NULL) {
     fprintf(stderr, "Failed to un-serialize the LSTM cell object using the data from the given filepath '%s'.\n", filepath);
   }
@@ -31,7 +31,7 @@ struct LSTMCell *lstm_file_open(const char *filepath) {
 /**
  * {@inheritdoc}
  */
-int lstm_file_save(struct LSTMCell *cell, const char *filepath) {
+int lstm_file_save(struct lstm_cell *cell, const char *filepath) {
   if (cell == NULL) {
     fprintf(stderr, "The provided LSTM cell is invalid.\n");
     return 1;
