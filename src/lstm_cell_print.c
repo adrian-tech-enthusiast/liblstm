@@ -5,7 +5,7 @@
 /**
  * {@inheritdoc}
  */
-void lstm_cell_print(struct LSTMCell *cell) {
+void lstm_cell_print(struct lstm_cell *cell) {
   printf("LSTM Cell: \n");
   printf("- Units: [%d]\n", cell->units);
   printf("- Input Size: [%d]\n", cell->input_size);
@@ -17,7 +17,7 @@ void lstm_cell_print(struct LSTMCell *cell) {
   printf("- Max: [%.13Lf]\n", cell->max);
 
   // Print the cell trainable parameters.
-  struct LSTMCellTrainableParams *params = cell->params;
+  struct lstm_cell_trainable_params *params = cell->params;
 
   printf("------------- Forget Gate ------------- \n");
   printf("- Weights: \n");

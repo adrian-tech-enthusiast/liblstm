@@ -7,11 +7,11 @@
 /**
  * Serializes properties of an LSTM cell to a JSON object.
  *
- * This function serializes the properties of an LSTMCell structure and adds them as key-value
+ * This function serializes the properties of an lstm_cell structure and adds them as key-value
  * pairs to a provided JSON object.
  *
- * @param struct LSTMCell *cell
- *   Pointer to the LSTMCell structure containing the properties to serialize.
+ * @param struct lstm_cell *cell
+ *   Pointer to the lstm_cell structure containing the properties to serialize.
  * @param struct json *json_cell
  *   Pointer to the JSON object where the serialized properties will be added.
  *
@@ -19,7 +19,7 @@
  *   Returns 0 if all properties were successfully serialized and added to the JSON object,
  *   otherwise returns 1 if any serialization or addition failed.
  */
-static int _lstm_serialize_properties(struct LSTMCell *cell, struct json *json_cell) {
+static int _lstm_serialize_properties(struct lstm_cell *cell, struct json *json_cell) {
   // Validate input parameters.
   if (cell == NULL || json_cell == NULL) {
     return 1;
@@ -46,12 +46,12 @@ static int _lstm_serialize_properties(struct LSTMCell *cell, struct json *json_c
 /**
  * Serializes the trainable parameters of an LSTM cell to a JSON object.
  *
- * This function takes an LSTMCell structure and serializes its trainable parameters,
+ * This function takes an lstm_cell structure and serializes its trainable parameters,
  * adding them as key-value pairs to a provided JSON object. Trainable parameters typically
  * include weights and biases that are updated during the training process of the LSTM model.
  *
- * @param struct LSTMCell *cell
- *   Pointer to the LSTMCell structure containing the trainable parameters to serialize.
+ * @param struct lstm_cell *cell
+ *   Pointer to the lstm_cell structure containing the trainable parameters to serialize.
  *   The structure must be properly initialized and contain valid data.
  * @param struct json *json_cell
  *   Pointer to the JSON object where the serialized parameters will be added.
@@ -62,18 +62,18 @@ static int _lstm_serialize_properties(struct LSTMCell *cell, struct json *json_c
  *   JSON object. Returns 1 if any serialization or addition failed, which can occur if
  *   memory allocation fails or if there is an issue with the JSON object.
  */
-static int _lstm_serialize_trainable_params(struct LSTMCell *cell, struct json *json_cell) {
+static int _lstm_serialize_trainable_params(struct lstm_cell *cell, struct json *json_cell) {
   // Validate input parameters.
   if (cell == NULL || json_cell == NULL) {
     return 1;
   }
-  struct LSTMCellTrainableParams *params = cell->params;
+  struct lstm_cell_trainable_params *params = cell->params;
   if (params == NULL) {
     // Cell has not trainable params defined yet, stop here.
     return 0;
   }
   // Create the JSON object for the trainable parameters.
-  struct json *json_params = json_object("LSTMCellTrainableParams", NULL);
+  struct json *json_params = json_object("lstm_cell_trainable_params", NULL);
   if (json_params == NULL) {
     return 1;
   }
@@ -105,16 +105,16 @@ static int _lstm_serialize_trainable_params(struct LSTMCell *cell, struct json *
 /**
  * Serializes a single LSTM cell timestamp to a JSON object.
  *
- * This function takes an LSTMCellTimestamp structure and serializes its properties,
+ * This function takes an lstm_cell_timestamp structure and serializes its properties,
  * adding them as key-value pairs to a provided JSON object.
  *
- * @param struct LSTMCellTimestamp *timestamp
- *   Pointer to the LSTMCellTimestamp structure containing the properties to serialize.
+ * @param struct lstm_cell_timestamp *timestamp
+ *   Pointer to the lstm_cell_timestamp structure containing the properties to serialize.
  *
  * @return json *
  *   Returns the JSON object, otherwise returns NULL if the serialization failed.
  */
-static struct json *_lstm_serialize_timestamp(struct LSTMCellTimestamp *timestamp) {
+static struct json *_lstm_serialize_timestamp(struct lstm_cell_timestamp *timestamp) {
   // Validate input parameters.
   if (timestamp == NULL) {
     return NULL;
@@ -186,11 +186,11 @@ static struct json *_lstm_serialize_timestamp(struct LSTMCellTimestamp *timestam
 /**
  * Serializes the timestamps of an LSTM cell to a JSON object.
  *
- * This function takes an LSTMCell structure and serializes its timestamps,
+ * This function takes an lstm_cell structure and serializes its timestamps,
  * adding them as key-value pairs to a provided JSON object.
  *
- * @param struct LSTMCell *cell
- *   Pointer to the LSTMCell structure containing the timestamps to serialize.
+ * @param struct lstm_cell *cell
+ *   Pointer to the lstm_cell structure containing the timestamps to serialize.
  *   The structure must be properly initialized and contain valid data.
  * @param struct json *jcell
  *   Pointer to the JSON object where the serialized timestamps will be added.
@@ -201,7 +201,7 @@ static struct json *_lstm_serialize_timestamp(struct LSTMCellTimestamp *timestam
  *   JSON object. Returns 1 if any serialization or addition failed, which can occur if
  *   memory allocation fails or if there is an issue with the JSON object.
  */
-static int _lstm_serialize_timestamps(struct LSTMCell *cell, struct json *jcell) {
+static int _lstm_serialize_timestamps(struct lstm_cell *cell, struct json *jcell) {
   // Validate input parameters.
   if (cell == NULL || jcell == NULL) {
     return 1;
@@ -217,7 +217,7 @@ static int _lstm_serialize_timestamps(struct LSTMCell *cell, struct json *jcell)
   }
 
   // Rewind the iterator to the beginning of the timestamp array.
-  struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_reset(cell);
+  struct lstm_cell_timestamp *timestamp = lstm_cell_timestamps_reset(cell);
   // Iterate through all timestamps and serialize each one.
   while (timestamp != NULL) {
     // Serialize the current timestamp.
@@ -245,25 +245,25 @@ static int _lstm_serialize_timestamps(struct LSTMCell *cell, struct json *jcell)
 }
 
 /**
- * Converts an LSTMCell object into a JSON object.
+ * Converts an lstm_cell object into a JSON object.
  *
  * This function combines the serialized properties, trainable parameters, and timestamps
- * of an LSTMCell into a single JSON object.
+ * of an lstm_cell into a single JSON object.
  *
- * @param struct LSTMCell *cell
- *   A pointer to the LSTMCell structure to be converted into a JSON object.
+ * @param struct lstm_cell *cell
+ *   A pointer to the lstm_cell structure to be converted into a JSON object.
  *
  * @return struct json*
- *   Returns the JSON object representing the LSTMCell. Returns NULL if any part of the
+ *   Returns the JSON object representing the lstm_cell. Returns NULL if any part of the
  *   conversion process fails.
  */
-static struct json *_convert_lstm_cell_to_json_object(struct LSTMCell *cell) {
+static struct json *_convert_lstm_cell_to_json_object(struct lstm_cell *cell) {
   // Validate input parameters.
   if (cell == NULL) {
     return NULL;
   }
   // Create the JSON object for the LSTM cell.
-  struct json *json_cell = json_object("LSTMCell", NULL);
+  struct json *json_cell = json_object("lstm_cell", NULL);
   if (json_cell == NULL) {
     return NULL;
   }
@@ -289,8 +289,8 @@ static struct json *_convert_lstm_cell_to_json_object(struct LSTMCell *cell) {
 /**
  * {@inheritdoc}
  */
-char *lstm_serialize(struct LSTMCell *cell) {
-  // Convert the LSTMCell object to a JSON object.
+char *lstm_serialize(struct lstm_cell *cell) {
+  // Convert the lstm_cell object to a JSON object.
   struct json *json_cell = _convert_lstm_cell_to_json_object(cell);
   if (json_cell == NULL) {
     return NULL;

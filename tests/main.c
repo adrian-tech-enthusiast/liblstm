@@ -5,7 +5,7 @@
 #include "../include/lstm.h"
 
 // File path for the task description file used in LSTM testing.
-const char *TASK_DESCRIPTION_FILE = "tests/task-description.txt";
+const char *task_description_file = "tests/task-description.txt";
 
 /**
  * Debug function to serialize and print the state of an LSTM cell.
@@ -14,10 +14,10 @@ const char *TASK_DESCRIPTION_FILE = "tests/task-description.txt";
  * JSON-like format and prints it to the standard output. If serialization
  * fails, an error message is printed.
  *
- * @param struct LSTMCell *cell
+ * @param struct lstm_cell *cell
  *   Pointer to the LSTM cell to be serialized and debugged.
  */
-void debug_lstm(struct LSTMCell *cell) {
+void debug_lstm(struct lstm_cell *cell) {
   // Serialize the LSTM cell's state.
   char *lstm_serialized = lstm_serialize(cell);
   if (lstm_serialized != NULL) {
@@ -34,7 +34,7 @@ void debug_lstm(struct LSTMCell *cell) {
 /**
  * Performs a single epoch of LSTM cell training and adjusts the learning rate if necessary.
  *
- * @param struct LSTMCell *cell
+ * @param struct lstm_cell *cell
  *   The LSTM cell to be trained.
  * @param struct vector **inputs
  *   The array of input vectors for training.
@@ -46,9 +46,9 @@ void debug_lstm(struct LSTMCell *cell) {
  * @return long double
  *   The current loss after the training step, or -1 if training fails.
  */
-static long double lstm_cell_do_train(struct LSTMCell *cell, struct vector **inputs, struct vector **outputs, long double min_loss) {
+static long double lstm_cell_do_train(struct lstm_cell *cell, struct vector **inputs, struct vector **outputs, long double min_loss) {
   // Perform a training step.
-  struct LSTMCellTrainingResult *training_result = lstm_cell_train(cell, inputs, outputs);
+  struct lstm_cell_training_result *training_result = lstm_cell_train(cell, inputs, outputs);
   // Check if the training result is valid.
   if (training_result == NULL) {
     fprintf(stderr, "Error: Training failed.\n");
@@ -99,7 +99,7 @@ static long double lstm_cell_do_train(struct LSTMCell *cell, struct vector **inp
  * @param epochs
  *   Number of epochs(training phases) the network goes through.
  */
-static void test_lstm_training(struct LSTMCell *cell, struct dataset *data, int epochs) {
+static void test_lstm_training(struct lstm_cell *cell, struct dataset *data, int epochs) {
   // Get the reference to the first row in the dataset.
   struct data_row *current = data->iterator;
   // Calculate the size of the input and output vectors based on the dataset.
@@ -191,7 +191,7 @@ static void test_lstm_training(struct LSTMCell *cell, struct dataset *data, int 
  */
 int main(int argc, char const *argv[]) {
   // Attempt to describe the task used to test the LSTM implementation.
-  if (task_describe(TASK_DESCRIPTION_FILE) != EXIT_SUCCESS) {
+  if (task_describe(task_description_file) != EXIT_SUCCESS) {
     // Return failure status if the task description could not be read.
     return EXIT_FAILURE;
   }
@@ -211,7 +211,7 @@ int main(int argc, char const *argv[]) {
   int states_size = 5;
   long double learning_rate = 0.00001;
   // Create and configure the LSTM cell with the specified parameters.
-  struct LSTMCell *cell = lstm_cell_create(units, input_size, output_size, states_size, learning_rate);
+  struct lstm_cell *cell = lstm_cell_create(units, input_size, output_size, states_size, learning_rate);
   if (cell == NULL) {
     // Clean up datasets and return failure if LSTM cell creation fails.
     fprintf(stderr, "Error: Failed to create the LSTM cell.\n");

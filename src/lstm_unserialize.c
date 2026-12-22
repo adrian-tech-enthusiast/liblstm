@@ -5,20 +5,20 @@
 #include "lstm_cell_timestamp.h"
 
 /**
- * Extracts properties from a JSON object and creates an LSTMCell instance.
+ * Extracts properties from a JSON object and creates an lstm_cell instance.
  *
- * This function retrieves various properties required to initialize an LSTMCell
+ * This function retrieves various properties required to initialize an lstm_cell
  * from a JSON object. These properties include units, input_size, output_size,
  * cell_state_size, hidden_size, offset, and learning_rate. If any of these properties
  * are missing or cannot be retrieved, the function returns NULL.
  *
  * @param struct json *json_cell
- *   Pointer to the JSON object containing the LSTMCell properties.
+ *   Pointer to the JSON object containing the lstm_cell properties.
  *
- * @return struct LSTMCell*
- *   Returns a pointer to the created LSTMCell object, or NULL if extraction failed.
+ * @return struct lstm_cell*
+ *   Returns a pointer to the created lstm_cell object, or NULL if extraction failed.
  */
-static struct LSTMCell *_lstm_unserialize_properties(struct json *json_cell) {
+static struct lstm_cell *_lstm_unserialize_properties(struct json *json_cell) {
   // Check for valid input parameter.
   if (json_cell == NULL) {
     return NULL;
@@ -60,39 +60,39 @@ static struct LSTMCell *_lstm_unserialize_properties(struct json *json_cell) {
   }
   long double learning_rate = json_number_string_value_to_long_double(number);
   // Create the LSTM cell instance with the extracted properties.
-  struct LSTMCell *cell = lstm_cell_create(units, input_size, output_size, states_size, learning_rate);
+  struct lstm_cell *cell = lstm_cell_create(units, input_size, output_size, states_size, learning_rate);
   if (cell == NULL) {
     return NULL;
   }
   // Set the offset.
   cell->offset = offset;
-  // Returns the LSTMCell object.
+  // Returns the lstm_cell object.
   return cell;
 }
 
 /**
- * Extracts trainable parameters from a JSON object and sets them in the LSTMCell object.
+ * Extracts trainable parameters from a JSON object and sets them in the lstm_cell object.
  *
  * @param struct json *json_cell
  *   Pointer to the JSON object containing the trainable parameters.
- * @param struct LSTMCell *cell
- *   Pointer to the LSTMCell structure where the parameters will be set.
+ * @param struct lstm_cell *cell
+ *   Pointer to the lstm_cell structure where the parameters will be set.
  *
  * @return int
  *   Returns 0 if successful, otherwise 1 if an error occurred.
  */
-static int _lstm_unserialize_trainable_params(struct json *json_cell, struct LSTMCell *cell) {
+static int _lstm_unserialize_trainable_params(struct json *json_cell, struct lstm_cell *cell) {
   // Check for valid input parameters.
   if (json_cell == NULL || cell == NULL) {
     return 1;
   }
   // Extract the trainable parameters JSON object.
-  struct json *json_params = json_get_object(json_cell, "LSTMCellTrainableParams");
+  struct json *json_params = json_get_object(json_cell, "lstm_cell_trainable_params");
   if (json_params == NULL) {
     return 1;
   }
   // Get the list of Cell trainable parameters.
-  struct LSTMCellTrainableParams *params = cell->params;
+  struct lstm_cell_trainable_params *params = cell->params;
   if (params == NULL) {
     return 1;
   }
@@ -132,20 +132,20 @@ static int _lstm_unserialize_trainable_params(struct json *json_cell, struct LST
 }
 
 /**
- * Unserializes a JSON object into an LSTMCellTimestamp object.
+ * Unserializes a JSON object into an lstm_cell_timestamp object.
  *
  * This function extracts properties from the given JSON object and initializes
- * the specified LSTMCellTimestamp object with these properties.
+ * the specified lstm_cell_timestamp object with these properties.
  *
  * @param struct json *jtimestamp
- *   A pointer to the JSON object representing the LSTMCellTimestamp to unserialize.
- * @param struct LSTMCellTimestamp *timestamp
- *   A pointer to the LSTMCellTimestamp object that will be initialized.
+ *   A pointer to the JSON object representing the lstm_cell_timestamp to unserialize.
+ * @param struct lstm_cell_timestamp *timestamp
+ *   A pointer to the lstm_cell_timestamp object that will be initialized.
  *
  * @return int
  *   Returns 0 on success, or 1 if an error occurs during unserialization.
  */
-static int _lstm_unserialize_timestamp(struct json *jtimestamp, struct LSTMCellTimestamp *timestamp) {
+static int _lstm_unserialize_timestamp(struct json *jtimestamp, struct lstm_cell_timestamp *timestamp) {
   // Check for valid input parameters.
   if (jtimestamp == NULL || timestamp == NULL) {
     return 1;
@@ -211,21 +211,21 @@ static int _lstm_unserialize_timestamp(struct json *jtimestamp, struct LSTMCellT
 }
 
 /**
- * Extracts and unserializes timestamp data from a JSON object and sets it in the LSTMCell.
+ * Extracts and unserializes timestamp data from a JSON object and sets it in the lstm_cell.
  *
- * This function initializes the timestamps in the LSTMCell object by unserializing
+ * This function initializes the timestamps in the lstm_cell object by unserializing
  * timestamp data from the JSON object. If the cell is not trained or timestamps are
  * absent from the JSON, the function handles it gracefully.
  *
  * @param struct json *json_cell
  *   Pointer to the JSON object containing the timestamps.
- * @param struct LSTMCell *cell
- *   Pointer to the LSTMCell structure where the timestamps will be set.
+ * @param struct lstm_cell *cell
+ *   Pointer to the lstm_cell structure where the timestamps will be set.
  *
  * @return int
  *   Returns 0 if successful, or 1 if an error occurred during unserialization.
  */
-static int _lstm_unserialize_timestamps(struct json *json_cell, struct LSTMCell *cell) {
+static int _lstm_unserialize_timestamps(struct json *json_cell, struct lstm_cell *cell) {
   // Check for valid input parameters.
   if (json_cell == NULL || cell == NULL) {
     return 1;
@@ -235,7 +235,7 @@ static int _lstm_unserialize_timestamps(struct json *json_cell, struct LSTMCell 
     // Error: Timestamps already set.
     return 1;
   }
-  // Ensure the LSTMCell has units defined.
+  // Ensure the lstm_cell has units defined.
   if (cell->units <= 0) {
     return 0;
   }
@@ -245,13 +245,13 @@ static int _lstm_unserialize_timestamps(struct json *json_cell, struct LSTMCell 
     // No timestamps to process for an untrained cell.
     return 0;
   }
-  // Initialize the timestamps in the LSTMCell.
+  // Initialize the timestamps in the lstm_cell.
   if (lstm_cell_timestamps_init(cell) == NULL) {
     // Error: Initialization of timestamps failed.
     return 1;
   }
   // Iterate over each timestamp and unserialize it.
-  struct LSTMCellTimestamp *timestamp = lstm_cell_timestamps_current(cell);
+  struct lstm_cell_timestamp *timestamp = lstm_cell_timestamps_current(cell);
   struct json *jtimestamp = json_timestamps->value;
   while (timestamp != NULL && jtimestamp != NULL) {
     if (_lstm_unserialize_timestamp(jtimestamp, timestamp) == 1) {
@@ -268,24 +268,24 @@ static int _lstm_unserialize_timestamps(struct json *json_cell, struct LSTMCell 
 }
 
 /**
- * Converts a JSON object into an LSTMCell object.
+ * Converts a JSON object into an lstm_cell object.
  *
  * This function extracts properties, trainable parameters, and timestamps from
- * the JSON object and initializes a new LSTMCell object using this data.
+ * the JSON object and initializes a new lstm_cell object using this data.
  *
  * @param struct json *json_cell
- *   Pointer to the JSON object representing the LSTMCell.
+ *   Pointer to the JSON object representing the lstm_cell.
  *
- * @return struct LSTMCell*
- *   Returns a pointer to the newly created LSTMCell object, or NULL if the conversion failed.
+ * @return struct lstm_cell*
+ *   Returns a pointer to the newly created lstm_cell object, or NULL if the conversion failed.
  */
-static struct LSTMCell *_convert_json_object_to_lstm_cell(struct json *json_cell) {
+static struct lstm_cell *_convert_json_object_to_lstm_cell(struct json *json_cell) {
   // Check for valid input parameters.
   if (json_cell == NULL) {
     return NULL;
   }
-  // Unserialize LSTMCell properties.
-  struct LSTMCell *cell = _lstm_unserialize_properties(json_cell);
+  // Unserialize lstm_cell properties.
+  struct lstm_cell *cell = _lstm_unserialize_properties(json_cell);
   if (cell == NULL) {
     return NULL;
   }
@@ -299,28 +299,28 @@ static struct LSTMCell *_convert_json_object_to_lstm_cell(struct json *json_cell
     lstm_cell_destroy(cell);
     return NULL;
   }
-  // Successfully created LSTMCell object.
+  // Successfully created lstm_cell object.
   return cell;
 }
 
 /**
  * {@inheritdoc}
  */
-struct LSTMCell *lstm_unserialize(char *data) {
+struct lstm_cell *lstm_unserialize(char *data) {
   // Decode the JSON string into a JSON object.
   struct json *json_object = json_decode(data);
   if (json_object == NULL) {
     return NULL;
   }
   // Get the parent LSTM cell JSON object.
-  struct json *json_cell = json_get_object(json_object, "LSTMCell");
+  struct json *json_cell = json_get_object(json_object, "lstm_cell");
   if (json_cell == NULL) {
     return NULL;
   }
-  // Convert the JSON object to an LSTMCell object.
-  struct LSTMCell *cell = _convert_json_object_to_lstm_cell(json_cell);
+  // Convert the JSON object to an lstm_cell object.
+  struct lstm_cell *cell = _convert_json_object_to_lstm_cell(json_cell);
   // Free memory allocated for JSON object.
   json_destroy(json_object);
-  // Return the unserialized LSTMCell object.
+  // Return the unserialized lstm_cell object.
   return cell;
 }

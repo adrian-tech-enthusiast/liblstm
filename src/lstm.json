@@ -1,5 +1,5 @@
 {
-  "LSTMCell": {
+  "lstm_cell": {
     "units": 1,
     "input_size": 3,
     "output_size": 3,
@@ -7,7 +7,7 @@
     "hidden_size": 2,
     "offset": -1,
     "learning_rate": "0.0000100000000",
-    "LSTMCellTrainableParams": {
+    "lstm_cell_trainable_params": {
       "w_f": [
         [
           "0.0000000000000",

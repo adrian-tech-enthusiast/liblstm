@@ -6,10 +6,10 @@
 /**
  * {@inheritdoc}
  */
-struct LSTMCellTrainableParams *lstm_cell_trainable_params_create(struct LSTMCell *cell) {
+struct lstm_cell_trainable_params *lstm_cell_trainable_params_create(struct lstm_cell *cell) {
   // Allocate memory.
-  size_t params_size = sizeof(struct LSTMCellTrainableParams);
-  struct LSTMCellTrainableParams *params = malloc(params_size);
+  size_t params_size = sizeof(struct lstm_cell_trainable_params);
+  struct lstm_cell_trainable_params *params = malloc(params_size);
   if (params == NULL) {
     return NULL;
   }
@@ -46,7 +46,7 @@ struct LSTMCellTrainableParams *lstm_cell_trainable_params_create(struct LSTMCel
 /**
  * {@inheritdoc}
  */
-void lstm_cell_trainable_params_destroy(struct LSTMCellTrainableParams *params) {
+void lstm_cell_trainable_params_destroy(struct lstm_cell_trainable_params *params) {
   if (params == NULL) {
     return;
   }
@@ -83,7 +83,7 @@ void lstm_cell_trainable_params_destroy(struct LSTMCellTrainableParams *params) 
 /**
  * {@inheritdoc}
  */
-void lstm_cell_trainable_params_print(const struct LSTMCellTrainableParams *params) {
+void lstm_cell_trainable_params_print(const struct lstm_cell_trainable_params *params) {
   if (params == NULL) {
     return;
   }
