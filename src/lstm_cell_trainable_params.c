@@ -1,7 +1,22 @@
-
 #include <stdlib.h>
 #include <stdio.h>
 #include "lstm_cell_trainable_params.h"
+
+/**
+ * Tell whether one of the weights or biases is missing.
+ *
+ * @param const struct lstm_cell_trainable_params *params
+ *   The parameters.
+ *
+ * @return int
+ *   1 when one of them is NULL; otherwise 0.
+ */
+static int lstm_cell_trainable_params_has_null(const struct lstm_cell_trainable_params *params) {
+  if (params->w_f == NULL || params->b_f == NULL || params->w_i == NULL || params->b_i == NULL || params->w_c == NULL || params->b_c == NULL || params->w_o == NULL || params->b_o == NULL || params->w_y == NULL || params->b_y == NULL) {
+    return 1;
+  }
+  return 0;
+}
 
 /** {@inheritdoc} */
 struct lstm_cell_trainable_params *lstm_cell_trainable_params_create(struct lstm_cell *cell) {
@@ -32,7 +47,7 @@ struct lstm_cell_trainable_params *lstm_cell_trainable_params_create(struct lstm
   params->w_y = matrix_create_random(cell->output_size, cell->states_size, cell->min, cell->max);
   params->b_y = vector_create_zeros(cell->output_size);
   // Check for allocation failures across all gates and cell output.
-  if (params->w_f == NULL || params->b_f == NULL || params->w_i == NULL || params->b_i == NULL || params->w_c == NULL || params->b_c == NULL || params->w_o == NULL || params->b_o == NULL || params->w_y == NULL || params->b_y == NULL) {
+  if (lstm_cell_trainable_params_has_null(params) != 0) {
     // Clean up on failure.
     lstm_cell_trainable_params_destroy(params);
     return NULL;

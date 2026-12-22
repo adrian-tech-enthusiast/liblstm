@@ -4,7 +4,9 @@
 #include "task.h"
 #include "../include/lstm.h"
 
-// File path for the task description file used in LSTM testing.
+/**
+ * File path for the task description file used in LSTM testing.
+ */
 const char *task_description_file = "tests/task-description.txt";
 
 /**
@@ -87,27 +89,16 @@ static long double lstm_cell_do_train(struct lstm_cell *cell, struct vector **in
 }
 
 /**
- * Tests the training of an LSTM cell.
+ * Copy the rows of a dataset into one vector for each input and each output.
  *
- * This function sets up input and output vectors from a dataset,
- * initializes the LSTM cell, and trains it over a specified number of epochs.
- *
- * @param struct lstm_cell *cell
- *   Pointer to the LSTM cell to be trained.
- * @param struct dataset *data
- *   Pointer to the dataset containing training data.
- * @param int epochs
- *   Number of epochs(training phases) the network goes through.
+ * @param struct data_row *current
+ *   The dataset's first row.
+ * @param struct vector **x
+ *   Where the input vectors go.
+ * @param struct vector **y
+ *   Where the output vectors go.
  */
-static void test_lstm_training(struct lstm_cell *cell, struct dataset *data, int epochs) {
-  // Get the reference to the first row in the dataset.
-  struct data_row *current = data->iterator;
-  // Calculate the size of the input and output vectors based on the dataset.
-  int size_inputs = current->inputs->size * data->size;
-  int size_outputs = current->outputs->size * data->size;
-  // Create arrays to hold input and output vectors.
-  struct vector **x = vector_create_multiple(size_inputs);
-  struct vector **y = vector_create_multiple(size_outputs);
+static void fill_training_vectors(struct data_row *current, struct vector **x, struct vector **y) {
   // Initialize index counters for input and output vectors.
   int inputs_i = 0;
   int outputs_j = 0;
@@ -132,7 +123,19 @@ static void test_lstm_training(struct lstm_cell *cell, struct dataset *data, int
     // Move to the next row in the dataset.
     current = current->next;
   }
-  // Print the input and output vectors for debugging purposes.
+}
+
+/**
+ * Print the input and output vectors, for debugging purposes.
+ *
+ * @param struct vector **x
+ *   The input vectors.
+ * @param struct vector **y
+ *   The output vectors.
+ * @param int size_inputs
+ *   The number of input vectors.
+ */
+static void print_training_vectors(struct vector **x, struct vector **y, int size_inputs) {
   printf("--------------------- Begin Inputs - Outputs Vectors ------------------\n");
   for (size_t k = 0; k < size_inputs; k++) {
     printf("Input: ");
@@ -142,16 +145,41 @@ static void test_lstm_training(struct lstm_cell *cell, struct dataset *data, int
     printf("\n");
   }
   printf("--------------------- End Inputs - Outputs Vectors ------------------\n\n");
+}
+
+/**
+ * Tests the training of an LSTM cell.
+ *
+ * This function sets up input and output vectors from a dataset,
+ * initializes the LSTM cell, and trains it over a specified number of epochs.
+ *
+ * @param struct lstm_cell *cell
+ *   Pointer to the LSTM cell to be trained.
+ * @param struct dataset *data
+ *   Pointer to the dataset containing training data.
+ * @param int epochs
+ *   Number of epochs(training phases) the network goes through.
+ */
+static void test_lstm_training(struct lstm_cell *cell, struct dataset *data, int epochs) {
+  // Get the reference to the first row in the dataset.
+  struct data_row *current = data->iterator;
+  // Calculate the size of the input and output vectors based on the dataset.
+  int size_inputs = current->inputs->size * data->size;
+  int size_outputs = current->outputs->size * data->size;
+  // Create arrays to hold input and output vectors.
+  struct vector **x = vector_create_multiple(size_inputs);
+  struct vector **y = vector_create_multiple(size_outputs);
+  fill_training_vectors(current, x, y);
+  print_training_vectors(x, y, size_inputs);
   // Seed the random number generator for LSTM cell initialization.
-  srandom(time(NULL));
+  time_t now = time(NULL);
+  srand((unsigned int)now);
   // Initialize the LSTM cell with the initial hidden and cell states.
   lstm_cell_init(cell);
   // Initialize the previous loss to a high value.
   long double min_loss = 100;
   // Train the LSTM cell for the specified number of epochs.
   for (int i = 0; i < epochs; i++) {
-    // Debug the LSTM cell before epoch training.
-    // debug_lstm(cell);
     // Train the LSTM cell and obtain the training result.
     long double current_loss = lstm_cell_do_train(cell, x, y, min_loss);
     // If training should stop based on the returned loss.

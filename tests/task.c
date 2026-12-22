@@ -5,10 +5,14 @@
 #include <dataset.h>
 #include "task.h"
 
-// Range for generating sequence of random integers.
+/**
+ * Range for generating sequence of random integers.
+ */
 #define MIN_VALUE 0
 #define MAX_VALUE 1
-// The length of each generated sequence.
+/**
+ * The length of each generated sequence.
+ */
 #define SEQUENCE_LENGTH 1
 
 /** {@inheritdoc} */
@@ -139,7 +143,8 @@ static struct dataset *random_generate_dataset(int count, int length, int min, i
     return NULL;
   }
   // Seed the random number generator using the current time to ensure different sequences.
-  srand(time(NULL));
+  time_t now = time(NULL);
+  srand((unsigned int)now);
   // Create rows with random integer values and their sums.
   for (int i = 0; i < count; i++) {
     // Generate a new data row with two random input integers and their sum as output.
