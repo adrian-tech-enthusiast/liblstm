@@ -1,5 +1,9 @@
 # liblstm
 
+| C | Coverage |
+|---|---|
+| ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/liblstm/actions/workflows/unit-tests.yml) |
+
 A C library for long short-term memory (LSTM) networks: a model that reads a sequence step by step,
 keeps a memory of it, and learns from its mistakes.
 
@@ -18,7 +22,7 @@ It is being built, and has no release yet. The functions may still change.
 - **No memory while it trains:** after the longest sequence, an update asks for none.
 - **The cell** below the model, with its forget, input, candidate and output gates, for a program that
   wants to see each step.
-- **Saving:** a cell is written to a JSON file and read back.
+- **Saving:** a model goes into a JSON file and comes back bit for bit, so that its training can go on.
 
 ## Standards and papers
 
@@ -204,17 +208,33 @@ Each function is described in [`include/lstm.h`](include/lstm.h):
 | `lstm_model_create()`, `lstm_model_destroy()` | make a model from its options, and free it |
 | `lstm_model_train()` | does one update with some sequences, and gives their mean loss before it |
 | `lstm_model_predict()` | gives the output for each step of a sequence |
+| `lstm_model_save()`, `lstm_model_open()` | write a model into a file, and make a model of the file |
 | `lstm_cell_create()`, `lstm_cell_reset()`, `lstm_cell_destroy()` | make a cell, set the states before its first step to zero, and free it |
 | `lstm_cell_forward()` | runs a sequence through the cell |
 | `lstm_cell_backward()`, `lstm_cell_update_trainable_params()` | compute the gradients, and apply them |
 | `lstm_cell_train()`, `lstm_cell_training_result_print()`, `lstm_cell_training_result_destroy()` | do one training step, and print and free its result |
-| `lstm_serialize()`, `lstm_unserialize()` | write a cell as text, and read it |
-| `lstm_file_save()`, `lstm_file_open()` | the same, for a file |
 | `lstm_cell_print()` | prints a cell |
 
 A model's options say what its output is: `LSTM_OUTPUT_NUMBER`, `LSTM_OUTPUT_YES_NO` or
 `LSTM_OUTPUT_CLASS`. A new cell gives numbers; set its `output_kind` before the first sequence for
 another kind.
+
+### The file of a model
+
+It is one JSON object with these members, and no others:
+
+| Member | What it is |
+|---|---|
+| `format` | the format's number, now 1 |
+| `input_size`, `states_size`, `output_size`, `learning_rate`, `gradient_limit` | the options of the model |
+| `output` | what the output is: 0 for numbers, 1 for yes or no, 2 for classes |
+| `w_f`, `w_i`, `w_c`, `w_o`, `w_y` | the weights of the forget, input, candidate and output gates, and of the output: lists of rows |
+| `b_f`, `b_i`, `b_c`, `b_o`, `b_y` | their biases |
+
+A gate's row has a weight for each input, and then one for each state. Every number has as many digits as
+it needs to be read back exactly. A file that isn't a whole model is refused.
+
+### Refusals
 
 A function that refuses its arguments returns 1 or `NULL`, and changes no weight. It logs the reason
 through [liblogger](https://github.com/adrian-tech-enthusiast/liblogger), which stays silent until your

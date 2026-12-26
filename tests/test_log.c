@@ -78,6 +78,14 @@ int test_log_expect(const char *name, int was_refused, const char *reason) {
 }
 
 /** {@inheritdoc} */
+int test_log_take(void) {
+  int count = kept.count;
+  kept.count = 0;
+  kept.text[0] = '\0';
+  return count;
+}
+
+/** {@inheritdoc} */
 void test_log_stop(void) {
   (void)logger_remove(&destination);
 }

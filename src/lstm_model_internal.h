@@ -23,4 +23,15 @@ struct lstm_model {
   double gradient_limit;
 };
 
+/**
+ * Create a model whose weights and biases are zero, for a caller that sets them all.
+ *
+ * @param const struct lstm_model_options *options
+ *   What it is like.
+ *
+ * @return struct lstm_model*
+ *   The model, which lstm_model_destroy() frees; otherwise NULL, as lstm_model_create().
+ */
+struct lstm_model *lstm_model_create_zeros(const struct lstm_model_options *options);
+
 #endif // LSTM_MODEL_INTERNAL_H

@@ -2,7 +2,6 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <allocator.h>
 #include <test.h>
 #include "../include/lstm.h"
@@ -657,70 +656,6 @@ static int check_training(void) {
   return failures;
 }
 
-/**
- * Read a cell from a text whose kind of output is changed in one place.
- *
- * @param const struct lstm_cell *cell
- *   The cell, whose kind is LSTM_OUTPUT_CLASS.
- * @param int offset
- *   The place, counted from the o of output_kind.
- * @param char character
- *   What stands there then.
- *
- * @return struct lstm_cell*
- *   What lstm_unserialize() gives for it. NULL also when the text has no such place.
- */
-static struct lstm_cell *read_changed_kind(const struct lstm_cell *cell, int offset, char character) {
-  char *text = lstm_serialize(cell);
-  char *kind = (text == NULL) ? NULL : strstr(text, "output_kind\":2");
-  struct lstm_cell *read_cell = NULL;
-  if (kind != NULL) {
-    kind[offset] = character;
-    read_cell = lstm_unserialize(text);
-  }
-  allocator_free(text);
-  return read_cell;
-}
-
-/**
- * Check that a cell that is written as text comes back with its weights and its kind of output.
- *
- * @return int
- *   The number of failed checks.
- */
-static int check_text(void) {
-  struct prng *prng = prng_create(80);
-  struct lstm_cell *cell = lstm_cell_create(2, 1, 2, 2, 0.125, test_uniform, prng);
-  prng_destroy(prng);
-  if (cell == NULL) {
-    return unit_test_report("a cell as text", 0, "the cell can be created");
-  }
-  cell->output_kind = LSTM_OUTPUT_CLASS;
-  char *text = lstm_serialize(cell);
-  struct lstm_cell *read_cell = (text == NULL) ? NULL : lstm_unserialize(text);
-  int failures = unit_test_report("a cell as text", read_cell != NULL, "it can be read");
-  if (read_cell != NULL) {
-    failures += unit_test_report("a cell as text", read_cell->output_kind == LSTM_OUTPUT_CLASS && read_cell->units == 2, "it keeps its kind of output and its steps");
-    failures += unit_test_value("the learning rate", read_cell->learning_rate, 0.125, 0.0);
-    failures += unit_test_array("the forget gate's weights", read_cell->params->w_f->items, cell->params->w_f->items, 6, TOLERANCE);
-  }
-  allocator_free(text);
-  lstm_cell_destroy(read_cell);
-
-  // The same text with a yes or no, with a kind that doesn't exist, and without the kind.
-  read_cell = read_changed_kind(cell, 13, '1');
-  failures += unit_test_report("a cell as text", read_cell != NULL && read_cell->output_kind == LSTM_OUTPUT_YES_NO, "with kind 1, its output is a yes or no");
-  lstm_cell_destroy(read_cell);
-  read_cell = read_changed_kind(cell, 13, '3');
-  failures += unit_test_report("a cell as text", read_cell == NULL, "with kind 3, it is refused");
-  lstm_cell_destroy(read_cell);
-  read_cell = read_changed_kind(cell, 0, 'x');
-  failures += unit_test_report("a cell as text", read_cell != NULL && read_cell->output_kind == LSTM_OUTPUT_NUMBER, "without a kind, its output is a number");
-  lstm_cell_destroy(read_cell);
-  lstm_cell_destroy(cell);
-  return failures;
-}
-
 /** {@inheritdoc} */
 int run_lstm_cell_unit_tests(void) {
   int failures = check_starting_weights();
@@ -730,7 +665,6 @@ int run_lstm_cell_unit_tests(void) {
   failures += check_reused_steps();
   failures += check_first_states();
   failures += check_training();
-  failures += check_text();
   if (test_log_start() != 0) {
     return EXIT_FAILURE;
   }

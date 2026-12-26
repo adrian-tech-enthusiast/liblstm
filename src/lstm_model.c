@@ -18,7 +18,7 @@ static void log_refusal(const char *reason) {
 }
 
 /** {@inheritdoc} */
-struct lstm_model *lstm_model_create(const struct lstm_model_options *options, vector_uniform_function uniform, void *state) {
+struct lstm_model *lstm_model_create_zeros(const struct lstm_model_options *options) {
   if (options == NULL) {
     log_refusal("A new model needs its options.");
     return NULL;
@@ -38,13 +38,29 @@ struct lstm_model *lstm_model_create(const struct lstm_model_options *options, v
   }
 
   // The cell looks at the other options, and says what is wrong with them.
-  model->cell = lstm_cell_create(1, options->input_size, options->output_size, options->states_size, options->learning_rate, uniform, state);
+  model->cell = lstm_cell_create_zeros(1, options->input_size, options->output_size, options->states_size, options->learning_rate);
   if (model->cell == NULL) {
     allocator_free(model);
     return NULL;
   }
   model->cell->output_kind = options->output;
   model->gradient_limit = options->gradient_limit;
+  return model;
+}
+
+/** {@inheritdoc} */
+struct lstm_model *lstm_model_create(const struct lstm_model_options *options, vector_uniform_function uniform, void *state) {
+  if (uniform == NULL) {
+    log_refusal("A new model needs a generator for its weights.");
+    return NULL;
+  }
+  struct lstm_model *model = lstm_model_create_zeros(options);
+  if (model == NULL) {
+    return NULL;
+  }
+
+  // It refuses only a missing generator.
+  (void)lstm_cell_trainable_params_start(model->cell->params, uniform, state);
   return model;
 }
 
