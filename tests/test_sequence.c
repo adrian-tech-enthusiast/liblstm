@@ -122,6 +122,21 @@ struct test_sequence *test_sequence_from_tables(const struct lstm_cell *cell, in
 }
 
 /** {@inheritdoc} */
+struct matrix *test_matrix_from_vectors(struct vector *const *rows, int first, int end) {
+  int columns = rows[first]->capacity;
+  struct matrix *matrix = matrix_create(end - first, columns);
+  if (matrix == NULL) {
+    return NULL;
+  }
+  for (int row = first; row < end; row++) {
+    for (int column = 0; column < columns; column++) {
+      (void)matrix_set(matrix, row - first, column, rows[row]->items[column]);
+    }
+  }
+  return matrix;
+}
+
+/** {@inheritdoc} */
 double test_uniform(void *state) {
   return prng_next_double(state);
 }

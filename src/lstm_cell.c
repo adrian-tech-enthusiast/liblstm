@@ -377,9 +377,7 @@ static struct lstm_cell_training_result measure_sequence(struct lstm_cell *cell,
 }
 
 /** {@inheritdoc} */
-struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs) {
-  // The forward pass has kept the inputs in the steps.
-  (void)inputs;
+struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector *const *outputs) {
   if (cell == NULL || cell->step_count == 0) {
     log_refusal("The backward pass needs a cell that has run a sequence.");
     return NULL;
@@ -391,6 +389,30 @@ struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, st
   // The gradient is what the caller asked for. How well the cell did is lstm_cell_train()'s result.
   (void)measure_sequence(cell, outputs);
   return cell->gradients;
+}
+
+/**
+ * Tell whether two groups of parameters belong to cells of the same sizes.
+ *
+ * A bias has as many numbers as its matrix has rows, so the counts also tell the columns.
+ *
+ * @param const struct lstm_cell_trainable_params *first
+ *   The first group.
+ * @param const struct lstm_cell_trainable_params *second
+ *   The second one.
+ *
+ * @return int
+ *   1 when each weight of the one has its partner in the other; otherwise 0.
+ */
+static int have_same_sizes(const struct lstm_cell_trainable_params *first, const struct lstm_cell_trainable_params *second) {
+  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
+    struct lstm_cell_params_block first_block = lstm_cell_trainable_params_block(first, index);
+    struct lstm_cell_params_block second_block = lstm_cell_trainable_params_block(second, index);
+    if (first_block.count != second_block.count) {
+      return 0;
+    }
+  }
+  return 1;
 }
 
 /**
@@ -422,6 +444,11 @@ static int is_update_finite(const struct lstm_cell *cell, const struct lstm_cell
 int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
   if (cell == NULL || gradients == NULL) {
     log_refusal("An update needs a cell and a gradient.");
+    return 1;
+  }
+
+  if (have_same_sizes(cell->params, gradients) == 0) {
+    log_refusal("The gradient comes from a cell of other sizes.");
     return 1;
   }
 

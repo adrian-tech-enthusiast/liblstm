@@ -470,9 +470,9 @@ static int check_other_refusals(void) {
   failures += test_log_expect("an update without a cell", update_status, "An update needs");
   update_status = lstm_cell_update_trainable_params(cell, NULL);
   failures += test_log_expect("an update without a gradient", update_status, "An update needs");
-  const struct lstm_cell_trainable_params *gradients = lstm_cell_backward(NULL, sequence->inputs, sequence->outputs);
+  const struct lstm_cell_trainable_params *gradients = lstm_cell_backward(NULL, sequence->outputs);
   failures += test_log_expect("a backward pass without a cell", gradients == NULL, "The backward pass needs");
-  gradients = lstm_cell_backward(cell, sequence->inputs, sequence->outputs);
+  gradients = lstm_cell_backward(cell, sequence->outputs);
   failures += test_log_expect("a backward pass before a forward pass", gradients == NULL, "The backward pass needs");
 
   int forward_status = lstm_cell_forward(cell, sequence->inputs, 0);
@@ -480,14 +480,14 @@ static int check_other_refusals(void) {
 
   // A forward pass that fails leaves no sequence, also when there was one before.
   forward_status = lstm_cell_forward(cell, sequence->inputs, 2);
-  gradients = lstm_cell_backward(cell, sequence->inputs, NULL);
+  gradients = lstm_cell_backward(cell, NULL);
   failures += test_log_expect("a backward pass without expected outputs", gradients == NULL, "There are no expected outputs");
   double weight = cell->params->b_y->items[0];
   cell->params->b_y->items[0] = INFINITY;
   int failed_status = lstm_cell_forward(cell, sequence->inputs, 2);
   failures += test_log_expect("a forward pass with an infinite weight", forward_status == 0 && failed_status == 1, "The output of a step");
   cell->params->b_y->items[0] = weight;
-  gradients = lstm_cell_backward(cell, sequence->inputs, sequence->outputs);
+  gradients = lstm_cell_backward(cell, sequence->outputs);
   failures += test_log_expect("a backward pass after a failed forward pass", gradients == NULL, "The backward pass needs");
   test_sequence_destroy(sequence);
   lstm_cell_destroy(cell);
@@ -497,6 +497,38 @@ static int check_other_refusals(void) {
   lstm_cell_training_result_destroy(NULL);
   lstm_cell_training_result_print(NULL);
   lstm_cell_print(NULL);
+  return failures;
+}
+
+/**
+ * Check that an update refuses the gradient of a cell of other sizes, larger ones and smaller ones.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_other_sizes(void) {
+  static const int sizes[][3] = {{3, 2, 3}, {1, 2, 3}, {2, 3, 3}, {2, 1, 3}, {2, 2, 4}, {2, 2, 2}};
+  static const char *const names[] = {"the gradient of a cell with more inputs", "with fewer inputs", "with more outputs", "with fewer outputs", "with more states", "with fewer states"};
+  struct prng *prng = prng_create(60);
+  struct prng *same_prng = prng_create(60);
+  struct lstm_cell *cell = lstm_cell_create(1, 2, 2, 3, 0.5, test_uniform, prng);
+  struct lstm_cell *untouched = lstm_cell_create(1, 2, 2, 3, 0.5, test_uniform, same_prng);
+  int failures = unit_test_report("the gradient of another cell", cell != NULL && untouched != NULL, "the cells can be created");
+  for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]) && failures == 0; i++) {
+    struct lstm_cell *other = lstm_cell_create(1, sizes[i][0], sizes[i][1], sizes[i][2], 0.5, test_uniform, prng);
+    int status = (other == NULL) ? 0 : lstm_cell_update_trainable_params(cell, other->params);
+    failures += test_log_expect(names[i], status, "The gradient comes from a cell of other sizes");
+    lstm_cell_destroy(other);
+  }
+
+  // The parameters of a cell of the same sizes can be a gradient.
+  int is_same = failures == 0 && test_params_are_same(cell->params, untouched->params) != 0;
+  int status = (is_same != 0) ? lstm_cell_update_trainable_params(cell, untouched->params) : 1;
+  failures += unit_test_report("the gradient of another cell", status == 0, "it is taken when the sizes are the same, and no refusal changed a weight");
+  lstm_cell_destroy(cell);
+  lstm_cell_destroy(untouched);
+  prng_destroy(prng);
+  prng_destroy(same_prng);
   return failures;
 }
 
@@ -707,6 +739,7 @@ int run_lstm_cell_unit_tests(void) {
     failures += check_refused_training(&refused_trainings[i]);
   }
   failures += check_other_refusals();
+  failures += check_other_sizes();
   test_log_stop();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

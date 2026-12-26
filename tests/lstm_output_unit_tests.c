@@ -192,19 +192,21 @@ static int check_class_sum(void) {
   cell->output_kind = LSTM_OUTPUT_CLASS;
   struct test_sequence *sequence = test_sequence_create(cell, 20, 0, prng);
   int status = (sequence == NULL) ? 1 : lstm_cell_forward(cell, sequence->inputs, 20);
-  double largest_error = 0.0;
+  int wrong_count = 0;
   for (int i = 0; i < cell->step_count; i++) {
     double sum = 0.0;
     for (int k = 0; k < cell->output_size; k++) {
       sum += cell->timestamps[i]->output->items[k];
     }
+
+    // A sum that isn't a number is wrong too.
     double error = fabs(sum - 1.0);
-    largest_error = fmax(largest_error, error);
+    wrong_count += (error <= TOLERANCE) ? 0 : 1;
   }
   test_sequence_destroy(sequence);
   lstm_cell_destroy(cell);
   prng_destroy(prng);
-  return unit_test_report("the probabilities add up to 1", status == 0 && largest_error <= TOLERANCE, "20 steps with 12 classes");
+  return unit_test_report("the probabilities add up to 1", status == 0 && wrong_count == 0, "20 steps with 12 classes");
 }
 
 /** {@inheritdoc} */
