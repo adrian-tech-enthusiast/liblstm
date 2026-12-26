@@ -65,8 +65,9 @@ static double stub_uniform(void *state) {
  *   1 when the value differs; otherwise 0.
  */
 static int expect_double(const char *name, double actual, double expected) {
-  // Compare within the tolerance for values that go through arithmetic.
-  if (fabs(actual - expected) > 0.000000000001) {
+  // Compare within the tolerance for values that go through arithmetic. NaN is never within it.
+  int is_right = fabs(actual - expected) <= 0.000000000001;
+  if (is_right == 0) {
     printf("Failed: %s is %f, expected %f.\n", name, actual, expected);
     return 1;
   }
