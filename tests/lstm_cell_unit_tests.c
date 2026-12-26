@@ -179,6 +179,81 @@ static int test_create_refuses_bad_calls(void) {
 }
 
 /**
+ * Prepare the input vector for the zero-gradient test.
+ *
+ * @return struct vector*
+ *   The input vector, otherwise NULL.
+ */
+static struct vector *prepare_input_vector(void) {
+  // Create the input vector.
+  struct vector *input = vector_create(1);
+  if (input == NULL) {
+    return NULL;
+  }
+  // Fill it with a sentinel no expected result holds, then set the real value, so a fill that adds instead of overwriting shows.
+  int fill_status = vector_fill(input, 99.0);
+  double *input_entry = vector_set(input, 0, 0.0);
+  if (fill_status != 0 || input_entry == NULL) {
+    vector_destroy(input);
+    return NULL;
+  }
+  return input;
+}
+
+/**
+ * Prepare the expected output vector for the zero-gradient test: exactly what
+ * the forward pass predicted at the first timestamp.
+ *
+ * @param struct lstm_cell *cell
+ *   The cell after the forward pass.
+ *
+ * @return struct vector*
+ *   The expected output vector, otherwise NULL.
+ */
+static struct vector *prepare_expected_vector(struct lstm_cell *cell) {
+  // Create the expected output vector.
+  struct vector *expected = vector_create(1);
+  double *predicted_entry = vector_get(cell->timestamps[0]->output, 0);
+  if (expected == NULL || predicted_entry == NULL) {
+    vector_destroy(expected);
+    return NULL;
+  }
+  // Fill it with a sentinel no expected result holds, then set the real value, so a fill that adds instead of overwriting shows.
+  int fill_status = vector_fill(expected, 99.0);
+  double *expected_entry = vector_set(expected, 0, *predicted_entry);
+  if (fill_status != 0 || expected_entry == NULL) {
+    vector_destroy(expected);
+    return NULL;
+  }
+  return expected;
+}
+
+/**
+ * Check that every gradient matrix and bias vector is exactly zero.
+ *
+ * @param struct lstm_cell_trainable_params *gradients
+ *   The gradients to check.
+ *
+ * @return int
+ *   1 when a check failed; otherwise 0.
+ */
+static int expect_gradients_zero(struct lstm_cell_trainable_params *gradients) {
+  // Check every matrix and every bias.
+  int failures = 0;
+  failures += expect_matrix_all_zero("gradient w_f", gradients->w_f);
+  failures += expect_matrix_all_zero("gradient w_i", gradients->w_i);
+  failures += expect_matrix_all_zero("gradient w_c", gradients->w_c);
+  failures += expect_matrix_all_zero("gradient w_o", gradients->w_o);
+  failures += expect_matrix_all_zero("gradient w_y", gradients->w_y);
+  failures += expect_vector_all_zero("gradient b_f", gradients->b_f);
+  failures += expect_vector_all_zero("gradient b_i", gradients->b_i);
+  failures += expect_vector_all_zero("gradient b_c", gradients->b_c);
+  failures += expect_vector_all_zero("gradient b_o", gradients->b_o);
+  failures += expect_vector_all_zero("gradient b_y", gradients->b_y);
+  return failures;
+}
+
+/**
  * Check that the gradients start at zero: with an expected output equal to the
  * prediction, every gradient is zero, which a random start would spoil.
  *
@@ -194,18 +269,9 @@ static int test_backward_starts_at_zero(void) {
     lstm_cell_destroy(cell);
     return 1;
   }
-  // Fill the input with a sentinel no expected result holds, then set the real value, so a fill that adds instead of overwriting shows.
-  struct vector *input = vector_create(1);
+  struct vector *input = prepare_input_vector();
   if (input == NULL) {
-    printf("Failed: could not create the input vector.\n");
-    lstm_cell_destroy(cell);
-    return 1;
-  }
-  int fill_status = vector_fill(input, 99.0);
-  double *input_entry = vector_set(input, 0, 0.0);
-  if (fill_status != 0 || input_entry == NULL) {
     printf("Failed: could not prepare the input vector.\n");
-    vector_destroy(input);
     lstm_cell_destroy(cell);
     return 1;
   }
@@ -217,20 +283,9 @@ static int test_backward_starts_at_zero(void) {
     lstm_cell_destroy(cell);
     return 1;
   }
-  struct vector *expected = vector_create(1);
-  double *predicted_entry = vector_get(cell->timestamps[0]->output, 0);
-  if (expected == NULL || predicted_entry == NULL) {
+  struct vector *expected = prepare_expected_vector(cell);
+  if (expected == NULL) {
     printf("Failed: could not prepare the expected output vector.\n");
-    vector_destroy(expected);
-    vector_destroy(input);
-    lstm_cell_destroy(cell);
-    return 1;
-  }
-  int expected_fill_status = vector_fill(expected, 99.0);
-  double *expected_entry = vector_set(expected, 0, *predicted_entry);
-  if (expected_fill_status != 0 || expected_entry == NULL) {
-    printf("Failed: could not prepare the expected output vector.\n");
-    vector_destroy(expected);
     vector_destroy(input);
     lstm_cell_destroy(cell);
     return 1;
@@ -245,17 +300,7 @@ static int test_backward_starts_at_zero(void) {
     lstm_cell_destroy(cell);
     return 1;
   }
-  int failures = 0;
-  failures += expect_matrix_all_zero("gradient w_f", gradients->w_f);
-  failures += expect_matrix_all_zero("gradient w_i", gradients->w_i);
-  failures += expect_matrix_all_zero("gradient w_c", gradients->w_c);
-  failures += expect_matrix_all_zero("gradient w_o", gradients->w_o);
-  failures += expect_matrix_all_zero("gradient w_y", gradients->w_y);
-  failures += expect_vector_all_zero("gradient b_f", gradients->b_f);
-  failures += expect_vector_all_zero("gradient b_i", gradients->b_i);
-  failures += expect_vector_all_zero("gradient b_c", gradients->b_c);
-  failures += expect_vector_all_zero("gradient b_o", gradients->b_o);
-  failures += expect_vector_all_zero("gradient b_y", gradients->b_y);
+  int failures = expect_gradients_zero(gradients);
   lstm_cell_trainable_params_destroy(gradients);
   vector_destroy(expected);
   vector_destroy(input);
