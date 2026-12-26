@@ -14,9 +14,9 @@ struct stub_generator {
   /**
    * The values to return, in order.
    *
-   * @var double values[3].
+   * @var double values[5].
    */
-  double values[3];
+  double values[5];
 
   /**
    * How many values the sequence holds.
@@ -150,6 +150,7 @@ static int test_create_uses_generator(void) {
   failures += expect_double("learning_rate", cell->learning_rate, 0.1);
   failures += expect_double("min", cell->min, 0.0);
   failures += expect_double("max", cell->max, 1.0);
+  failures += expect_double("offset", cell->offset, 0.0);
   lstm_cell_destroy(cell);
   return failures;
 }
@@ -176,7 +177,66 @@ static int test_create_refuses_bad_calls(void) {
     lstm_cell_destroy(bad_units);
     return 1;
   }
+  // So is a learning rate below zero.
+  struct lstm_cell *bad_rate = lstm_cell_create(1, 1, 1, 1, -0.1, stub_uniform, &generator);
+  if (bad_rate != NULL) {
+    printf("Failed: lstm_cell_create with a negative learning rate did not return NULL.\n");
+    lstm_cell_destroy(bad_rate);
+    return 1;
+  }
   return 0;
+}
+
+/**
+ * Run a cell over a sequence of two steps, whose inputs are 1 and -0.5.
+ *
+ * @param struct lstm_cell *cell
+ *   The cell, with two units and one input.
+ *
+ * @return int
+ *   0 on success; otherwise 1.
+ */
+static int forward_two_steps(struct lstm_cell *cell) {
+  struct vector *inputs[] = {vector_create(1), vector_create(1)};
+  // A vector that couldn't be created is refused too.
+  int fill_status = vector_fill(inputs[0], 1.0) + vector_fill(inputs[1], -0.5);
+  int status = 1;
+  if (fill_status == 0) {
+    status = lstm_cell_forward(cell, inputs);
+  }
+  vector_destroy(inputs[0]);
+  vector_destroy(inputs[1]);
+  return status;
+}
+
+/**
+ * Check the numbers of a forward pass. Each gate has other weights, so a wrong activation and
+ * two gates that change places give other numbers.
+ *
+ * The expected values come from a program of its own, which calculates the same formulas with
+ * 45 decimal digits.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int test_forward_values(void) {
+  struct stub_generator generator = {{0.1, 0.3, 0.5, 0.7, 0.9}, 5, 0};
+  // Two steps, one input, one output and two states.
+  struct lstm_cell *cell = lstm_cell_create(2, 1, 1, 2, 0.1, stub_uniform, &generator);
+  if (cell == NULL || lstm_cell_init(cell) != 0 || forward_two_steps(cell) != 0) {
+    printf("Failed: the forward pass over two steps did not succeed.\n");
+    lstm_cell_destroy(cell);
+    return 1;
+  }
+  int failures = 0;
+  failures += expect_double("output of step 1", cell->timestamps[0]->output->items[0], 0.16005579906166814);
+  failures += expect_double("cell state 0 of step 2", cell->timestamps[1]->out_c->items[0], 0.089091585307065305);
+  failures += expect_double("cell state 1 of step 2", cell->timestamps[1]->out_c->items[1], 0.040919213386505941);
+  failures += expect_double("hidden state 0 of step 2", cell->timestamps[1]->out_h->items[0], 0.040221498464279137);
+  failures += expect_double("hidden state 1 of step 2", cell->timestamps[1]->out_h->items[1], 0.020091489988041333);
+  failures += expect_double("output of step 2", cell->timestamps[1]->output->items[0], 0.03820849761665536);
+  lstm_cell_destroy(cell);
+  return failures;
 }
 
 /**
@@ -352,6 +412,7 @@ int run_lstm_cell_unit_tests(void) {
   int failures = 0;
   failures += test_create_uses_generator();
   failures += test_create_refuses_bad_calls();
+  failures += test_forward_values();
   failures += test_backward_starts_at_zero();
   failures += test_serialize_roundtrip();
   if (failures != 0) {
