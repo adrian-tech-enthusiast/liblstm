@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <dataset.h>
 #include "task.h"
 
@@ -142,9 +141,8 @@ static struct dataset *random_generate_dataset(int count, int length, int min, i
     // Return NULL if dataset creation fails.
     return NULL;
   }
-  // Seed the random number generator using the current time to ensure different sequences.
-  time_t now = time(NULL);
-  srand((unsigned int)now);
+  // Seed the random number generator with a fixed value, so the dataset is the same on every run.
+  srand(1);
   // Create rows with random integer values and their sums.
   for (int i = 0; i < count; i++) {
     // Generate a new data row with two random input integers and their sum as output.

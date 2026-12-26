@@ -1,5 +1,5 @@
-#include <stdlib.h>
 #include <stdio.h>
+#include <allocator.h>
 #include "lstm_cell_trainable_params.h"
 
 /**
@@ -18,11 +18,18 @@ static int lstm_cell_trainable_params_has_null(const struct lstm_cell_trainable_
   return 0;
 }
 
-/** {@inheritdoc} */
-struct lstm_cell_trainable_params *lstm_cell_trainable_params_create(struct lstm_cell *cell) {
-  // Allocate memory.
-  size_t params_size = sizeof(struct lstm_cell_trainable_params);
-  struct lstm_cell_trainable_params *params = malloc(params_size);
+/**
+ * Allocate the trainable parameters with zero weights and biases.
+ *
+ * @param struct lstm_cell *cell
+ *   The LSTM cell object to set weight and bias values.
+ *
+ * @return struct lstm_cell_trainable_params*
+ *   The pointer to the lstm_cell_trainable_params object, otherwise NULL.
+ */
+static struct lstm_cell_trainable_params *lstm_cell_trainable_params_allocate(struct lstm_cell *cell) {
+  // Allocate memory for the parameters.
+  struct lstm_cell_trainable_params *params = allocator_allocate(1, sizeof *params);
   if (params == NULL) {
     return NULL;
   }
@@ -30,21 +37,21 @@ struct lstm_cell_trainable_params *lstm_cell_trainable_params_create(struct lstm
   int matrix_rows = cell->states_size;
   int matrix_columns = cell->input_size + cell->states_size;
   int vector_capacity = matrix_rows;
-  // Initialize weights and biases.
+  // Initialize weights and biases at zero.
   // 1. Forget Gate.
-  params->w_f = matrix_create_random(matrix_rows, matrix_columns, cell->min, cell->max);
+  params->w_f = matrix_create(matrix_rows, matrix_columns);
   params->b_f = vector_create_zeros(vector_capacity);
   // 2. Input Gate.
-  params->w_i = matrix_create_random(matrix_rows, matrix_columns, cell->min, cell->max);
+  params->w_i = matrix_create(matrix_rows, matrix_columns);
   params->b_i = vector_create_zeros(vector_capacity);
   // 3. Candidate Gate.
-  params->w_c = matrix_create_random(matrix_rows, matrix_columns, cell->min, cell->max);
+  params->w_c = matrix_create(matrix_rows, matrix_columns);
   params->b_c = vector_create_zeros(vector_capacity);
   // 4. Output Gate.
-  params->w_o = matrix_create_random(matrix_rows, matrix_columns, cell->min, cell->max);
+  params->w_o = matrix_create(matrix_rows, matrix_columns);
   params->b_o = vector_create_zeros(vector_capacity);
   // 5. Cell Output.
-  params->w_y = matrix_create_random(cell->output_size, cell->states_size, cell->min, cell->max);
+  params->w_y = matrix_create(cell->output_size, cell->states_size);
   params->b_y = vector_create_zeros(cell->output_size);
   // Check for allocation failures across all gates and cell output.
   if (lstm_cell_trainable_params_has_null(params) != 0) {
@@ -54,6 +61,57 @@ struct lstm_cell_trainable_params *lstm_cell_trainable_params_create(struct lstm
   }
   // Return the initialized LSTM cell parameters.
   return params;
+}
+
+/**
+ * Fill the weights of allocated parameters from the caller's generator.
+ *
+ * @param struct lstm_cell_trainable_params *params
+ *   The parameters, allocated with zero weights.
+ * @param struct lstm_cell *cell
+ *   The LSTM cell object that gives the weight range.
+ * @param vector_uniform_function uniform
+ *   The caller's generator for the initial weights.
+ * @param void *state
+ *   The caller's state for the generator.
+ *
+ * @return int
+ *   1 when a fill failed; otherwise 0.
+ */
+static int lstm_cell_trainable_params_fill_random(struct lstm_cell_trainable_params *params, struct lstm_cell *cell, vector_uniform_function uniform, void *state) {
+  // Fill each weight matrix from the generator into the range the cell gives.
+  int status = matrix_fill_random(params->w_f, cell->min, cell->max, uniform, state);
+  status += matrix_fill_random(params->w_i, cell->min, cell->max, uniform, state);
+  status += matrix_fill_random(params->w_c, cell->min, cell->max, uniform, state);
+  status += matrix_fill_random(params->w_o, cell->min, cell->max, uniform, state);
+  status += matrix_fill_random(params->w_y, cell->min, cell->max, uniform, state);
+  return status;
+}
+
+/** {@inheritdoc} */
+struct lstm_cell_trainable_params *lstm_cell_trainable_params_create(struct lstm_cell *cell, vector_uniform_function uniform, void *state) {
+  // A missing generator gives no initial weights.
+  if (uniform == NULL) {
+    return NULL;
+  }
+  // Allocate the parameters with zero weights and biases.
+  struct lstm_cell_trainable_params *params = lstm_cell_trainable_params_allocate(cell);
+  if (params == NULL) {
+    return NULL;
+  }
+  // Fill the weights from the caller's generator.
+  if (lstm_cell_trainable_params_fill_random(params, cell, uniform, state) != 0) {
+    lstm_cell_trainable_params_destroy(params);
+    return NULL;
+  }
+  // Return the initialized LSTM cell parameters.
+  return params;
+}
+
+/** {@inheritdoc} */
+struct lstm_cell_trainable_params *lstm_cell_trainable_params_create_zeros(struct lstm_cell *cell) {
+  // The allocated parameters already hold zero weights and biases.
+  return lstm_cell_trainable_params_allocate(cell);
 }
 
 /** {@inheritdoc} */
@@ -88,7 +146,7 @@ void lstm_cell_trainable_params_destroy(struct lstm_cell_trainable_params *param
   params->w_y = NULL;
   params->b_y = NULL;
   // Release the base params memory.
-  free(params);
+  allocator_free(params);
 }
 
 /** {@inheritdoc} */

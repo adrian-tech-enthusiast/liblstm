@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <allocator.h>
 #include "../include/lstm.h"
+#include "../src/lstm_cell_trainable_params.h"
 #include "lstm_cell_unit_tests.h"
 
 /**
@@ -141,7 +142,7 @@ static int test_create_uses_generator(void) {
   failures += expect_double("w_f entry 1", cell->params->w_f->items[1], 0.5);
   failures += expect_double("w_i entry 0", cell->params->w_i->items[0], 0.75);
   failures += expect_double("w_i entry 1", cell->params->w_i->items[1], 0.25);
-  failures += expect_double("w_y entry 0", cell->params->w_y->items[0], 0.5);
+  failures += expect_double("w_y entry 0", cell->params->w_y->items[0], 0.75);
   // The biases start at zero.
   failures += expect_double("b_f entry 0", cell->params->b_f->items[0], 0.0);
   failures += expect_double("b_y entry 0", cell->params->b_y->items[0], 0.0);

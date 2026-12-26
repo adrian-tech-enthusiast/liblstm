@@ -14,13 +14,13 @@
  *   The input vector.
  * @param struct vector *b
  *   The bias vector.
- * @param long double (*activation)(long double)
+ * @param vector_walk_function activation
  *   The reference to the activation function to call.
  *
  * @return struct vector*
  *   The pointer to the new vector with the result of the gate value, otherwise NULL.
  */
-struct vector *lstm_cell_compute_gate(struct matrix *w, struct vector *x, struct vector *b, long double (*activation)(long double));
+struct vector *lstm_cell_compute_gate(struct matrix *w, struct vector *x, struct vector *b, vector_walk_function activation);
 
 /**
  * Compute a new cell state value(Cell State Update Mechanism).
@@ -50,13 +50,13 @@ struct vector *lstm_cell_compute_cell_state(struct vector *f, struct vector *c_p
  *   The vector with the output gate value.
  * @param struct vector *c_next
  *   The vector with the previous cell next value.
- * @param long double (*activation)(long double)
+ * @param vector_walk_function activation
  *   The reference to the activation function to call.
  *
  * @return struct vector*
  *   The pointer to the new vector with the result of the hidden state value, otherwise NULL.
  */
-struct vector *lstm_cell_compute_hidden_state(struct vector *o, struct vector *c_next, long double (*activation)(long double));
+struct vector *lstm_cell_compute_hidden_state(struct vector *o, struct vector *c_next, vector_walk_function activation);
 
 /**
  * Compute the gradient for the the Wy matrix.

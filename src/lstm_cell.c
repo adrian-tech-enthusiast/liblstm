@@ -1,7 +1,8 @@
 #include <stdio.h>
-#include <stdlib.h>
+#include <allocator.h>
 #include <activation.h>
 #include "../include/lstm.h"
+#include "lstm_cell_internal.h"
 #include "lstm_cell_timestamp.h"
 #include "lstm_cell_trainable_params.h"
 #include "lstm_cell_compute.h"
@@ -18,28 +19,43 @@
  *   The number of outputs.
  * @param int states_size
  *   The number of values in the hidden state and in the cell state.
- * @param long double learning_rate
+ * @param double learning_rate
  *   The learning rate.
  *
  * @return int
  *   1 when a size is not positive or the learning rate is negative; otherwise 0.
  */
-static int lstm_cell_has_wrong_measures(int units, int input_size, int output_size, int states_size, long double learning_rate) {
+static int lstm_cell_has_wrong_measures(int units, int input_size, int output_size, int states_size, double learning_rate) {
   if (units <= 0 || input_size <= 0 || output_size <= 0 || states_size <= 0 || learning_rate < 0) {
     return 1;
   }
   return 0;
 }
 
-/** {@inheritdoc} */
-struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, long double learning_rate) {
+/**
+ * Allocate an LSTM cell and set its measures, leaving its params for the caller.
+ *
+ * @param int units
+ *   The number of units.
+ * @param int input_size
+ *   The number of inputs.
+ * @param int output_size
+ *   The number of outputs.
+ * @param int states_size
+ *   The number of values in the hidden state and in the cell state.
+ * @param double learning_rate
+ *   The learning rate.
+ *
+ * @return struct lstm_cell*
+ *   The pointer to the lstm_cell object, otherwise NULL.
+ */
+static struct lstm_cell *lstm_cell_allocate(int units, int input_size, int output_size, int states_size, double learning_rate) {
   // Validate parameters to ensure they are positive.
   if (lstm_cell_has_wrong_measures(units, input_size, output_size, states_size, learning_rate) != 0) {
     return NULL;
   }
   // Allocate memory for the LSTM cell structure.
-  size_t cell_size = sizeof(struct lstm_cell);
-  struct lstm_cell *cell = malloc(cell_size);
+  struct lstm_cell *cell = allocator_allocate(1, sizeof *cell);
   if (cell == NULL) {
     return NULL;
   }
@@ -50,11 +66,41 @@ struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, i
   cell->states_size = states_size;
   cell->learning_rate = learning_rate;
   cell->timestamps = NULL;
+  cell->params = NULL;
   cell->min = 0.0;
   cell->max = 1.0;
-  // Initialize trainable params(weights and biases) with random values by default.
-  cell->params = lstm_cell_trainable_params_create(cell);
+  // Return the allocated LSTM cell object.
+  return cell;
+}
+
+/** {@inheritdoc} */
+struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, double learning_rate, vector_uniform_function uniform, void *state) {
+  // Allocate the cell without its trainable parameters.
+  struct lstm_cell *cell = lstm_cell_allocate(units, input_size, output_size, states_size, learning_rate);
+  if (cell == NULL) {
+    return NULL;
+  }
+  // Initialize trainable params(weights and biases) from the caller's generator.
+  cell->params = lstm_cell_trainable_params_create(cell, uniform, state);
   // Checks for failures.
+  if (cell->params == NULL) {
+    // If initialization of trainable parameters fails, destroy the cell and return NULL.
+    lstm_cell_destroy(cell);
+    return NULL;
+  }
+  // Return the created LSTM cell object.
+  return cell;
+}
+
+/** {@inheritdoc} */
+struct lstm_cell *lstm_cell_create_zeros(int units, int input_size, int output_size, int states_size, double learning_rate) {
+  // Allocate the cell without its trainable parameters.
+  struct lstm_cell *cell = lstm_cell_allocate(units, input_size, output_size, states_size, learning_rate);
+  if (cell == NULL) {
+    return NULL;
+  }
+  // Initialize trainable params with zero weights and biases.
+  cell->params = lstm_cell_trainable_params_create_zeros(cell);
   if (cell->params == NULL) {
     // If initialization of trainable parameters fails, destroy the cell and return NULL.
     lstm_cell_destroy(cell);
@@ -75,7 +121,7 @@ void lstm_cell_destroy(struct lstm_cell *cell) {
   // Free memory allocated for timestamps.
   lstm_cell_timestamps_destroy(cell);
   // Free the memory for the LSTM cell structure itself.
-  free(cell);
+  allocator_free(cell);
 }
 
 /** {@inheritdoc} */
@@ -172,17 +218,17 @@ static struct lstm_cell_timestamp *lstm_cell_forward_step(struct lstm_cell *cell
     return NULL;
   }
   // Compute Forget Gate: f = sigmoid(Wf * [xt, at-1] + bf). Wᵥ
-  struct vector *f = lstm_cell_compute_gate(params->w_f, concat, params->b_f, &isigmoidl);
+  struct vector *f = lstm_cell_compute_gate(params->w_f, concat, params->b_f, &isigmoid);
   // Compute Input Gate:  i = sigmoid(Wi * [xt, at-1] + bi).
-  struct vector *i = lstm_cell_compute_gate(params->w_i, concat, params->b_i, &isigmoidl);
+  struct vector *i = lstm_cell_compute_gate(params->w_i, concat, params->b_i, &isigmoid);
   // Compute Candidate Gate: c = tanh(Wc * [xt, at-1] + bc).
-  struct vector *c = lstm_cell_compute_gate(params->w_c, concat, params->b_c, &itanhl);
+  struct vector *c = lstm_cell_compute_gate(params->w_c, concat, params->b_c, &itanh);
   // Compute Output Gate: o = sigmoid(Wo x [xt, at-1] + bo).
-  struct vector *o = lstm_cell_compute_gate(params->w_o, concat, params->b_o, &isigmoidl);
+  struct vector *o = lstm_cell_compute_gate(params->w_o, concat, params->b_o, &isigmoid);
   // Cell State Update Mechanism: c_next = (f x c_prev) + (i x c).
   struct vector *c_next = lstm_cell_compute_cell_state(f, c_prev, i, c);
   // Hidden State Update Mechanism: h_next = o x tanh(c_next).
-  struct vector *h_next = lstm_cell_compute_hidden_state(o, c_next, &itanhl);
+  struct vector *h_next = lstm_cell_compute_hidden_state(o, c_next, &itanh);
   // Cell Output: y = Wy x h_next + by.
   struct vector *output = lstm_cell_compute_gate(params->w_y, h_next, params->b_y, NULL);
   // @todo: complete this.
@@ -309,8 +355,8 @@ static void lstm_cell_backward_step(struct lstm_cell *cell, struct lstm_cell_tra
 
 /** {@inheritdoc} */
 struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector **inputs, struct vector **outputs) {
-  // Initialize gradients for trainable parameters.
-  struct lstm_cell_trainable_params *gradients = lstm_cell_trainable_params_create(cell);
+  // Initialize gradients for trainable parameters, starting at zero.
+  struct lstm_cell_trainable_params *gradients = lstm_cell_trainable_params_create_zeros(cell);
   if (gradients == NULL) {
     // Failed to create gradients.
     return NULL;
@@ -338,7 +384,7 @@ struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, st
 /** {@inheritdoc} */
 void lstm_cell_update_trainable_params(struct lstm_cell *cell, struct lstm_cell_trainable_params *gradients) {
   // Retrieve the Cell learning rate.
-  long double learning_rate = cell->learning_rate;
+  double learning_rate = cell->learning_rate;
   // The Cell trainable parameters.
   struct lstm_cell_trainable_params *params = cell->params;
   // Applies the computed gradients to update the cell output weights.

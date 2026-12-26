@@ -6,17 +6,17 @@
 /**
  * Create a new LSTM cell training result object.
  *
- * @param long double loss
+ * @param double loss
  *   The loss value after training.
- * @param long double perplexity
+ * @param double perplexity
  *   The perplexity after training.
- * @param long double accuracy
+ * @param double accuracy
  *   The accuracy after training.
  *
  * @return struct lstm_cell_training_result*
  *   The pointer to the lstm_cell_training_result object, otherwise NULL.
  */
-struct lstm_cell_training_result *lstm_cell_training_result_create(long double loss, long double perplexity, long double accuracy);
+struct lstm_cell_training_result *lstm_cell_training_result_create(double loss, double perplexity, double accuracy);
 
 /**
  * Compute the LSTM cell training result.

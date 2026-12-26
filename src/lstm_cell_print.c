@@ -10,9 +10,9 @@ void lstm_cell_print(struct lstm_cell *cell) {
   printf("- Output Size: [%d]\n", cell->output_size);
   printf("- States Size: [%d]\n", cell->states_size);
   printf("- Offset: [%d]\n", cell->offset);
-  printf("- Learning Rate: [%.13Lf]\n", cell->learning_rate);
-  printf("- Min: [%.13Lf]\n", cell->min);
-  printf("- Max: [%.13Lf]\n", cell->max);
+  printf("- Learning Rate: [%.13f]\n", cell->learning_rate);
+  printf("- Min: [%.13f]\n", cell->min);
+  printf("- Max: [%.13f]\n", cell->max);
 
   // Print the cell trainable parameters.
   struct lstm_cell_trainable_params *params = cell->params;

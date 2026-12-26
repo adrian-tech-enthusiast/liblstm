@@ -1,7 +1,7 @@
-#include <stdlib.h>
 #include <json.h>
 #include <matrixmath_serializer.h>
 #include "../include/lstm.h"
+#include "lstm_cell_internal.h"
 #include "lstm_cell_timestamp.h"
 
 /**
@@ -58,9 +58,9 @@ static struct lstm_cell *lstm_unserialize_properties(struct json *json_cell) {
   if (number == NULL) {
     return NULL;
   }
-  long double learning_rate = json_number_string_value_to_long_double(number);
-  // Create the LSTM cell instance with the extracted properties.
-  struct lstm_cell *cell = lstm_cell_create(units, input_size, output_size, states_size, learning_rate);
+  double learning_rate = (double)json_number_string_value_to_long_double(number);
+  // Create the LSTM cell instance with the extracted properties and zero weights, for the stored values to load over.
+  struct lstm_cell *cell = lstm_cell_create_zeros(units, input_size, output_size, states_size, learning_rate);
   if (cell == NULL) {
     return NULL;
   }
