@@ -55,7 +55,7 @@ static int keep_message(const struct logger_message *message, void *context) {
 /**
  * The destination that keeps them.
  */
-static const struct logger_destination destination = {.write_message = keep_message, .context = &kept, .lowest_level = LOGGER_DEBUG};
+static const struct logger_destination destination = {.write_message = keep_message, .context = &kept, .lowest_level = LOGGER_ERROR};
 
 /** {@inheritdoc} */
 int test_log_start(void) {

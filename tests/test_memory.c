@@ -7,7 +7,7 @@
 /**
  * More rounds than any job here has requests.
  */
-#define MOST_ROUNDS 1000
+#define MOST_ROUNDS 5000
 
 /**
  * Room for the text of a check.

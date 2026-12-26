@@ -55,6 +55,20 @@ struct lstm_model *lstm_model_create(const struct lstm_model_options *options, v
 }
 
 /** {@inheritdoc} */
+struct lstm_model_options lstm_model_get_options(const struct lstm_model *model) {
+  const struct lstm_cell *cell = model->cell;
+  struct lstm_model_options options = {
+    .input_size = cell->input_size,
+    .states_size = cell->states_size,
+    .output_size = cell->output_size,
+    .output = cell->output_kind,
+    .learning_rate = cell->learning_rate,
+    .gradient_limit = model->gradient_limit,
+  };
+  return options;
+}
+
+/** {@inheritdoc} */
 void lstm_model_destroy(struct lstm_model *model) {
   if (model == NULL) {
     return;

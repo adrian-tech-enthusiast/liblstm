@@ -34,4 +34,15 @@ struct lstm_model {
  */
 struct lstm_model *lstm_model_create_zeros(const struct lstm_model_options *options);
 
+/**
+ * Give the options of a model.
+ *
+ * @param const struct lstm_model *model
+ *   The model.
+ *
+ * @return struct lstm_model_options
+ *   The options it was created with.
+ */
+struct lstm_model_options lstm_model_get_options(const struct lstm_model *model);
+
 #endif // LSTM_MODEL_INTERNAL_H

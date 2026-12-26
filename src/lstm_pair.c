@@ -11,18 +11,8 @@
 #include "lstm_pair_internal.h"
 #include "lstm_sequence.h"
 
-/**
- * Check that two models can be a pair, and log the reason when they can't.
- *
- * @param const struct lstm_model_options *encoder
- *   The options of the encoder.
- * @param const struct lstm_model_options *decoder
- *   The options of the decoder.
- *
- * @return int
- *   0 when they can; otherwise 1. lstm_model_create() checks each of them alone.
- */
-static int check_options(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder) {
+/** {@inheritdoc} */
+int lstm_pair_check_options(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder) {
   if (encoder == NULL || decoder == NULL) {
     lstm_log_refusal("A new pair needs the options of both models.");
     return 1;
@@ -43,31 +33,42 @@ static int check_options(const struct lstm_model_options *encoder, const struct 
 }
 
 /** {@inheritdoc} */
-struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder, vector_uniform_function uniform, void *state) {
-  if (check_options(encoder, decoder) != 0) {
-    return NULL;
-  }
+struct lstm_pair *lstm_pair_join(struct lstm_model *encoder, struct lstm_model *decoder) {
   struct lstm_pair *pair = allocator_allocate(1, sizeof *pair);
   if (pair == NULL) {
     lstm_log_refusal("There is no memory for a pair.");
+    lstm_model_destroy(encoder);
+    lstm_model_destroy(decoder);
     return NULL;
   }
-
-  // A model that isn't created has said why. lstm_pair_destroy() needs every field.
-  pair->class_input = NULL;
-  pair->encoder = lstm_model_create(encoder, uniform, state);
-  pair->decoder = (pair->encoder == NULL) ? NULL : lstm_model_create(decoder, uniform, state);
-  if (pair->decoder == NULL) {
-    lstm_pair_destroy(pair);
-    return NULL;
-  }
-  pair->class_input = vector_create(decoder->input_size);
+  pair->encoder = encoder;
+  pair->decoder = decoder;
+  pair->class_input = vector_create(decoder->cell->input_size);
   if (pair->class_input == NULL) {
     lstm_log_refusal("There is no memory for a pair.");
     lstm_pair_destroy(pair);
     return NULL;
   }
   return pair;
+}
+
+/** {@inheritdoc} */
+struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder, vector_uniform_function uniform, void *state) {
+  if (lstm_pair_check_options(encoder, decoder) != 0) {
+    return NULL;
+  }
+
+  // A model that isn't created has said why.
+  struct lstm_model *first = lstm_model_create(encoder, uniform, state);
+  if (first == NULL) {
+    return NULL;
+  }
+  struct lstm_model *second = lstm_model_create(decoder, uniform, state);
+  if (second == NULL) {
+    lstm_model_destroy(first);
+    return NULL;
+  }
+  return lstm_pair_join(first, second);
 }
 
 /** {@inheritdoc} */

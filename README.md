@@ -24,7 +24,8 @@ It is being built, and has no release yet. The functions may still change.
   wants to see each step.
 - **An encoder-decoder:** two models that turn a sequence into another one, which may have another
   length, such as the question `12+30` into its answer `42`.
-- **Saving:** a model goes into a JSON file and comes back bit for bit, so that its training can go on.
+- **Saving:** a model or an encoder-decoder goes into a JSON file and comes back bit for bit, so that its
+  training can go on.
 
 ## Standards and papers
 
@@ -262,6 +263,7 @@ Each function is described in [`include/lstm.h`](include/lstm.h):
 | `lstm_pair_create()`, `lstm_pair_destroy()` | make an encoder-decoder from the options of its two models, and free it |
 | `lstm_pair_train()` | does one update with some questions and their answers, and gives their mean loss before it |
 | `lstm_pair_predict()` | gives the answer to a question, as many steps as you ask for |
+| `lstm_pair_save()`, `lstm_pair_open()` | write an encoder-decoder into one file, and make an encoder-decoder of the file |
 | `lstm_cell_create()`, `lstm_cell_reset()`, `lstm_cell_destroy()` | make a cell, set the states before its first step to zero, and free it |
 | `lstm_cell_forward()` | runs a sequence through the cell |
 | `lstm_cell_backward()`, `lstm_cell_update_trainable_params()` | compute the gradients, and apply them |
@@ -286,6 +288,20 @@ It is one JSON object with these members, and no others:
 
 A gate's row has a weight for each input, and then one for each state. Every number has as many digits as
 it needs to be read back exactly. A file that isn't a whole model is refused.
+
+### The file of an encoder-decoder
+
+It is one JSON object too, with both models in it:
+
+| Member | What it is |
+|---|---|
+| `kind` | the text `encoder-decoder` |
+| `format` | the format's number, now 1 |
+| `encoder`, `decoder` | the two models, each with the members of a model's file |
+
+A file whose two models don't fit each other is refused, with the rule that they break. The two kinds of
+file don't mix: `lstm_model_open()` refuses the file of an encoder-decoder, `lstm_pair_open()` that of one
+model, and the message names the function that opens it.
 
 ### Refusals
 
