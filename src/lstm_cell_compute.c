@@ -4,7 +4,7 @@
 #include "lstm_cell_compute.h"
 
 /** {@inheritdoc} */
-struct vector *lstm_cell_compute_gate(struct matrix *w, struct vector *x, struct vector *b, long double (*activation)(long double)) {
+struct vector *lstm_cell_compute_gate(struct matrix *w, struct vector *x, struct vector *b, vector_walk_function activation) {
   struct vector *mul = matrix_mul_vector(w, x);
   if (mul == NULL) {
     return NULL;
@@ -15,7 +15,7 @@ struct vector *lstm_cell_compute_gate(struct matrix *w, struct vector *x, struct
     return NULL;
   }
   // Apply the activation function.
-  if (activation != NULL && vector_walk(f, activation) == 0) {
+  if (activation != NULL && vector_walk(f, activation) != 0) {
     vector_destroy(mul);
     return NULL;
   }
@@ -50,12 +50,12 @@ struct vector *lstm_cell_compute_cell_state(struct vector *f, struct vector *c_p
 }
 
 /** {@inheritdoc} */
-struct vector *lstm_cell_compute_hidden_state(struct vector *o, struct vector *c_next, long double (*activation)(long double)) {
+struct vector *lstm_cell_compute_hidden_state(struct vector *o, struct vector *c_next, vector_walk_function activation) {
   struct vector *a = vector_clone(c_next);
   if (a == NULL) {
     return NULL;
   }
-  if (vector_walk(a, activation) == 0) {
+  if (vector_walk(a, activation) != 0) {
     vector_destroy(a);
     return NULL;
   }
@@ -107,7 +107,7 @@ struct matrix *lstm_cell_compute_gradient_wo(struct lstm_cell_timestamp *timesta
   struct vector *b = matrix_to_vector(transpose_a);
   // 3. Calculate: (Ŷt - Yt) * Wy * tanh(CSt).
   struct vector *cst = vector_clone(timestamp->out_c);
-  vector_walk(cst, &itanhl);
+  vector_walk(cst, &itanh);
   struct vector *c = vector_hadamard_product(b, cst);
   // 4. Calculate: Ot(1 - Ot).
   struct vector *d = vector_clone(timestamp->cache_o);
@@ -155,7 +155,7 @@ struct vector *lstm_cell_compute_gradient_bo(struct lstm_cell_timestamp *timesta
   struct vector *b = matrix_to_vector(transpose_a);
   // 3. Calculate: (Ŷt - Yt) * Wy * tanh(CSt).
   struct vector *cst = vector_clone(timestamp->out_c);
-  vector_walk(cst, &itanhl);
+  vector_walk(cst, &itanh);
   struct vector *c = vector_hadamard_product(b, cst);
   // 4. Calculate: Ot(1 - Ot).
   struct vector *d = vector_clone(timestamp->cache_o);
@@ -194,7 +194,7 @@ struct matrix *lstm_cell_compute_gradient_wf(struct lstm_cell_timestamp *timesta
   struct vector *c = vector_hadamard_product(b, ot);
   // 4. Calculate: 1 - tanh²(CSt).
   struct vector *cst = vector_clone(timestamp->out_c);
-  vector_walk(cst, &itanhl_derivative);
+  vector_walk(cst, &itanh_derivative);
   // 5. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)).
   struct vector *d = vector_hadamard_product(c, cst);
   // 6. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * CSt-1.
@@ -253,7 +253,7 @@ struct vector *lstm_cell_compute_gradient_bf(struct lstm_cell_timestamp *timesta
   struct vector *c = vector_hadamard_product(b, ot);
   // 4. Calculate: 1 - tanh²(CSt).
   struct vector *cst = vector_clone(timestamp->out_c);
-  vector_walk(cst, &itanhl_derivative);
+  vector_walk(cst, &itanh_derivative);
   // 5. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)).
   struct vector *d = vector_hadamard_product(c, cst);
   // 6. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * CSt-1.
@@ -300,7 +300,7 @@ struct matrix *lstm_cell_compute_gradient_wi(struct lstm_cell_timestamp *timesta
   struct vector *c = vector_hadamard_product(b, ot);
   // 4. Calculate: 1 - tanh²(CSt).
   struct vector *cst = vector_clone(timestamp->out_c);
-  vector_walk(cst, &itanhl_derivative);
+  vector_walk(cst, &itanh_derivative);
   // 5. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)).
   struct vector *d = vector_hadamard_product(c, cst);
   // 6. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * Ct.
@@ -359,7 +359,7 @@ struct vector *lstm_cell_compute_gradient_bi(struct lstm_cell_timestamp *timesta
   struct vector *c = vector_hadamard_product(b, ot);
   // 4. Calculate: 1 - tanh²(CSt).
   struct vector *cst = vector_clone(timestamp->out_c);
-  vector_walk(cst, &itanhl_derivative);
+  vector_walk(cst, &itanh_derivative);
   // 5. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)).
   struct vector *d = vector_hadamard_product(c, cst);
   // 6. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * Ct.
@@ -406,7 +406,7 @@ struct matrix *lstm_cell_compute_gradient_wc(struct lstm_cell_timestamp *timesta
   struct vector *c = vector_hadamard_product(b, ot);
   // 4. Calculate: 1 - tanh²(CSt).
   struct vector *cst = vector_clone(timestamp->out_c);
-  vector_walk(cst, &itanhl_derivative);
+  vector_walk(cst, &itanh_derivative);
   // 5. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)).
   struct vector *d = vector_hadamard_product(c, cst);
   // 6. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * It.
@@ -414,7 +414,7 @@ struct matrix *lstm_cell_compute_gradient_wc(struct lstm_cell_timestamp *timesta
   struct vector *f = vector_hadamard_product(d, e);
   // 7. Calculate: 1 - tanh²(Ct).
   struct vector *ct = vector_clone(timestamp->cache_c);
-  vector_walk(ct, &itanhl_derivative);
+  vector_walk(ct, &itanh_derivative);
   // 8. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * It * (1 - tanh²(Ct)).
   struct vector *j = vector_hadamard_product(f, ct);
   struct matrix *k = vector_to_matrix(j);
@@ -462,7 +462,7 @@ struct vector *lstm_cell_compute_gradient_bc(struct lstm_cell_timestamp *timesta
   struct vector *c = vector_hadamard_product(b, ot);
   // 4. Calculate: 1 - tanh²(CSt).
   struct vector *cst = vector_clone(timestamp->out_c);
-  vector_walk(cst, &itanhl_derivative);
+  vector_walk(cst, &itanh_derivative);
   // 5. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)).
   struct vector *d = vector_hadamard_product(c, cst);
   // 6. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * It.
@@ -470,7 +470,7 @@ struct vector *lstm_cell_compute_gradient_bc(struct lstm_cell_timestamp *timesta
   struct vector *f = vector_hadamard_product(d, e);
   // 7. Calculate: 1 - tanh²(Ct).
   struct vector *ct = vector_clone(timestamp->cache_c);
-  vector_walk(ct, &itanhl_derivative);
+  vector_walk(ct, &itanh_derivative);
   // 8. Calculate: (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * It * (1 - tanh²(Ct)) * 1.
   struct vector *gradient_bc = vector_hadamard_product(f, ct);
   // 9. Clear temporary variables.

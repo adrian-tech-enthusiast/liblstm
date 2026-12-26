@@ -218,23 +218,23 @@ struct lstm_cell {
   /**
    * The rate at which the model updates its parameters.
    *
-   * @var long double learning_rate.
+   * @var double learning_rate.
    */
-  long double learning_rate;
+  double learning_rate;
 
   /**
    * The minimum possible value for weights and biases during training.
    *
-   * @var long double min.
+   * @var double min.
    */
-  long double min;
+  double min;
 
   /**
    * The maximum possible value for weights and biases during training.
    *
-   * @var long double max.
+   * @var double max.
    */
-  long double max;
+  double max;
 
   /**
    * The weights and biases that the training adjusts.
@@ -265,9 +265,9 @@ struct lstm_cell_training_result {
    * classification tasks. The loss function computes the cross-entropy loss
    * for each time step, and the final loss is averaged over the sequence length.
    *
-   * @var long double loss.
+   * @var double loss.
    */
-  long double loss;
+  double loss;
 
   /**
    * The perplexity after training.
@@ -275,9 +275,9 @@ struct lstm_cell_training_result {
    * Perplexity is the exponential of the averaged loss, indicating how well
    * the probability model predicts a sample.
    *
-   * @var long double perplexity.
+   * @var double perplexity.
    */
-  long double perplexity;
+  double perplexity;
 
   /**
    * The accuracy after training.
@@ -285,9 +285,9 @@ struct lstm_cell_training_result {
    * Measures how often the model's predictions match the actual labels.
    * It is computed by comparing the model's predictions with the target values.
    *
-   * @var long double accuracy.
+   * @var double accuracy.
    */
-  long double accuracy;
+  double accuracy;
 };
 
 /**
@@ -301,13 +301,17 @@ struct lstm_cell_training_result {
  *   The vector/array size for the output.
  * @param int states_size
  *   The vector/array size for both the hidden state and cell state.
- * @param long double learning_rate
+ * @param double learning_rate
  *   The learning rate.
+ * @param vector_uniform_function uniform
+ *   The caller's generator for the initial weights: it returns a value in [0, 1), and keeps its state in the state argument. The caller owns the state, and the library never frees it.
+ * @param void *state
+ *   The caller's state for the generator.
  *
  * @return struct lstm_cell*
  *   The pointer to the lstm_cell object, otherwise NULL.
  */
-struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, long double learning_rate);
+struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, double learning_rate, vector_uniform_function uniform, void *state);
 
 /**
  * Destroys an LSTM cell, freeing all allocated memory.

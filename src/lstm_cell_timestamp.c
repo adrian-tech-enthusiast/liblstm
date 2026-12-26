@@ -1,12 +1,10 @@
-#include <stdlib.h>
+#include <allocator.h>
 #include "lstm_cell_timestamp.h"
 
 /** {@inheritdoc} */
 struct lstm_cell_timestamp *lstm_cell_timestamp_create(int id) {
-  // Calculate the size of the lstm_cell_timestamp structure.
-  size_t cell_timestamp_size = sizeof(struct lstm_cell_timestamp);
   // Allocate memory for the lstm_cell_timestamp object.
-  struct lstm_cell_timestamp *timestamp = malloc(cell_timestamp_size);
+  struct lstm_cell_timestamp *timestamp = allocator_allocate(1, sizeof *timestamp);
   // Check if memory allocation was successful.
   if (timestamp == NULL) {
     // Return NULL if memory allocation failed.
@@ -35,10 +33,8 @@ struct lstm_cell_timestamp *lstm_cell_timestamps_init(struct lstm_cell *cell) {
     // Return NULL if the input cell is invalid.
     return NULL;
   }
-  // Calculate the size required to hold an array of pointers to lstm_cell_timestamp objects.
-  size_t timestamps_size = sizeof(struct lstm_cell_timestamp *) * cell->units;
   // Allocate memory for the array of pointers to lstm_cell_timestamp objects.
-  cell->timestamps = malloc(timestamps_size);
+  cell->timestamps = allocator_allocate(cell->units, sizeof *cell->timestamps);
   // Check if memory allocation was successful.
   if (cell->timestamps == NULL) {
     // Return NULL if memory allocation failed.
@@ -79,7 +75,7 @@ void lstm_cell_timestamps_destroy(struct lstm_cell *cell) {
     // Move the iterator to the next timestamp.
     timestamp = lstm_cell_timestamps_next(cell);
   }
-  free(cell->timestamps);
+  allocator_free(cell->timestamps);
   cell->timestamps = NULL;
 }
 
@@ -121,7 +117,7 @@ void lstm_cell_timestamp_destroy(struct lstm_cell_timestamp *timestamp) {
   vector_destroy(timestamp->cache_x);
   timestamp->cache_x = NULL;
   // Free the memory allocated for the lstm_cell_timestamp object itself.
-  free(timestamp);
+  allocator_free(timestamp);
 }
 
 /** {@inheritdoc} */

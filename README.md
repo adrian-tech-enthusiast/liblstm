@@ -36,22 +36,27 @@ that uses liblstm needs them installed.
 ### Example
 
 It makes a cell for a sequence of two steps, runs the sequence through it, and prints the output of
-each step. The weights start with random values.
+each step. The initial weights come from a generator that you pass, here one that always
+returns 0.5, so the run is the same every time.
 
 ```c
 #include <lstm.h>
 #include <stdio.h>
 #include <stdlib.h>
 
+// A generator that always returns 0.5, so the initial weights are all 0.5.
+static double always_half(void *state) {
+  (void) state;
+  return 0.5;
+}
+
 int main(void) {
   // Two steps, two inputs and one output a step, a memory of four values, and
   // a learning rate of 0.1.
-  struct lstm_cell *cell = lstm_cell_create(2, 2, 1, 4, 0.1L);
+  struct lstm_cell *cell = lstm_cell_create(2, 2, 1, 4, 0.1, always_half, NULL);
   struct vector *inputs[] = {vector_create(2), vector_create(2)};
   int status = EXIT_FAILURE;
-  if (cell != NULL && inputs[0] != NULL && inputs[1] != NULL && lstm_cell_init(cell) == 0) {
-    vector_fill(inputs[0], 0.0L);
-    vector_fill(inputs[1], 1.0L);
+  if (cell != NULL && inputs[0] != NULL && inputs[1] != NULL && lstm_cell_init(cell) == 0 && vector_fill(inputs[0], 0.0) == 0 && vector_fill(inputs[1], 1.0) == 0) {
     status = lstm_cell_forward(cell, inputs) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
   }
   for (int step = 0; status == EXIT_SUCCESS && step < cell->units; step++) {
@@ -70,7 +75,7 @@ int main(void) {
 Save an example as `my_program.c`, and link it with the library:
 
 ```bash
-gcc -o my_program my_program.c -llstm -lmatrixmath_serializer -ldataset -ljson -lfile -lstr -lmatrixmath -lm
+gcc -o my_program my_program.c -llstm -lmatrixmath_serializer -ldataset -ljson -lfile -lstr -lmatrixmath -lm -lallocator
 ```
 
 ## API
