@@ -1,54 +1,45 @@
 #include <stdio.h>
-#include <stdlib.h>
 #include "../include/lstm.h"
 
+/**
+ * Print one matrix of weights with its bias.
+ *
+ * @param const char *name
+ *   What they belong to.
+ * @param const struct matrix *weights
+ *   The weights.
+ * @param const struct vector *bias
+ *   The bias.
+ */
+static void lstm_dense_print(const char *name, const struct matrix *weights, const struct vector *bias) {
+  printf("------------- %s -------------\n", name);
+  printf("- Weights:\n");
+  matrix_print(weights);
+  printf("- Bias:\n");
+  vector_print(bias);
+  printf("\n");
+}
+
 /** {@inheritdoc} */
-void lstm_cell_print(struct lstm_cell *cell) {
-  printf("LSTM Cell: \n");
+void lstm_cell_print(const struct lstm_cell *cell) {
+  if (cell == NULL) {
+    return;
+  }
+
+  // The sizes and the settings.
+  printf("LSTM Cell:\n");
   printf("- Units: [%d]\n", cell->units);
   printf("- Input Size: [%d]\n", cell->input_size);
   printf("- Output Size: [%d]\n", cell->output_size);
   printf("- States Size: [%d]\n", cell->states_size);
-  printf("- Offset: [%d]\n", cell->offset);
+  printf("- Output Kind: [%d]\n", (int)cell->output_kind);
   printf("- Learning Rate: [%.13f]\n", cell->learning_rate);
-  printf("- Min: [%.13f]\n", cell->min);
-  printf("- Max: [%.13f]\n", cell->max);
 
-  // Print the cell trainable parameters.
-  struct lstm_cell_trainable_params *params = cell->params;
-
-  printf("------------- Forget Gate ------------- \n");
-  printf("- Weights: \n");
-  matrix_print(params->w_f);
-  printf("- Bias: \n");
-  vector_print(params->b_f);
-  printf("\n");
-
-  printf("------------- Input Gate ------------- \n");
-  printf("- Weights: \n");
-  matrix_print(params->w_i);
-  printf("- Bias: \n");
-  vector_print(params->b_i);
-  printf("\n");
-
-  printf("------------- Candidate Gate ------------- \n");
-  printf("- Weights: \n");
-  matrix_print(params->w_c);
-  printf("- Bias: \n");
-  vector_print(params->b_c);
-  printf("\n");
-
-  printf("------------- Output Gate ------------- \n");
-  printf("- Weights: \n");
-  matrix_print(params->w_o);
-  printf("- Bias: \n");
-  vector_print(params->b_o);
-  printf("\n");
-
-  printf("------------- Cell Output ------------- \n");
-  printf("- Weights: \n");
-  matrix_print(params->w_y);
-  printf("- Bias: \n");
-  vector_print(params->b_y);
-  printf("\n");
+  // The weights and biases.
+  const struct lstm_cell_trainable_params *params = cell->params;
+  lstm_dense_print("Forget Gate", params->w_f, params->b_f);
+  lstm_dense_print("Input Gate", params->w_i, params->b_i);
+  lstm_dense_print("Candidate Gate", params->w_c, params->b_c);
+  lstm_dense_print("Output Gate", params->w_o, params->b_o);
+  lstm_dense_print("Cell Output", params->w_y, params->b_y);
 }

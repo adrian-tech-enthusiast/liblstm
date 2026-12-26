@@ -8,9 +8,24 @@ It is being built, and has no release yet. The functions may still change.
 ## Features
 
 - **The cell:** the forget, input, candidate and output gates, with a forward pass over a whole
-  sequence.
-- **Training:** the backward pass through the steps, and the update of the weights.
+  sequence of any length.
+- **Training:** the backward pass sends the error of each step back through all steps before it, so
+  the cell learns what to remember. One update is one step of gradient descent.
+- **Three kinds of output:** numbers with the mean squared error, yes or no with the binary
+  cross-entropy, and classes with the cross-entropy.
 - **Saving:** a cell is written to a JSON file and read back.
+
+## Standards and papers
+
+| Source | What the library takes from it | Where |
+|---|---|---|
+| Sepp Hochreiter and Jürgen Schmidhuber, [Long Short-Term Memory](https://doi.org/10.1162/neco.1997.9.8.1735) (1997) | the cell state that keeps a memory, and its input and output gates | `lstm_cell_forward()` |
+| Felix Gers, Jürgen Schmidhuber and Fred Cummins, [Learning to Forget: Continual Prediction with LSTM](https://doi.org/10.1162/089976600300015015) (2000) | the forget gate, which starts open | `lstm_cell_forward()`, `lstm_cell_create()` |
+| Xavier Glorot and Yoshua Bengio, [Understanding the difficulty of training deep feedforward neural networks](https://proceedings.mlr.press/v9/glorot10a.html) (2010), equation 16 | the range of the first weights | `lstm_cell_create()` |
+| Rafal Jozefowicz, Wojciech Zaremba and Ilya Sutskever, [An Empirical Exploration of Recurrent Network Architectures](https://proceedings.mlr.press/v37/jozefowicz15.html) (2015) | the forget gate's first bias of 1 | `lstm_cell_create()` |
+
+What is different from the paper of 1997: the gradient goes back through every step and every gate. The
+paper cuts it off at the gates.
 
 ## Requirements
 
@@ -35,31 +50,32 @@ that uses liblstm needs them installed.
 
 ### Example
 
-It makes a cell for a sequence of two steps, runs the sequence through it, and prints the output of
-each step. The initial weights come from a generator that you pass, here one that always
-returns 0.5, so the run is the same every time.
+It makes a cell, runs a sequence of two steps through it, and prints the output of each step. The
+first weights come from a generator that you pass, here one that always returns 0.75, so the run is the
+same every time.
 
 ```c
 #include <lstm.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-// A generator that always returns 0.5, so the initial weights are all 0.5.
-static double always_half(void *state) {
+// A generator that always returns 0.75. A matrix starts with weights from -r to
+// r, so each weight is then r / 2.
+static double always_the_same(void *state) {
   (void) state;
-  return 0.5;
+  return 0.75;
 }
 
 int main(void) {
-  // Two steps, two inputs and one output a step, a memory of four values, and
-  // a learning rate of 0.1.
-  struct lstm_cell *cell = lstm_cell_create(2, 2, 1, 4, 0.1, always_half, NULL);
+  // Room for two steps, two inputs and one output a step, a memory of four
+  // values, and a learning rate of 0.1.
+  struct lstm_cell *cell = lstm_cell_create(2, 2, 1, 4, 0.1, always_the_same, NULL);
   struct vector *inputs[] = {vector_create(2), vector_create(2)};
   int status = EXIT_FAILURE;
-  if (cell != NULL && inputs[0] != NULL && inputs[1] != NULL && lstm_cell_init(cell) == 0 && vector_fill(inputs[0], 0.0) == 0 && vector_fill(inputs[1], 1.0) == 0) {
-    status = lstm_cell_forward(cell, inputs) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+  if (cell != NULL && inputs[0] != NULL && inputs[1] != NULL && vector_fill(inputs[0], 1.0) == 0 && vector_fill(inputs[1], 0.5) == 0) {
+    status = lstm_cell_forward(cell, inputs, 2) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
   }
-  for (int step = 0; status == EXIT_SUCCESS && step < cell->units; step++) {
+  for (int step = 0; status == EXIT_SUCCESS && step < 2; step++) {
     printf("step %d: ", step + 1);
     vector_println(cell->timestamps[step]->output);
   }
@@ -75,7 +91,7 @@ int main(void) {
 Save an example as `my_program.c`, and link it with the library:
 
 ```bash
-gcc -o my_program my_program.c -llstm -lmatrixmath_serializer -ldataset -ljson -lfile -lstr -lmatrixmath -lm -lallocator
+gcc -o my_program my_program.c -llstm -lmatrixmath_serializer -ljson -lfile -lstr -lmatrixmath -llogger -lallocator -lm
 ```
 
 ## API
@@ -84,7 +100,7 @@ Each function is described in [`include/lstm.h`](include/lstm.h):
 
 | Function | What it does |
 |---|---|
-| `lstm_cell_create()`, `lstm_cell_init()`, `lstm_cell_reset()`, `lstm_cell_destroy()` | make a cell, prepare its steps, clear its memory, and free it |
+| `lstm_cell_create()`, `lstm_cell_reset()`, `lstm_cell_destroy()` | make a cell, set the states before its first step to zero, and free it |
 | `lstm_cell_forward()` | runs a sequence through the cell |
 | `lstm_cell_backward()`, `lstm_cell_update_trainable_params()` | compute the gradients, and apply them |
 | `lstm_cell_train()`, `lstm_cell_training_result_print()`, `lstm_cell_training_result_destroy()` | do one training step, and print and free its result |
@@ -92,10 +108,15 @@ Each function is described in [`include/lstm.h`](include/lstm.h):
 | `lstm_file_save()`, `lstm_file_open()` | the same, for a file |
 | `lstm_cell_print()` | prints a cell |
 
+A cell's output is a number. For yes or no, or for classes, set the cell's `output_kind` to
+`LSTM_OUTPUT_YES_NO` or `LSTM_OUTPUT_CLASS` before the first sequence.
+
+A function that refuses its arguments returns 1 or `NULL`, and changes no weight. It logs the reason
+through [liblogger](https://github.com/adrian-tech-enthusiast/liblogger), which stays silent until your
+program says where the messages go.
+
 ## References
 
-- Sepp Hochreiter and Jürgen Schmidhuber, "Long Short-Term Memory" (1997).
-  <https://www.bioinf.jku.at/publications/older/2604.pdf>
 - Sepp Hochreiter and Jürgen Schmidhuber, "LSTM can Solve Hard Long Time Lag Problems" (1996).
   <https://proceedings.neurips.cc/paper_files/paper/1996/file/a4d2f0d23dcc84ce983ff9157f8b7f88-Paper.pdf>
 - Ilya Sutskever, Oriol Vinyals and Quoc V. Le, "Sequence to Sequence Learning with Neural Networks"

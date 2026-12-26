@@ -1,0 +1,33 @@
+#ifndef TEST_LOG_H
+#define TEST_LOG_H
+
+/**
+ * Start to keep the messages that the library logs.
+ *
+ * @return int
+ *   0 on success; otherwise 1.
+ */
+int test_log_start(void);
+
+/**
+ * Check that exactly one message came since the last call of this function, or since the start, and what
+ * it says.
+ *
+ * @param const char *name
+ *   What was refused, for the pass or fail line.
+ * @param int was_refused
+ *   1 when the call reported the refusal; otherwise 0.
+ * @param const char *reason
+ *   The words with which the message begins.
+ *
+ * @return int
+ *   0 when the call was refused with this message only; otherwise 1.
+ */
+int test_log_expect(const char *name, int was_refused, const char *reason);
+
+/**
+ * Stop to keep the messages.
+ */
+void test_log_stop(void);
+
+#endif // TEST_LOG_H

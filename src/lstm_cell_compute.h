@@ -4,234 +4,119 @@
 #include "../include/lstm.h"
 
 /**
- * Compute a gate value with the given input, weights, bias and activation function.
- *
- * Formula: f(x) = activation(w * x + b).
- *
- * @param struct matrix *w
- *   The weights matrix.
- * @param struct vector *x
- *   The input vector.
- * @param struct vector *b
- *   The bias vector.
- * @param vector_walk_function activation
- *   The reference to the activation function to call.
- *
- * @return struct vector*
- *   The pointer to the new vector with the result of the gate value, otherwise NULL.
+ * What the backward pass keeps from one step to the one before it. The names are those of the formulas
+ * at lstm_cell_compute_step_gradients().
  */
-struct vector *lstm_cell_compute_gate(struct matrix *w, struct vector *x, struct vector *b, vector_walk_function activation);
+struct lstm_cell_workspace {
+
+  /**
+   * The gradient of the loss by the hidden state.
+   *
+   * @var struct vector *d_h.
+   */
+  struct vector *d_h;
+
+  /**
+   * The gradient of the loss by the cell state.
+   *
+   * @var struct vector *d_c.
+   */
+  struct vector *d_c;
+
+  /**
+   * The gradient by the raw output.
+   *
+   * @var struct vector *d_y.
+   */
+  struct vector *d_y;
+
+  /**
+   * The gradient by the forget gate's sum, before its sigmoid.
+   *
+   * @var struct vector *d_f.
+   */
+  struct vector *d_f;
+
+  /**
+   * The gradient by the input gate's sum, before its sigmoid.
+   *
+   * @var struct vector *d_i.
+   */
+  struct vector *d_i;
+
+  /**
+   * The gradient by the candidate's sum, before its tanh.
+   *
+   * @var struct vector *d_g.
+   */
+  struct vector *d_g;
+
+  /**
+   * The gradient by the output gate's sum, before its sigmoid.
+   *
+   * @var struct vector *d_o.
+   */
+  struct vector *d_o;
+};
 
 /**
- * Compute a new cell state value(Cell State Update Mechanism).
+ * Create the workspace of a cell's sizes.
  *
- * Formula: c_next = (f * c_prev) + (i * c).
+ * @param const struct lstm_cell *cell
+ *   The cell, whose sizes are set.
  *
- * @param struct vector *f
- *   The vector with the forget gate value.
- * @param struct vector *c_prev
- *   The vector with the previous cell state value.
- * @param struct vector *i
- *   The vector with the input gate value.
- * @param struct vector *c
- *   The vector with the candidate gate value.
- *
- * @return struct vector*
- *   The pointer to the new vector with the result of the cell state value, otherwise NULL.
+ * @return struct lstm_cell_workspace*
+ *   The workspace, which lstm_cell_workspace_destroy() frees; otherwise NULL, when the memory is missing.
  */
-struct vector *lstm_cell_compute_cell_state(struct vector *f, struct vector *c_prev, struct vector *i, struct vector *c);
+struct lstm_cell_workspace *lstm_cell_workspace_create(const struct lstm_cell *cell);
 
 /**
- * Compute a new hidden state value(Hidden State Update Mechanism).
+ * Free a workspace, also when only a part of it was created.
  *
- * Formula: h_next = o * activation(c_next).
- *
- * @param struct vector *o
- *   The vector with the output gate value.
- * @param struct vector *c_next
- *   The vector with the previous cell next value.
- * @param vector_walk_function activation
- *   The reference to the activation function to call.
- *
- * @return struct vector*
- *   The pointer to the new vector with the result of the hidden state value, otherwise NULL.
+ * @param struct lstm_cell_workspace *workspace
+ *   The workspace, or NULL to do nothing.
  */
-struct vector *lstm_cell_compute_hidden_state(struct vector *o, struct vector *c_next, vector_walk_function activation);
+void lstm_cell_workspace_destroy(struct lstm_cell_workspace *workspace);
 
 /**
- * Compute the gradient for the the Wy matrix.
+ * Compute one step forward, with the formulas at lstm_cell_forward().
  *
- * Gradient formula:
- * dWy = (Ŷt - Yt) * HSt;
- *
- * @param struct lstm_cell_timestamp *timestamp
- *   The current cell timestamp.
- * @param struct vector *expected_output
- *   The expected output of the given timestamp.
- *
- * @return struct matrix*
- *   The gradient of the Wy; otherwise NULL.
+ * @param const struct lstm_cell *cell
+ *   The cell.
+ * @param struct lstm_cell_timestamp *step
+ *   The step, whose cache_x and in_c are set. Its gates, its states after the step and its outputs are
+ *   written.
  */
-struct matrix *lstm_cell_compute_gradient_wy(struct lstm_cell_timestamp *timestamp, struct vector *expected_output);
+void lstm_cell_compute_step(const struct lstm_cell *cell, struct lstm_cell_timestamp *step);
 
 /**
- * Compute the gradient for the the By vector.
+ * Compute one step backward: add its part to the gradient, and take the gradients by the states from
+ * after the step to before it.
  *
- * Gradient formula:
- * dBy = (Ŷt - Yt) * 1;
+ * With dh and dc, the gradients by the two states after the step:
  *
- * @param struct lstm_cell_timestamp *timestamp
- *   The current cell timestamp.
- * @param struct vector *expected_output
- *   The expected output of the given timestamp.
+ *   dy = scale * the step's error       dWy += dy * h'     dby += dy
+ *   h_ = dh + Wy' * dy
+ *   c_ = dc + h_ * o * (1 - tanh(c)^2)
+ *   do = h_ * tanh(c) * o * (1 - o)
+ *   df = c_ * (the c before) * f * (1 - f)
+ *   di = c_ * g * i * (1 - i)
+ *   dg = c_ * i * (1 - g^2)
+ *   dW += d * x'  and  db += d          for each of the four gates
+ *   dc = c_ * f
+ *   dh = the states' part of Wf' * df + Wi' * di + Wc' * dg + Wo' * do
  *
- * @return struct vector*
- *   The gradient of the By; otherwise NULL.
+ * docs/ has the derivation: LSTM-Backpropagation-Through-Time, as a PDF and as a picture.
+ *
+ * @param struct lstm_cell *cell
+ *   The cell. Its workspace holds dh and dc, first those after the step and then those before it.
+ * @param const struct lstm_cell_timestamp *step
+ *   The step, after its forward pass, with its error when an answer was expected.
+ * @param double scale
+ *   What the step's error is multiplied with, such as 1 divided by the number of answers.
+ * @param struct lstm_cell_trainable_params *gradients
+ *   The gradient that the step's part is added to.
  */
-struct vector *lstm_cell_compute_gradient_by(struct lstm_cell_timestamp *timestamp, struct vector *expected_output);
-
-/**
- * Compute the gradient for the the Wo matrix.
- *
- * Gradient formula:
- * dWo = (Ŷt - Yt) * Wy * tanh(CSt) * Ot(1 - Ot) * Xt;
- *
- * @param struct lstm_cell_timestamp *timestamp
- *   The current cell timestamp.
- * @param struct lstm_cell_trainable_params *params
- *   The trainable params.
- * @param struct vector *expected_output
- *   The expected output of the given timestamp.
- *
- * @return struct matrix*
- *   The gradient of the Wo; otherwise NULL.
- */
-struct matrix *lstm_cell_compute_gradient_wo(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output);
-
-/**
- * Compute the gradient for the the Bo vector.
- *
- * Gradient formula:
- * dBo = (Ŷt - Yt) * Wy * tanh(CSt) * Ot(1 - Ot) * 1;
- *
- * @param struct lstm_cell_timestamp *timestamp
- *   The current cell timestamp.
- * @param struct lstm_cell_trainable_params *params
- *   The trainable params.
- * @param struct vector *expected_output
- *   The expected output of the given timestamp.
- *
- * @return struct vector*
- *   The gradient of the Bo; otherwise NULL.
- */
-struct vector *lstm_cell_compute_gradient_bo(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output);
-
-/**
- * Compute the gradient for the the Wf matrix.
- *
- * Gradient formula:
- * dWf = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * CSt-1 * Ft(1 - Ft) * Xt;
- *
- * @param struct lstm_cell_timestamp *timestamp
- *   The current cell timestamp.
- * @param struct lstm_cell_trainable_params *params
- *   The trainable params.
- * @param struct vector *expected_output
- *   The expected output of the given timestamp.
- *
- * @return struct matrix*
- *   The gradient of the Wf; otherwise NULL.
- */
-struct matrix *lstm_cell_compute_gradient_wf(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output);
-
-/**
- * Compute the gradient for the the Bf vector.
- *
- * Gradient formula:
- * dBf = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * CSt-1 * Ft(1 - Ft) * 1;
- *
- * @param struct lstm_cell_timestamp *timestamp
- *   The current cell timestamp.
- * @param struct lstm_cell_trainable_params *params
- *   The trainable params.
- * @param struct vector *expected_output
- *   The expected output of the given timestamp.
- *
- * @return struct vector*
- *   The gradient of the Bf; otherwise NULL.
- */
-struct vector *lstm_cell_compute_gradient_bf(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output);
-
-/**
- * Compute the gradient for the the Wi matrix.
- *
- * Gradient formula:
- * dWi = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * Ct * It(1 - It) * Xt;
- *
- * @param struct lstm_cell_timestamp *timestamp
- *   The current cell timestamp.
- * @param struct lstm_cell_trainable_params *params
- *   The trainable params.
- * @param struct vector *expected_output
- *   The expected output of the given timestamp.
- *
- * @return struct matrix*
- *   The gradient of the Wi; otherwise NULL.
- */
-struct matrix *lstm_cell_compute_gradient_wi(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output);
-
-/**
- * Compute the gradient for the the Bi vector.
- *
- * Gradient formula:
- * dBi = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * Ct * It(1 - It) * 1;
- *
- * @param struct lstm_cell_timestamp *timestamp
- *   The current cell timestamp.
- * @param struct lstm_cell_trainable_params *params
- *   The trainable params.
- * @param struct vector *expected_output
- *   The expected output of the given timestamp.
- *
- * @return struct vector*
- *   The gradient of the Bi; otherwise NULL.
- */
-struct vector *lstm_cell_compute_gradient_bi(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output);
-
-/**
- * Compute the gradient for the the Wc matrix.
- *
- * Gradient formula:
- * dWc = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * It * (1 - tanh²(Ct)) * Xt;
- *
- * @param struct lstm_cell_timestamp *timestamp
- *   The current cell timestamp.
- * @param struct lstm_cell_trainable_params *params
- *   The trainable params.
- * @param struct vector *expected_output
- *   The expected output of the given timestamp.
- *
- * @return struct matrix*
- *   The gradient of the Wc; otherwise NULL.
- */
-struct matrix *lstm_cell_compute_gradient_wc(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output);
-
-/**
- * Compute the gradient for the the Bc vector.
- *
- * Gradient formula:
- * dBc = (Ŷt - Yt) * Wy * Ot * (1 - tanh²(CSt)) * It * (1 - tanh²(Ct)) * 1;
- *
- * @param struct lstm_cell_timestamp *timestamp
- *   The current cell timestamp.
- * @param struct lstm_cell_trainable_params *params
- *   The trainable params.
- * @param struct vector *expected_output
- *   The expected output of the given timestamp.
- *
- * @return struct vector*
- *   The gradient of the Bc; otherwise NULL.
- */
-struct vector *lstm_cell_compute_gradient_bc(struct lstm_cell_timestamp *timestamp, struct lstm_cell_trainable_params *params, struct vector *expected_output);
+void lstm_cell_compute_step_gradients(struct lstm_cell *cell, const struct lstm_cell_timestamp *step, double scale, struct lstm_cell_trainable_params *gradients);
 
 #endif // LSTM_CELL_COMPUTE_H

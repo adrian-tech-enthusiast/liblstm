@@ -1,0 +1,46 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include "../include/lstm.h"
+
+/**
+ * A generator that gives 0, 1/4, 1/2 and 3/4, and then begins again.
+ *
+ * @param void *state
+ *   How many numbers it gave, an int.
+ *
+ * @return double
+ *   The next number.
+ */
+static double give_quarters(void *state) {
+  int *given_count = state;
+  double value = (*given_count % 4) / 4.0;
+  *given_count += 1;
+  return value;
+}
+
+/**
+ * Print a small cell and a training result. tests/expected/print.txt has what they must print.
+ *
+ * A gate has 5 columns and 1 row, and the output 1 column and 5 rows. So r = sqrt(6 / 6) is 1 for each of
+ * them, and the generator makes the weights -1, -0.5, 0 and 0.5.
+ *
+ * @return int
+ *   EXIT_SUCCESS when the cell was created; otherwise EXIT_FAILURE.
+ */
+int main(void) {
+  int given_count = 0;
+  struct lstm_cell *cell = lstm_cell_create(2, 4, 5, 1, 0.125, give_quarters, &given_count);
+  if (cell == NULL) {
+    return EXIT_FAILURE;
+  }
+  cell->output_kind = LSTM_OUTPUT_CLASS;
+  lstm_cell_print(cell);
+  lstm_cell_destroy(cell);
+  const struct lstm_cell_training_result result = {.loss = 0.5, .perplexity = 1.625, .accuracy = 0.75};
+  lstm_cell_training_result_print(&result);
+
+  // Nothing to print.
+  lstm_cell_print(NULL);
+  lstm_cell_training_result_print(NULL);
+  return EXIT_SUCCESS;
+}

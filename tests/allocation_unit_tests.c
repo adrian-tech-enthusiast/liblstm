@@ -1,0 +1,194 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+#include <test.h>
+#include "../include/lstm.h"
+#include "../src/lstm_cell_trainable_params.h"
+#include "allocation_unit_tests.h"
+#include "test_memory.h"
+#include "test_sequence.h"
+
+/**
+ * More rounds than any job here has requests.
+ */
+#define MOST_ROUNDS 1000
+
+/**
+ * The steps of the short and of the long sequence.
+ */
+#define SHORT_STEPS 2
+#define LONG_STEPS 4
+
+/**
+ * Room for the name of a check.
+ */
+#define NAME_SIZE 128
+
+/**
+ * The two sequences that the job trains with.
+ */
+struct training_job {
+
+  /**
+   * The short one, for which the cell has room.
+   *
+   * @var struct test_sequence *short_sequence.
+   */
+  struct test_sequence *short_sequence;
+
+  /**
+   * The long one, for which it needs more steps.
+   *
+   * @var struct test_sequence *long_sequence.
+   */
+  struct test_sequence *long_sequence;
+};
+
+/**
+ * Create a cell that the sequences of this file fit.
+ *
+ * @return struct lstm_cell*
+ *   The cell; otherwise NULL.
+ */
+static struct lstm_cell *create_cell(void) {
+  struct prng *prng = prng_create(5);
+  if (prng == NULL) {
+    return NULL;
+  }
+  struct lstm_cell *cell = lstm_cell_create(SHORT_STEPS, 2, 1, 3, 0.5, test_uniform, prng);
+  prng_destroy(prng);
+  return cell;
+}
+
+/**
+ * Create a cell, train it with both sequences, and free it.
+ *
+ * @param void *context
+ *   The sequences, a struct training_job.
+ *
+ * @return enum allocator_job_result
+ *   How it ended.
+ */
+static enum allocator_job_result train_new_cell(void *context) {
+  const struct training_job *job = context;
+  struct lstm_cell *cell = create_cell();
+  if (cell == NULL) {
+    return ALLOCATOR_JOB_FAILED;
+  }
+  struct lstm_cell_training_result *first = lstm_cell_train(cell, job->short_sequence->inputs, job->short_sequence->outputs, SHORT_STEPS);
+  struct lstm_cell_training_result *second = lstm_cell_train(cell, job->long_sequence->inputs, job->long_sequence->outputs, LONG_STEPS);
+  int is_missing = first == NULL || second == NULL;
+  lstm_cell_training_result_destroy(first);
+  lstm_cell_training_result_destroy(second);
+  lstm_cell_destroy(cell);
+  return (is_missing != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
+}
+
+/**
+ * Check that each request that fails is noticed, and that nothing is left then.
+ *
+ * @param struct training_job *job
+ *   The sequences.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_each_request(struct training_job *job) {
+  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter_report report = allocator_counter_fail_each(counter, train_new_cell, job, MOST_ROUNDS);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
+  return unit_test_report("creating and training a cell", report.failed_count > 0 && report.wrong_count == 0, name);
+}
+
+/**
+ * Check that a training that fails for a lack of memory changes no weight, and that the cell can still be
+ * trained as if nothing had happened.
+ *
+ * @param const struct training_job *job
+ *   The sequences.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_failed_training(const struct training_job *job) {
+  struct allocator_counter *counter = test_memory_counter();
+  struct lstm_cell *cell = create_cell();
+  struct lstm_cell *untouched = create_cell();
+  int is_right = cell != NULL && untouched != NULL;
+
+  // Each request of the first training with the long sequence fails in turn, until none does.
+  struct lstm_cell_training_result *result = NULL;
+  size_t failed_count = 0;
+  while (is_right != 0 && result == NULL) {
+    allocator_counter_fail_once(counter, failed_count + 1);
+    result = lstm_cell_train(cell, job->long_sequence->inputs, job->long_sequence->outputs, LONG_STEPS);
+    allocator_counter_fail_none(counter);
+    if (result == NULL) {
+      failed_count++;
+      is_right = test_params_are_same(cell->params, untouched->params) != 0 && failed_count < MOST_ROUNDS;
+    }
+  }
+  lstm_cell_training_result_destroy(result);
+
+  // Now it has been trained once, like the other one.
+  if (is_right != 0) {
+    result = lstm_cell_train(untouched, job->long_sequence->inputs, job->long_sequence->outputs, LONG_STEPS);
+    is_right = result != NULL && failed_count > 0 && test_params_are_same(cell->params, untouched->params) != 0;
+    lstm_cell_training_result_destroy(result);
+  }
+  lstm_cell_destroy(cell);
+  lstm_cell_destroy(untouched);
+  return unit_test_report("a training without enough memory", is_right, "it changes no weight, and the next one works");
+}
+
+/**
+ * Check that a cell asks for no memory when a sequence isn't longer than one before it.
+ *
+ * @param const struct training_job *job
+ *   The sequences.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_no_requests(const struct training_job *job) {
+  struct allocator_counter *counter = test_memory_counter();
+  struct lstm_cell *cell = create_cell();
+  int status = (cell == NULL) ? 1 : lstm_cell_forward(cell, job->long_sequence->inputs, LONG_STEPS);
+
+  // The same three functions again, with both sequences.
+  size_t calls_before = allocator_counter_calls(counter);
+  const struct test_sequence *sequences[] = {job->short_sequence, job->long_sequence};
+  for (size_t i = 0; i < sizeof(sequences) / sizeof(sequences[0]) && status == 0; i++) {
+    status = lstm_cell_forward(cell, sequences[i]->inputs, sequences[i]->step_count);
+    const struct lstm_cell_trainable_params *gradients = lstm_cell_backward(cell, sequences[i]->inputs, sequences[i]->outputs);
+    status += lstm_cell_update_trainable_params(cell, gradients);
+  }
+  size_t call_count = allocator_counter_calls(counter) - calls_before;
+  lstm_cell_destroy(cell);
+  return unit_test_report("forward, backward and update", status == 0 && call_count == 0, "they ask for no memory after the longest sequence");
+}
+
+/** {@inheritdoc} */
+int run_allocation_unit_tests(void) {
+  struct prng *prng = prng_create(6);
+  struct lstm_cell *cell = create_cell();
+  struct training_job job = {.short_sequence = NULL, .long_sequence = NULL};
+  if (prng != NULL && cell != NULL) {
+    job.short_sequence = test_sequence_create(cell, SHORT_STEPS, 0, prng);
+    job.long_sequence = test_sequence_create(cell, LONG_STEPS, 0, prng);
+  }
+  int failures = 0;
+  if (job.short_sequence == NULL || job.long_sequence == NULL) {
+    failures += unit_test_report("missing memory", 0, "the sequences can be created");
+  } else {
+    failures += check_each_request(&job);
+    failures += check_failed_training(&job);
+    failures += check_no_requests(&job);
+  }
+  test_sequence_destroy(job.short_sequence);
+  test_sequence_destroy(job.long_sequence);
+  lstm_cell_destroy(cell);
+  prng_destroy(prng);
+  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
