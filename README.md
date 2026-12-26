@@ -42,7 +42,19 @@ paper cuts it off at the gates.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`.
+You need a C compiler, such as `gcc` or `clang`, and these libraries. They are all from the same author,
+and [`.github/deps.txt`](.github/deps.txt) has the version of each:
+
+| Library | What liblstm uses it for |
+|---|---|
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator) | memory |
+| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger) | the reason when something is refused |
+| [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath) | vectors and matrices, also the ones that your program gives and gets |
+| [libactivation](https://github.com/adrian-tech-enthusiast/libactivation), [libloss](https://github.com/adrian-tech-enthusiast/libloss) | the activation and loss functions; a header each, needed for the build only |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr), [libfile](https://github.com/adrian-tech-enthusiast/libfile), [libjson](https://github.com/adrian-tech-enthusiast/libjson), [libmatrixmath_serializer](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer) | the file of a model |
+
+The examples and the tests also use [libprng](https://github.com/adrian-tech-enthusiast/libprng) for their
+random numbers, and the tests use [libtest](https://github.com/adrian-tech-enthusiast/libtest).
 
 ## Installation
 
@@ -54,10 +66,17 @@ cd liblstm
 .github/build.sh
 ```
 
-The library is then in `bin/`. To install it with its header, run `.github/build.sh install`, which
-writes to `/usr/local`, or to the folder in `PREFIX`. The libraries it needs are listed in
-[`.github/deps.txt`](.github/deps.txt) with their versions. The build downloads them, and a program
-that uses liblstm needs them installed.
+The build downloads the libraries above by itself, and puts liblstm into `bin/`. To install liblstm with
+its header, and then the libraries that it needs, run:
+
+```bash
+sudo .github/build.sh install
+sudo cp build/deps/unit-tests/lib/*.so /usr/local/lib/
+sudo cp build/deps/unit-tests/include/*.h /usr/local/include/
+sudo ldconfig
+```
+
+For another folder than `/usr/local`, set `PREFIX` for the first command, and copy to the same place.
 
 ## Usage
 

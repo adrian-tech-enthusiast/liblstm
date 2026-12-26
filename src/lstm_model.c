@@ -1,41 +1,31 @@
 #include <math.h>
 #include <allocator.h>
-#include <logger.h>
 #include "../include/lstm.h"
 #include "lstm_cell_internal.h"
 #include "lstm_cell_trainable_params.h"
 #include "lstm_gradient.h"
+#include "lstm_log.h"
 #include "lstm_model_internal.h"
 #include "lstm_output.h"
 #include "lstm_sequence.h"
 
-/**
- * Log why a call is refused.
- *
- * @param const char *reason
- *   The reason.
- */
-static void log_refusal(const char *reason) {
-  logger_log(LOGGER_ERROR, "lstm", reason, 0);
-}
-
 /** {@inheritdoc} */
 struct lstm_model *lstm_model_create_zeros(const struct lstm_model_options *options) {
   if (options == NULL) {
-    log_refusal("A new model needs its options.");
+    lstm_log_refusal("A new model needs its options.");
     return NULL;
   }
   if (lstm_output_is_known(options->output) == 0) {
-    log_refusal("The model's kind of output isn't one of enum lstm_output.");
+    lstm_log_refusal("The model's kind of output isn't one of enum lstm_output.");
     return NULL;
   }
   if (!isfinite(options->gradient_limit) || options->gradient_limit < 0.0) {
-    log_refusal("A model's gradient limit must be a finite number that isn't negative.");
+    lstm_log_refusal("A model's gradient limit must be a finite number that isn't negative.");
     return NULL;
   }
   struct lstm_model *model = allocator_allocate(1, sizeof *model);
   if (model == NULL) {
-    log_refusal("There is no memory for a model.");
+    lstm_log_refusal("There is no memory for a model.");
     return NULL;
   }
 
@@ -53,16 +43,14 @@ struct lstm_model *lstm_model_create_zeros(const struct lstm_model_options *opti
 /** {@inheritdoc} */
 struct lstm_model *lstm_model_create(const struct lstm_model_options *options, vector_uniform_function uniform, void *state) {
   if (uniform == NULL) {
-    log_refusal("A new model needs a generator for its weights.");
+    lstm_log_refusal("A new model needs a generator for its weights.");
     return NULL;
   }
   struct lstm_model *model = lstm_model_create_zeros(options);
   if (model == NULL) {
     return NULL;
   }
-
-  // It refuses only a missing generator.
-  (void)lstm_cell_trainable_params_start(model->cell->params, uniform, state);
+  lstm_cell_trainable_params_start(model->cell->params, uniform, state);
   return model;
 }
 
@@ -102,11 +90,11 @@ static double learn_sequence(struct lstm_cell *cell, const struct matrix *expect
 /** {@inheritdoc} */
 int lstm_model_train(struct lstm_model *model, struct matrix *const *inputs, struct matrix *const *expected, size_t sequence_count, double *loss_out) {
   if (model == NULL) {
-    log_refusal("There is no model to train.");
+    lstm_log_refusal("There is no model to train.");
     return 1;
   }
   if (inputs == NULL || expected == NULL || sequence_count == 0) {
-    log_refusal("A training needs at least one sequence, with its input and its expected output.");
+    lstm_log_refusal("A training needs at least one sequence, with its input and its expected output.");
     return 1;
   }
 
@@ -135,7 +123,7 @@ int lstm_model_train(struct lstm_model *model, struct matrix *const *inputs, str
   }
   double loss = loss_sum * share;
   if (!isfinite(loss)) {
-    log_refusal("The loss of a training isn't a finite number.");
+    lstm_log_refusal("The loss of a training isn't a finite number.");
     return 1;
   }
 
@@ -153,7 +141,7 @@ int lstm_model_train(struct lstm_model *model, struct matrix *const *inputs, str
 /** {@inheritdoc} */
 struct matrix *lstm_model_predict(struct lstm_model *model, const struct matrix *input) {
   if (model == NULL) {
-    log_refusal("There is no model to predict with.");
+    lstm_log_refusal("There is no model to predict with.");
     return NULL;
   }
   struct lstm_cell *cell = model->cell;
@@ -167,7 +155,7 @@ struct matrix *lstm_model_predict(struct lstm_model *model, const struct matrix 
   // A row for each step.
   struct matrix *output = matrix_create(input->rows, cell->output_size);
   if (output == NULL) {
-    log_refusal("There is no memory for a prediction.");
+    lstm_log_refusal("There is no memory for a prediction.");
     return NULL;
   }
   for (int step = 0; step < output->rows; step++) {

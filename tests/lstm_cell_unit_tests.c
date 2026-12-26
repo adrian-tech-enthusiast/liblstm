@@ -5,9 +5,11 @@
 #include <allocator.h>
 #include <test.h>
 #include "../include/lstm.h"
+#include "../src/lstm_cell_internal.h"
 #include "../src/lstm_cell_trainable_params.h"
 #include "lstm_cell_unit_tests.h"
 #include "test_log.h"
+#include "test_memory.h"
 #include "test_sequence.h"
 
 /**
@@ -243,6 +245,15 @@ static int check_refused_cells(void) {
     failures += test_log_expect(refused->name, cell == NULL, refused->reason);
     lstm_cell_destroy(cell);
   }
+
+  // The largest sum that fits is no reason to refuse. Every request after the first one fails, so the
+  // cell never gets that much memory.
+  struct allocator_counter *counter = test_memory_counter();
+  allocator_counter_fail_from(counter, 2);
+  struct lstm_cell *largest = lstm_cell_create_zeros(1, INT_MAX - 1, 1, 1, 0.1);
+  allocator_counter_fail_none(counter);
+  failures += test_log_expect("input_size + states_size is the largest int", largest == NULL, "There is no memory");
+  lstm_cell_destroy(largest);
   struct lstm_cell *no_generator = lstm_cell_create(1, 1, 1, 1, 0.1, NULL, NULL);
   failures += test_log_expect("no generator", no_generator == NULL, "A new cell needs a generator");
   lstm_cell_destroy(no_generator);
@@ -260,9 +271,11 @@ enum sequence_fault {
   FAULT_NO_STEP,
   FAULT_UNKNOWN_KIND,
   FAULT_INPUT_MISSING,
-  FAULT_INPUT_SIZE,
+  FAULT_INPUT_LONG,
+  FAULT_INPUT_SHORT,
   FAULT_INPUT_NAN,
-  FAULT_OUTPUT_SIZE,
+  FAULT_OUTPUT_LONG,
+  FAULT_OUTPUT_SHORT,
   FAULT_OUTPUT_INFINITE,
   FAULT_NO_ANSWER,
   FAULT_YES_ABOVE_ONE,
@@ -316,10 +329,12 @@ static const struct refused_training refused_trainings[] = {
   {"no step", FAULT_NO_STEP, LSTM_OUTPUT_NUMBER, "A sequence needs a cell"},
   {"an unknown kind of output", FAULT_UNKNOWN_KIND, LSTM_OUTPUT_NUMBER, "The cell's kind of output"},
   {"the last input is missing", FAULT_INPUT_MISSING, LSTM_OUTPUT_NUMBER, "Each step needs a vector"},
-  {"the last input is too long", FAULT_INPUT_SIZE, LSTM_OUTPUT_NUMBER, "Each step needs a vector"},
+  {"the last input is too long", FAULT_INPUT_LONG, LSTM_OUTPUT_NUMBER, "Each step needs a vector"},
+  {"the last input is too short", FAULT_INPUT_SHORT, LSTM_OUTPUT_NUMBER, "Each step needs a vector"},
   {"an input isn't a number", FAULT_INPUT_NAN, LSTM_OUTPUT_NUMBER, "An input isn't a finite number"},
   {"no expected outputs", FAULT_NO_OUTPUTS, LSTM_OUTPUT_NUMBER, "There are no expected outputs"},
-  {"the last expected output is too long", FAULT_OUTPUT_SIZE, LSTM_OUTPUT_NUMBER, "An expected output needs output_size numbers"},
+  {"the last expected output is too long", FAULT_OUTPUT_LONG, LSTM_OUTPUT_NUMBER, "An expected output needs output_size numbers"},
+  {"the last expected output is too short", FAULT_OUTPUT_SHORT, LSTM_OUTPUT_NUMBER, "An expected output needs output_size numbers"},
   {"an expected output is infinite", FAULT_OUTPUT_INFINITE, LSTM_OUTPUT_NUMBER, "An expected output isn't finite"},
   {"no step has an expected output", FAULT_NO_ANSWER, LSTM_OUTPUT_NUMBER, "At least one step needs"},
   {"a yes above 1", FAULT_YES_ABOVE_ONE, LSTM_OUTPUT_YES_NO, "An expected output isn't finite"},
@@ -331,15 +346,17 @@ static const struct refused_training refused_trainings[] = {
 };
 
 /**
- * Replace a vector by a longer one.
+ * Replace a vector by a longer or a shorter one.
  *
  * @param struct vector **vector
  *   The vector.
+ * @param int difference
+ *   How many numbers more it gets.
  */
-static void make_longer(struct vector **vector) {
+static void change_length(struct vector **vector, int difference) {
   int capacity = (*vector)->capacity;
   vector_destroy(*vector);
-  *vector = vector_create(capacity + 1);
+  *vector = vector_create(capacity + difference);
 }
 
 /**
@@ -359,12 +376,16 @@ static void bring_fault(enum sequence_fault fault, struct lstm_cell *cell, struc
   } else if (fault == FAULT_INPUT_MISSING) {
     vector_destroy(sequence->inputs[last]);
     sequence->inputs[last] = NULL;
-  } else if (fault == FAULT_INPUT_SIZE) {
-    make_longer(&sequence->inputs[last]);
+  } else if (fault == FAULT_INPUT_LONG) {
+    change_length(&sequence->inputs[last], 1);
+  } else if (fault == FAULT_INPUT_SHORT) {
+    change_length(&sequence->inputs[last], -1);
   } else if (fault == FAULT_INPUT_NAN) {
     sequence->inputs[last]->items[1] = NAN;
-  } else if (fault == FAULT_OUTPUT_SIZE) {
-    make_longer(&sequence->outputs[last]);
+  } else if (fault == FAULT_OUTPUT_LONG) {
+    change_length(&sequence->outputs[last], 1);
+  } else if (fault == FAULT_OUTPUT_SHORT) {
+    change_length(&sequence->outputs[last], -1);
   } else if (fault == FAULT_OUTPUT_INFINITE) {
     sequence->outputs[last]->items[1] = -INFINITY;
   } else if (fault == FAULT_YES_ABOVE_ONE) {
@@ -656,6 +677,69 @@ static int check_training(void) {
   return failures;
 }
 
+/**
+ * Check updates at the end of the range of a double. The number that matters is the last one of its block.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_update_range(void) {
+  struct prng prng;
+  prng_seed(&prng, 43);
+  struct lstm_cell *cell = lstm_cell_create(1, 1, 1, 2, 1.0, test_uniform, &prng);
+  if (cell == NULL) {
+    return unit_test_report("an update at the end of the range", 0, "the cell can be created");
+  }
+
+  // 1.5e308 + 1.5e308 is too large for a double.
+  struct vector *bias = cell->params->b_o;
+  struct vector *gradient = cell->gradients->b_o;
+  bias->items[1] = 1.5e308;
+  gradient->items[1] = -1.5e308;
+  int status = lstm_cell_update_trainable_params(cell, cell->gradients);
+  int failures = test_log_expect("an update over the end of the range", status, "An update would make a weight");
+  failures += unit_test_report("an update over the end of the range", bias->items[1] == 1.5e308, "the weight stays");
+
+  // 1.5e308 - 1.5e308 is 0.
+  gradient->items[1] = 1.5e308;
+  status = lstm_cell_update_trainable_params(cell, cell->gradients);
+  failures += unit_test_report("an update from the end of the range", status == 0 && bias->items[1] == 0.0, "it is done");
+  lstm_cell_destroy(cell);
+  return failures;
+}
+
+/**
+ * Check the mean over several answers. With weights of 0 the cell always says 0.5, which is a yes.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_mean_of_answers(void) {
+  struct lstm_cell *cell = lstm_cell_create_zeros(1, 1, 1, 1, 0.0);
+  struct vector *input = vector_create(1);
+  struct vector *yes = vector_create_with_value(1, 1.0);
+  struct vector *no = vector_create(1);
+  struct lstm_cell_training_result *result = NULL;
+  if (cell != NULL && input != NULL) {
+    // Three of the four answers are a yes, and one step has none.
+    cell->output_kind = LSTM_OUTPUT_YES_NO;
+    struct vector *const inputs[] = {input, input, input, input, input};
+    struct vector *const outputs[] = {yes, no, NULL, yes, yes};
+    result = lstm_cell_train(cell, inputs, outputs, 5);
+  }
+  int failures = unit_test_report("four answers in five steps", result != NULL, "the training works");
+  if (result != NULL) {
+    failures += unit_test_value("the accuracy of four answers", result->accuracy, 0.75, 0.0);
+    failures += unit_test_value("the loss of four answers", result->loss, 0.69314718055994531, 1e-15);
+  }
+  lstm_cell_training_result_destroy(result);
+  vector_destroy(input);
+  vector_destroy(yes);
+  vector_destroy(no);
+  lstm_cell_destroy(cell);
+  return failures;
+}
+
 /** {@inheritdoc} */
 int run_lstm_cell_unit_tests(void) {
   int failures = check_starting_weights();
@@ -665,6 +749,7 @@ int run_lstm_cell_unit_tests(void) {
   failures += check_reused_steps();
   failures += check_first_states();
   failures += check_training();
+  failures += check_mean_of_answers();
   if (test_log_start() != 0) {
     return EXIT_FAILURE;
   }
@@ -674,6 +759,7 @@ int run_lstm_cell_unit_tests(void) {
   }
   failures += check_other_refusals();
   failures += check_other_sizes();
+  failures += check_update_range();
   test_log_stop();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

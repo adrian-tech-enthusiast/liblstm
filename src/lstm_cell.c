@@ -1,24 +1,14 @@
 #include <limits.h>
 #include <math.h>
 #include <allocator.h>
-#include <logger.h>
 #include "../include/lstm.h"
 #include "lstm_cell_compute.h"
 #include "lstm_cell_internal.h"
 #include "lstm_cell_timestamp.h"
 #include "lstm_cell_trainable_params.h"
 #include "lstm_cell_training_result.h"
+#include "lstm_log.h"
 #include "lstm_output.h"
-
-/**
- * Log why a call is refused.
- *
- * @param const char *reason
- *   The reason.
- */
-static void log_refusal(const char *reason) {
-  logger_log(LOGGER_ERROR, "lstm", reason, 0);
-}
 
 /**
  * Tell whether a cell can have these sizes.
@@ -49,16 +39,16 @@ static int are_sizes_right(int units, int input_size, int output_size, int state
 /** {@inheritdoc} */
 struct lstm_cell *lstm_cell_create_zeros(int units, int input_size, int output_size, int states_size, double learning_rate) {
   if (are_sizes_right(units, input_size, output_size, states_size) == 0) {
-    log_refusal("A cell's sizes must be at least 1, and input_size + states_size must fit into an int.");
+    lstm_log_refusal("A cell's sizes must be at least 1, and input_size + states_size must fit into an int.");
     return NULL;
   }
   if (!isfinite(learning_rate) || learning_rate < 0.0) {
-    log_refusal("A cell's learning rate must be a finite number that isn't negative.");
+    lstm_log_refusal("A cell's learning rate must be a finite number that isn't negative.");
     return NULL;
   }
   struct lstm_cell *cell = allocator_allocate(1, sizeof *cell);
   if (cell == NULL) {
-    log_refusal("There is no memory for a cell.");
+    lstm_log_refusal("There is no memory for a cell.");
     return NULL;
   }
 
@@ -77,7 +67,7 @@ struct lstm_cell *lstm_cell_create_zeros(int units, int input_size, int output_s
   cell->gradients = lstm_cell_trainable_params_create_zeros(cell);
   cell->workspace = lstm_cell_workspace_create(cell);
   if (cell->params == NULL || cell->gradients == NULL || cell->workspace == NULL) {
-    log_refusal("There is no memory for a cell's weights.");
+    lstm_log_refusal("There is no memory for a cell's weights.");
     lstm_cell_destroy(cell);
     return NULL;
   }
@@ -93,16 +83,14 @@ struct lstm_cell *lstm_cell_create_zeros(int units, int input_size, int output_s
 /** {@inheritdoc} */
 struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, double learning_rate, vector_uniform_function uniform, void *state) {
   if (uniform == NULL) {
-    log_refusal("A new cell needs a generator for its weights.");
+    lstm_log_refusal("A new cell needs a generator for its weights.");
     return NULL;
   }
   struct lstm_cell *cell = lstm_cell_create_zeros(units, input_size, output_size, states_size, learning_rate);
   if (cell == NULL) {
     return NULL;
   }
-
-  // It refuses only a missing generator.
-  (void)lstm_cell_trainable_params_start(cell->params, uniform, state);
+  lstm_cell_trainable_params_start(cell->params, uniform, state);
   return cell;
 }
 
@@ -134,7 +122,7 @@ int lstm_cell_reserve_steps(struct lstm_cell *cell, int step_count) {
   // The list first. When it fails, the old one is still there.
   struct lstm_cell_timestamp **timestamps = allocator_resize(cell->timestamps, (size_t)step_count, sizeof *timestamps);
   if (timestamps == NULL) {
-    log_refusal("There is no memory for the steps of a sequence.");
+    lstm_log_refusal("There is no memory for the steps of a sequence.");
     return 1;
   }
   cell->timestamps = timestamps;
@@ -143,7 +131,7 @@ int lstm_cell_reserve_steps(struct lstm_cell *cell, int step_count) {
   while (cell->units < step_count) {
     struct lstm_cell_timestamp *timestamp = lstm_cell_timestamp_create(cell);
     if (timestamp == NULL) {
-      log_refusal("There is no memory for the steps of a sequence.");
+      lstm_log_refusal("There is no memory for the steps of a sequence.");
       return 1;
     }
     cell->timestamps[cell->units] = timestamp;
@@ -155,7 +143,7 @@ int lstm_cell_reserve_steps(struct lstm_cell *cell, int step_count) {
 /** {@inheritdoc} */
 int lstm_cell_reset(struct lstm_cell *cell) {
   if (cell == NULL) {
-    log_refusal("There is no cell to reset.");
+    lstm_log_refusal("There is no cell to reset.");
     return 1;
   }
 
@@ -193,20 +181,20 @@ int lstm_cell_are_finite(const double *values, int count) {
  */
 static int check_inputs(const struct lstm_cell *cell, struct vector *const *inputs, int step_count) {
   if (cell == NULL || inputs == NULL || step_count < 1) {
-    log_refusal("A sequence needs a cell, inputs and at least one step.");
+    lstm_log_refusal("A sequence needs a cell, inputs and at least one step.");
     return 1;
   }
   if (lstm_output_is_known(cell->output_kind) == 0) {
-    log_refusal("The cell's kind of output isn't one of enum lstm_output.");
+    lstm_log_refusal("The cell's kind of output isn't one of enum lstm_output.");
     return 1;
   }
   for (int i = 0; i < step_count; i++) {
     if (inputs[i] == NULL || inputs[i]->capacity != cell->input_size) {
-      log_refusal("Each step needs a vector with input_size numbers.");
+      lstm_log_refusal("Each step needs a vector with input_size numbers.");
       return 1;
     }
     if (lstm_cell_are_finite(inputs[i]->items, cell->input_size) == 0) {
-      log_refusal("An input isn't a finite number.");
+      lstm_log_refusal("An input isn't a finite number.");
       return 1;
     }
   }
@@ -228,7 +216,7 @@ static int check_inputs(const struct lstm_cell *cell, struct vector *const *inpu
  */
 static int check_outputs(const struct lstm_cell *cell, struct vector *const *outputs, int step_count) {
   if (outputs == NULL) {
-    log_refusal("There are no expected outputs.");
+    lstm_log_refusal("There are no expected outputs.");
     return 1;
   }
   int answer_count = 0;
@@ -237,17 +225,17 @@ static int check_outputs(const struct lstm_cell *cell, struct vector *const *out
       continue;
     }
     if (outputs[i]->capacity != cell->output_size) {
-      log_refusal("An expected output needs output_size numbers.");
+      lstm_log_refusal("An expected output needs output_size numbers.");
       return 1;
     }
     if (lstm_output_accepts(cell->output_kind, outputs[i]->items, cell->output_size) == 0) {
-      log_refusal("An expected output isn't finite, or isn't a probability where the cell gives one.");
+      lstm_log_refusal("An expected output isn't finite, or isn't a probability where the cell gives one.");
       return 1;
     }
     answer_count++;
   }
   if (answer_count == 0) {
-    log_refusal("At least one step needs an expected output.");
+    lstm_log_refusal("At least one step needs an expected output.");
     return 1;
   }
   return 0;
@@ -277,7 +265,7 @@ int lstm_cell_run_step(struct lstm_cell *cell, int index, const double *input) {
 
   // Whatever went wrong on the way, such as a sum that is too large, reaches the output.
   if (lstm_cell_are_finite(step->raw_output->items, cell->output_size) == 0) {
-    log_refusal("The output of a step isn't a finite number.");
+    lstm_log_refusal("The output of a step isn't a finite number.");
     return 1;
   }
   return 0;
@@ -379,7 +367,7 @@ static struct lstm_cell_training_result measure_sequence(struct lstm_cell *cell,
 /** {@inheritdoc} */
 struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector *const *outputs) {
   if (cell == NULL || cell->step_count == 0) {
-    log_refusal("The backward pass needs a cell that has run a sequence.");
+    lstm_log_refusal("The backward pass needs a cell that has run a sequence.");
     return NULL;
   }
   if (check_outputs(cell, outputs, cell->step_count) != 0) {
@@ -433,18 +421,18 @@ int lstm_cell_is_update_finite(const struct lstm_cell *cell, const struct lstm_c
 /** {@inheritdoc} */
 int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
   if (cell == NULL || gradients == NULL) {
-    log_refusal("An update needs a cell and a gradient.");
+    lstm_log_refusal("An update needs a cell and a gradient.");
     return 1;
   }
 
   if (have_same_sizes(cell->params, gradients) == 0) {
-    log_refusal("The gradient comes from a cell of other sizes.");
+    lstm_log_refusal("The gradient comes from a cell of other sizes.");
     return 1;
   }
 
   // First look at all of them, so that a refusal leaves no weight changed.
   if (lstm_cell_is_update_finite(cell, gradients) == 0) {
-    log_refusal("An update would make a weight that isn't a finite number. The learning rate may be too high.");
+    lstm_log_refusal("An update would make a weight that isn't a finite number. The learning rate may be too high.");
     return 1;
   }
   for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
@@ -469,7 +457,7 @@ struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct
   }
   struct lstm_cell_training_result *result = lstm_cell_training_result_create();
   if (result == NULL) {
-    log_refusal("There is no memory for a training result.");
+    lstm_log_refusal("There is no memory for a training result.");
     return NULL;
   }
 
@@ -483,7 +471,7 @@ struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct
   // How well the cell did, and one step against the gradient.
   *result = measure_sequence(cell, outputs);
   if (!isfinite(result->loss)) {
-    log_refusal("The loss isn't a finite number.");
+    lstm_log_refusal("The loss isn't a finite number.");
     lstm_cell_training_result_destroy(result);
     return NULL;
   }
