@@ -4,8 +4,10 @@
 #include "../include/lstm.h"
 #include "lstm_cell_internal.h"
 #include "lstm_cell_trainable_params.h"
+#include "lstm_gradient.h"
 #include "lstm_model_internal.h"
 #include "lstm_output.h"
+#include "lstm_sequence.h"
 
 /**
  * Log why a call is refused.
@@ -74,101 +76,6 @@ void lstm_model_destroy(struct lstm_model *model) {
 }
 
 /**
- * Give one row of a matrix.
- *
- * @param const struct matrix *matrix
- *   The matrix.
- * @param int row
- *   The row, counted from 0.
- *
- * @return const double*
- *   Its first number.
- */
-static const double *get_row(const struct matrix *matrix, int row) {
-  return &matrix->items[(size_t)row * (size_t)matrix->columns];
-}
-
-/**
- * Check the input of a sequence, and log the reason when it is refused.
- *
- * @param const struct lstm_cell *cell
- *   The model's cell.
- * @param const struct matrix *input
- *   The input.
- *
- * @return int
- *   0 when the sequence can run; otherwise 1.
- */
-static int check_input(const struct lstm_cell *cell, const struct matrix *input) {
-  if (input == NULL || input->rows < 1 || input->columns != cell->input_size) {
-    log_refusal("A sequence needs a matrix with input_size columns, and a row for each step.");
-    return 1;
-  }
-  for (int row = 0; row < input->rows; row++) {
-    const double *numbers = get_row(input, row);
-    if (lstm_cell_are_finite(numbers, cell->input_size) == 0) {
-      log_refusal("An input of a sequence isn't a finite number.");
-      return 1;
-    }
-  }
-  return 0;
-}
-
-/**
- * Check the expected output of a sequence, and log the reason when it is refused.
- *
- * @param const struct lstm_cell *cell
- *   The model's cell.
- * @param const struct matrix *expected
- *   The expected output.
- * @param int step_count
- *   How many steps the sequence has.
- *
- * @return int
- *   0 when the model can learn from it; otherwise 1.
- */
-static int check_expected(const struct lstm_cell *cell, const struct matrix *expected, int step_count) {
-  if (expected == NULL || expected->columns != cell->output_size) {
-    log_refusal("A sequence needs a matrix of expected outputs with output_size columns.");
-    return 1;
-  }
-  if (expected->rows < 1 || expected->rows > step_count) {
-    log_refusal("A sequence needs from one expected output to as many as it has steps.");
-    return 1;
-  }
-  for (int row = 0; row < expected->rows; row++) {
-    const double *answer = get_row(expected, row);
-    if (lstm_output_accepts(cell->output_kind, answer, cell->output_size) == 0) {
-      log_refusal("An expected output of a sequence isn't finite, or isn't a probability where the model gives one.");
-      return 1;
-    }
-  }
-  return 0;
-}
-
-/**
- * Run a sequence that is checked through the cell, which has room for it.
- *
- * @param struct lstm_cell *cell
- *   The model's cell.
- * @param const struct matrix *input
- *   The input.
- *
- * @return int
- *   0 on success; otherwise 1, when an output isn't a finite number.
- */
-static int run_sequence(struct lstm_cell *cell, const struct matrix *input) {
-  for (int step = 0; step < input->rows; step++) {
-    const double *numbers = get_row(input, step);
-    if (lstm_cell_run_step(cell, step, numbers) != 0) {
-      return 1;
-    }
-  }
-  cell->step_count = input->rows;
-  return 0;
-}
-
-/**
  * Compare the sequence that ran last with its expected output, and add its gradient to the cell's.
  *
  * @param struct lstm_cell *cell
@@ -185,57 +92,11 @@ static double learn_sequence(struct lstm_cell *cell, const struct matrix *expect
   int first_answer = cell->step_count - expected->rows;
   double loss_sum = 0.0;
   for (int step = 0; step < cell->step_count; step++) {
-    const double *answer = (step < first_answer) ? NULL : get_row(expected, step - first_answer);
+    const double *answer = (step < first_answer) ? NULL : lstm_sequence_row(expected, step - first_answer);
     loss_sum += lstm_cell_compare_step(cell, step, answer);
   }
-  lstm_cell_add_gradients(cell, share / expected->rows, cell->gradients);
+  lstm_cell_add_gradients(cell, share / expected->rows, NULL, cell->gradients);
   return loss_sum / expected->rows;
-}
-
-/**
- * Shorten a gradient that is longer than a limit to the limit's length. Its direction stays.
- *
- * Every number is divided by the largest one first, so that no square overflows. A gradient that isn't
- * finite stays as it is, and the update refuses it.
- *
- * @param struct lstm_cell_trainable_params *gradients
- *   The gradient by all weights and biases.
- * @param double limit
- *   The limit, more than 0.
- */
-static void limit_gradient(struct lstm_cell_trainable_params *gradients, double limit) {
-  double largest = 0.0;
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    struct lstm_cell_params_block block = lstm_cell_trainable_params_block(gradients, index);
-    for (size_t i = 0; i < block.count; i++) {
-      double size = fabs(block.values[i]);
-      largest = fmax(largest, size);
-    }
-  }
-  if (largest == 0.0) {
-    return;
-  }
-
-  // The length, in units of the largest number.
-  double square_sum = 0.0;
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    struct lstm_cell_params_block block = lstm_cell_trainable_params_block(gradients, index);
-    for (size_t i = 0; i < block.count; i++) {
-      double part = block.values[i] / largest;
-      square_sum += part * part;
-    }
-  }
-  double length = sqrt(square_sum);
-  if (!(largest * length > limit)) {
-    return;
-  }
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    struct lstm_cell_params_block block = lstm_cell_trainable_params_block(gradients, index);
-    for (size_t i = 0; i < block.count; i++) {
-      double part = block.values[i] / largest;
-      block.values[i] = part * (limit / length);
-    }
-  }
 }
 
 /** {@inheritdoc} */
@@ -253,7 +114,7 @@ int lstm_model_train(struct lstm_model *model, struct matrix *const *inputs, str
   struct lstm_cell *cell = model->cell;
   int most_steps = 0;
   for (size_t i = 0; i < sequence_count; i++) {
-    if (check_input(cell, inputs[i]) != 0 || check_expected(cell, expected[i], inputs[i]->rows) != 0) {
+    if (lstm_sequence_check_input(cell, inputs[i]) != 0 || lstm_sequence_check_expected(cell, expected[i], inputs[i]->rows) != 0) {
       return 1;
     }
     most_steps = (inputs[i]->rows > most_steps) ? inputs[i]->rows : most_steps;
@@ -267,7 +128,7 @@ int lstm_model_train(struct lstm_model *model, struct matrix *const *inputs, str
   double loss_sum = 0.0;
   lstm_cell_trainable_params_clear(cell->gradients);
   for (size_t i = 0; i < sequence_count; i++) {
-    if (run_sequence(cell, inputs[i]) != 0) {
+    if (lstm_sequence_run(cell, inputs[i]) != 0) {
       return 1;
     }
     loss_sum += learn_sequence(cell, expected[i], share);
@@ -279,9 +140,7 @@ int lstm_model_train(struct lstm_model *model, struct matrix *const *inputs, str
   }
 
   // One step against it. The cell refuses a step that would make a weight that isn't finite.
-  if (model->gradient_limit > 0.0) {
-    limit_gradient(cell->gradients, model->gradient_limit);
-  }
+  lstm_gradient_limit(&cell->gradients, 1, model->gradient_limit);
   if (lstm_cell_update_trainable_params(cell, cell->gradients) != 0) {
     return 1;
   }
@@ -298,10 +157,10 @@ struct matrix *lstm_model_predict(struct lstm_model *model, const struct matrix 
     return NULL;
   }
   struct lstm_cell *cell = model->cell;
-  if (check_input(cell, input) != 0 || lstm_cell_reserve_steps(cell, input->rows) != 0) {
+  if (lstm_sequence_check_input(cell, input) != 0 || lstm_cell_reserve_steps(cell, input->rows) != 0) {
     return NULL;
   }
-  if (run_sequence(cell, input) != 0) {
+  if (lstm_sequence_run(cell, input) != 0) {
     return NULL;
   }
 

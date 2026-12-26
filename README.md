@@ -22,6 +22,8 @@ It is being built, and has no release yet. The functions may still change.
 - **No memory while it trains:** after the longest sequence, an update asks for none.
 - **The cell** below the model, with its forget, input, candidate and output gates, for a program that
   wants to see each step.
+- **An encoder-decoder:** two models that turn a sequence into another one, which may have another
+  length, such as the question `12+30` into its answer `42`.
 - **Saving:** a model goes into a JSON file and comes back bit for bit, so that its training can go on.
 
 ## Standards and papers
@@ -33,6 +35,7 @@ It is being built, and has no release yet. The functions may still change.
 | Xavier Glorot and Yoshua Bengio, [Understanding the difficulty of training deep feedforward neural networks](https://proceedings.mlr.press/v9/glorot10a.html) (2010), equation 16 | the range of the first weights | `lstm_cell_create()` |
 | Rafal Jozefowicz, Wojciech Zaremba and Ilya Sutskever, [An Empirical Exploration of Recurrent Network Architectures](https://proceedings.mlr.press/v37/jozefowicz15.html) (2015) | the forget gate's first bias of 1 | `lstm_cell_create()` |
 | Razvan Pascanu, Tomas Mikolov and Yoshua Bengio, [On the difficulty of training recurrent neural networks](https://proceedings.mlr.press/v28/pascanu13.html) (2013), algorithm 1 | the limit for the length of the gradient | `lstm_model_train()` |
+| Ilya Sutskever, Oriol Vinyals and Quoc V. Le, [Sequence to Sequence Learning with Neural Networks](https://proceedings.neurips.cc/paper_files/paper/2014/file/a14ac55a4f27472c5d894ec1c3c743d2-Paper.pdf) (2014) | the encoder-decoder: one model reads, and another one writes from its last states | `struct lstm_pair` |
 
 What is different from the paper of 1997: the gradient goes back through every step and every gate. The
 paper cuts it off at the gates.
@@ -189,6 +192,34 @@ update 500: loss 0.0026
 The seed is fixed, so it prints the same every time. On another machine the last digits of the loss can
 differ. It takes 0.2 seconds on one core of an AMD Ryzen AI Max+ 395.
 
+### A question and an answer of another length
+
+A model gives its output while it reads. For `12+30` and the answer ` 42` that is too early: it has to
+read the whole question first. A pair does that. Its encoder reads the question, and its decoder starts
+from the encoder's last states and writes the answer, one character at a time:
+
+```c
+struct lstm_pair *pair = lstm_pair_create(&encoder, &decoder, draw, prng);
+int status = lstm_pair_train(pair, questions, answers, BATCH_SIZE, &loss);
+struct matrix *answer = lstm_pair_predict(pair, question, ANSWER_LENGTH);
+lstm_pair_destroy(pair);
+```
+
+[`examples/add_text.c`](examples/add_text.c) is the whole program. It learns from 9,000 of the 10,000
+sums of two numbers from 0 to 99, and then answers the other 1,000. With the seed 1 it ends with:
+
+```text
+2+71 =  73
+59+17 =  76
+29+44 =  73
+84+28 = 112
+4+67 =  71
+996 of 1000 sums that it has never seen are right.
+```
+
+Another seed gives other first weights: `./add_text 2` gets 972 right. Of the seeds 1 to 10, nine get at
+least 970, and the seed 5 gets 910. Each run takes about 20 seconds on one core of the same processor.
+
 ### Compiling
 
 Save an example as `my_program.c`, and link it with the library:
@@ -197,7 +228,7 @@ Save an example as `my_program.c`, and link it with the library:
 gcc -o my_program my_program.c -llstm -lmatrixmath_serializer -ljson -lfile -lstr -lmatrixmath -llogger -lallocator -lm
 ```
 
-The example above also needs `-lprng`.
+Both examples also need `-lprng`.
 
 ## API
 
@@ -209,6 +240,9 @@ Each function is described in [`include/lstm.h`](include/lstm.h):
 | `lstm_model_train()` | does one update with some sequences, and gives their mean loss before it |
 | `lstm_model_predict()` | gives the output for each step of a sequence |
 | `lstm_model_save()`, `lstm_model_open()` | write a model into a file, and make a model of the file |
+| `lstm_pair_create()`, `lstm_pair_destroy()` | make an encoder-decoder from the options of its two models, and free it |
+| `lstm_pair_train()` | does one update with some questions and their answers, and gives their mean loss before it |
+| `lstm_pair_predict()` | gives the answer to a question, as many steps as you ask for |
 | `lstm_cell_create()`, `lstm_cell_reset()`, `lstm_cell_destroy()` | make a cell, set the states before its first step to zero, and free it |
 | `lstm_cell_forward()` | runs a sequence through the cell |
 | `lstm_cell_backward()`, `lstm_cell_update_trainable_params()` | compute the gradients, and apply them |
@@ -244,9 +278,6 @@ program says where the messages go.
 
 - Sepp Hochreiter and Jürgen Schmidhuber, "LSTM can Solve Hard Long Time Lag Problems" (1996).
   <https://proceedings.neurips.cc/paper_files/paper/1996/file/a4d2f0d23dcc84ce983ff9157f8b7f88-Paper.pdf>
-- Ilya Sutskever, Oriol Vinyals and Quoc V. Le, "Sequence to Sequence Learning with Neural Networks"
-  (2014).
-  <https://proceedings.neurips.cc/paper_files/paper/2014/file/a14ac55a4f27472c5d894ec1c3c743d2-Paper.pdf>
 - Wojciech Zaremba and Ilya Sutskever, "Learning to Execute" (2014).
   <https://arxiv.org/abs/1410.4615>
 

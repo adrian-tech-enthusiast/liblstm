@@ -77,4 +77,17 @@ double lstm_output_loss(enum lstm_output kind, const struct vector *raw_output, 
  */
 double lstm_output_accuracy(enum lstm_output kind, const struct vector *output, const double *expected);
 
+/**
+ * Find the largest of some numbers.
+ *
+ * @param const double *values
+ *   The numbers.
+ * @param int count
+ *   How many there are, at least 1.
+ *
+ * @return int
+ *   The index of the largest one; the first of them when several are equal.
+ */
+int lstm_output_find_largest(const double *values, int count);
+
 #endif // LSTM_OUTPUT_H
