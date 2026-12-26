@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include "task.h"
+#include "lstm_cell_unit_tests.h"
 #include "../include/lstm.h"
 
 /**
@@ -218,6 +219,10 @@ static void test_lstm_training(struct lstm_cell *cell, struct dataset *data, int
  *   Returns 0 on successful execution, or a non-zero value if an error occurs.
  */
 int main(int argc, char const *argv[]) {
+  // Run the unit tests for the LSTM cell before the training task.
+  if (run_lstm_cell_unit_tests() != EXIT_SUCCESS) {
+    return EXIT_FAILURE;
+  }
   // Attempt to describe the task used to test the LSTM implementation.
   if (task_describe(task_description_file) != EXIT_SUCCESS) {
     // Return failure status if the task description could not be read.
