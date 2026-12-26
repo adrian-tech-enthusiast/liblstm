@@ -7,8 +7,6 @@
 A C library for long short-term memory (LSTM) networks: a model that reads a sequence step by step,
 keeps a memory of it, and learns from its mistakes.
 
-It is being built, and has no release yet. The functions may still change.
-
 ## Features
 
 - **A model** that you create, train and ask with three functions. A sequence is a matrix with a row for
@@ -59,7 +57,32 @@ random numbers, and the tests use [libtest](https://github.com/adrian-tech-enthu
 
 ## Installation
 
-There is no release to download yet. Clone the repository, then build the library and run its tests:
+The newest version is on the [releases page](https://github.com/adrian-tech-enthusiast/liblstm/releases).
+After the libraries above, these commands install version 1.0.0:
+
+1. Download the library and its header:
+
+   ```bash
+   VERSION=v1.0.0
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/liblstm/releases/download/$VERSION/liblstm.so -o /usr/local/lib/liblstm.so
+   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liblstm/$VERSION/include/lstm.h -o /usr/local/include/lstm.h
+   ```
+
+2. Tell the system where it is. The second command prints the path when it is found:
+
+   ```bash
+   sudo ldconfig
+   ldconfig -p | grep liblstm.so
+   ```
+
+To put the library into your program instead, link `liblstm.a` from the same release, and after it
+`libmatrixmath_serializer.a`, `libjson.a`, `libfile.a`, `libstr.a`, `libmatrixmath.a`, `liblogger.a` and
+`liballocator.a`, in this order, and then `-lm`.
+
+### Building it yourself
+
+This is the shorter way when you have none of the libraries yet. Clone the repository, then build the
+library and run its tests:
 
 ```bash
 git clone https://github.com/adrian-tech-enthusiast/liblstm
