@@ -4,6 +4,7 @@
 #include "lstm_cell_unit_tests.h"
 #include "lstm_gradient_unit_tests.h"
 #include "lstm_learning_unit_tests.h"
+#include "lstm_model_file_unit_tests.h"
 #include "lstm_model_unit_tests.h"
 #include "lstm_output_unit_tests.h"
 #include "test_memory.h"
@@ -24,6 +25,7 @@ int main(void) {
     {"the kinds of output", run_lstm_output_unit_tests},
     {"the gradients", run_lstm_gradient_unit_tests},
     {"the model", run_lstm_model_unit_tests},
+    {"the file of a model", run_lstm_model_file_unit_tests},
     {"missing memory", run_allocation_unit_tests},
     {"learning", run_lstm_learning_unit_tests},
   };

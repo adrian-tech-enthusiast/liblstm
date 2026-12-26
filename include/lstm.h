@@ -646,51 +646,35 @@ struct matrix *lstm_model_predict(struct lstm_model *model, const struct matrix 
 void lstm_model_destroy(struct lstm_model *model);
 
 /**
- * Write a cell as text: its sizes, its kind of output, its learning rate, its weights and its biases.
- * The steps of the last sequence aren't part of it.
+ * Write a model into a file: its options, its weights and its biases.
  *
- * @param const struct lstm_cell *cell
- *   The cell.
+ * The file is JSON with a format number. Every number has as many digits as it needs to be read back
+ * exactly, so the opened model predicts and learns bit for bit as this one. The text goes into
+ * `<filepath>.unfinished` first, and gets its name only when it is complete and on the disk. So a program
+ * that is stopped in the middle, or a full disk, leaves an earlier file as it was.
  *
- * @return char*
- *   The text, which allocator_free() frees; otherwise NULL.
- */
-char *lstm_serialize(const struct lstm_cell *cell);
-
-/**
- * Make a cell from the text of lstm_serialize(). A text without a kind of output gives a cell of
- * numbers.
- *
- * @param char *data
- *   The text.
- *
- * @return struct lstm_cell*
- *   The cell, which lstm_cell_destroy() frees; otherwise NULL.
- */
-struct lstm_cell *lstm_unserialize(char *data);
-
-/**
- * Read a cell from a file that lstm_file_save() wrote.
- *
- * @param const char *filepath
- *   The path of the file.
- *
- * @return struct lstm_cell*
- *   The cell, which lstm_cell_destroy() frees; otherwise NULL.
- */
-struct lstm_cell *lstm_file_open(const char *filepath);
-
-/**
- * Write a cell into a file, as lstm_serialize() gives it.
- *
- * @param const struct lstm_cell *cell
- *   The cell.
+ * @param const struct lstm_model *model
+ *   The model.
  * @param const char *filepath
  *   The path of the file. A file that is there is replaced.
  *
  * @return int
- *   0 on success; otherwise 1.
+ *   0 on success; otherwise 1, when a pointer is NULL, the memory is missing, or the file can't be
+ *   written.
  */
-int lstm_file_save(const struct lstm_cell *cell, const char *filepath);
+int lstm_model_save(const struct lstm_model *model, const char *filepath);
+
+/**
+ * Open a model that lstm_model_save() wrote.
+ *
+ * @param const char *filepath
+ *   The path of the file.
+ *
+ * @return struct lstm_model*
+ *   The model, which lstm_model_destroy() frees. NULL when the path is NULL, the file can't be read, the
+ *   memory is missing, or the file isn't a whole model: when it is cut short, has another format, misses
+ *   something or has something unknown, or when its sizes don't fit its numbers.
+ */
+struct lstm_model *lstm_model_open(const char *filepath);
 
 #endif // LSTM_H

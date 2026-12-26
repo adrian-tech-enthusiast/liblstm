@@ -26,6 +26,14 @@ int test_log_start(void);
 int test_log_expect(const char *name, int was_refused, const char *reason);
 
 /**
+ * Count the messages since the last call of this function or of test_log_expect().
+ *
+ * @return int
+ *   How many came.
+ */
+int test_log_take(void);
+
+/**
  * Stop to keep the messages.
  */
 void test_log_stop(void);

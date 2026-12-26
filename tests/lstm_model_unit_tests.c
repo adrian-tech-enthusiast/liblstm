@@ -488,7 +488,7 @@ static int check_refused_options(void) {
   lstm_model_destroy(model);
   const struct lstm_model_options options = get_options();
   model = lstm_model_create(&options, NULL, NULL);
-  failures += test_log_expect("a model without a generator", model == NULL, "A new cell needs a generator");
+  failures += test_log_expect("a model without a generator", model == NULL, "A new model needs a generator");
   lstm_model_destroy(model);
   return failures;
 }
