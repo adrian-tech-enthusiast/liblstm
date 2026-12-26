@@ -48,14 +48,11 @@ struct lstm_cell_trainable_params *lstm_cell_trainable_params_create_zeros(const
  * @param struct lstm_cell_trainable_params *params
  *   The parameters.
  * @param vector_uniform_function uniform
- *   The caller's generator.
+ *   The caller's generator, which isn't NULL.
  * @param void *state
  *   The caller's state for the generator.
- *
- * @return int
- *   0 on success; otherwise 1, when the generator is NULL.
  */
-int lstm_cell_trainable_params_start(struct lstm_cell_trainable_params *params, vector_uniform_function uniform, void *state);
+void lstm_cell_trainable_params_start(struct lstm_cell_trainable_params *params, vector_uniform_function uniform, void *state);
 
 /**
  * Give one block of the parameters.

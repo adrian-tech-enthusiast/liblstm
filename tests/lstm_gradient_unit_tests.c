@@ -5,6 +5,7 @@
 #include <test.h>
 #include "../include/lstm.h"
 #include "../src/lstm_cell_trainable_params.h"
+#include "../src/lstm_gradient.h"
 #include "lstm_gradient_unit_tests.h"
 #include "test_sequence.h"
 
@@ -425,9 +426,107 @@ static int check_differences(const struct difference_case *sizes, enum lstm_outp
   return unit_test_report("the gradient is the finite difference of the loss", wrong_count == 0, name);
 }
 
+/**
+ * How many numbers of a gradient the cases of the limit set.
+ */
+#define LIMITED_COUNT 3
+
+/**
+ * A gradient whose length is known, and what the limit makes of it.
+ */
+struct limit_case {
+
+  /**
+   * What the case is.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The limit.
+   *
+   * @var double limit.
+   */
+  double limit;
+
+  /**
+   * The numbers before. All others are 0.
+   *
+   * @var double before[LIMITED_COUNT].
+   */
+  double before[LIMITED_COUNT];
+
+  /**
+   * The numbers after.
+   *
+   * @var double after[LIMITED_COUNT].
+   */
+  double after[LIMITED_COUNT];
+};
+
+/**
+ * The cases. 2, 3 and 6 have the length 7.
+ */
+static const struct limit_case limit_cases[] = {
+  {"a gradient over the limit", 3.5, {2.0, -3.0, 6.0}, {1.0, -1.5, 3.0}},
+  {"a gradient of the limit's length", 7.0, {2.0, -3.0, 6.0}, {2.0, -3.0, 6.0}},
+  {"a gradient below the limit", 7.5, {2.0, -3.0, 6.0}, {2.0, -3.0, 6.0}},
+  {"no limit", 0.0, {2.0, -3.0, 6.0}, {2.0, -3.0, 6.0}},
+  {"a largest number of 1", 0.5, {0.0, -1.0, 0.0}, {0.0, -0.5, 0.0}},
+  {"squares over the range of a double", 3.5, {2e200, -3e200, 6e200}, {1.0, -1.5, 3.0}},
+  {"squares under the range of a double", 3.5e-200, {2e-200, -3e-200, 6e-200}, {1e-200, -1.5e-200, 3e-200}},
+  {"a gradient of zeros", 1.0, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}},
+};
+
+/**
+ * Check the limit of a gradient alone, with its numbers in one block and with the last one in another
+ * part.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_limits(void) {
+  struct prng prng;
+  prng_seed(&prng, 8);
+  struct lstm_cell *cell = lstm_cell_create(1, 2, 1, 2, 0.0, test_uniform, &prng);
+  struct lstm_cell *other = lstm_cell_create(1, 2, 1, 2, 0.0, test_uniform, &prng);
+  if (cell == NULL || other == NULL) {
+    lstm_cell_destroy(cell);
+    lstm_cell_destroy(other);
+    return unit_test_report("the limit", 0, "the cells can be created");
+  }
+  int failures = 0;
+  struct lstm_cell_trainable_params *const parts[] = {cell->gradients, other->gradients};
+  for (size_t i = 0; i < sizeof(limit_cases) / sizeof(limit_cases[0]); i++) {
+    const struct limit_case *limited = &limit_cases[i];
+    for (size_t part_count = 1; part_count <= 2; part_count++) {
+      lstm_cell_trainable_params_clear(cell->gradients);
+      lstm_cell_trainable_params_clear(other->gradients);
+      double *first = cell->gradients->w_f->items;
+      double *last = (part_count == 1) ? &first[2] : &other->gradients->b_y->items[0];
+      first[0] = limited->before[0];
+      first[1] = limited->before[1];
+      *last = limited->before[2];
+      lstm_gradient_limit(parts, part_count, limited->limit);
+
+      // Relative to the second number, because some cases are very small.
+      double size = fabs(limited->after[1]);
+      double scale = (size > 0.0) ? size : 1.0;
+      const double given[] = {first[0] / scale, first[1] / scale, *last / scale};
+      const double expected[] = {limited->after[0] / scale, limited->after[1] / scale, limited->after[2] / scale};
+      failures += unit_test_array(limited->name, given, expected, LIMITED_COUNT, 1e-15);
+    }
+  }
+  lstm_cell_destroy(cell);
+  lstm_cell_destroy(other);
+  return failures;
+}
+
 /** {@inheritdoc} */
 int run_lstm_gradient_unit_tests(void) {
   int failures = check_known_cases();
+  failures += check_limits();
   size_t case_count = sizeof(difference_cases) / sizeof(difference_cases[0]);
   for (size_t i = 0; i < case_count; i++) {
     failures += check_differences(&difference_cases[i], LSTM_OUTPUT_NUMBER);

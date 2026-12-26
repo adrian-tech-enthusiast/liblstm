@@ -52,13 +52,10 @@ struct training_job {
  *   The cell; otherwise NULL.
  */
 static struct lstm_cell *create_cell(void) {
-  struct prng *prng = prng_create(5);
-  if (prng == NULL) {
-    return NULL;
-  }
-  struct lstm_cell *cell = lstm_cell_create(SHORT_STEPS, 2, 1, 3, 0.5, test_uniform, prng);
-  prng_destroy(prng);
-  return cell;
+  // The generator needs no memory, so every request is the library's.
+  struct prng prng;
+  prng_seed(&prng, 5);
+  return lstm_cell_create(SHORT_STEPS, 2, 1, 3, 0.5, test_uniform, &prng);
 }
 
 /**
@@ -144,6 +141,31 @@ static int check_failed_training(const struct training_job *job) {
 }
 
 /**
+ * Create a cell, run and train it with the long sequence, and stop at the first failure.
+ *
+ * @param void *context
+ *   The sequences, a struct training_job.
+ *
+ * @return enum allocator_job_result
+ *   How it ended.
+ */
+static enum allocator_job_result use_cell(void *context) {
+  const struct training_job *job = context;
+  struct lstm_cell *cell = create_cell();
+  if (cell == NULL) {
+    return ALLOCATOR_JOB_FAILED;
+  }
+  struct lstm_cell_training_result *result = NULL;
+  if (lstm_cell_forward(cell, job->long_sequence->inputs, LONG_STEPS) == 0) {
+    result = lstm_cell_train(cell, job->long_sequence->inputs, job->long_sequence->outputs, LONG_STEPS);
+  }
+  enum allocator_job_result end = (result == NULL) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
+  lstm_cell_training_result_destroy(result);
+  lstm_cell_destroy(cell);
+  return end;
+}
+
+/**
  * Check that a cell asks for no memory when a sequence isn't longer than one before it.
  *
  * @param const struct training_job *job
@@ -198,13 +220,9 @@ struct model_job {
  */
 static struct lstm_model *create_model(void) {
   const struct lstm_model_options options = {.input_size = 2, .states_size = 3, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5, .gradient_limit = 0.01};
-  struct prng *prng = prng_create(5);
-  if (prng == NULL) {
-    return NULL;
-  }
-  struct lstm_model *model = lstm_model_create(&options, test_uniform, prng);
-  prng_destroy(prng);
-  return model;
+  struct prng prng;
+  prng_seed(&prng, 5);
+  return lstm_model_create(&options, test_uniform, &prng);
 }
 
 /**
@@ -228,6 +246,28 @@ static enum allocator_job_result train_new_model(void *context) {
   matrix_destroy(prediction);
   lstm_model_destroy(model);
   return (is_missing != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
+}
+
+/**
+ * Create a model, predict one sequence, train with both, and stop at the first failure.
+ *
+ * @param void *context
+ *   The sequences, a struct model_job.
+ *
+ * @return enum allocator_job_result
+ *   How it ended.
+ */
+static enum allocator_job_result use_model(void *context) {
+  const struct model_job *job = context;
+  struct lstm_model *model = create_model();
+  if (model == NULL) {
+    return ALLOCATOR_JOB_FAILED;
+  }
+  struct matrix *prediction = lstm_model_predict(model, job->inputs[0]);
+  int status = (prediction == NULL) ? 1 : lstm_model_train(model, job->inputs, job->expected, 2, NULL);
+  matrix_destroy(prediction);
+  lstm_model_destroy(model);
+  return (status != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
 }
 
 /**
@@ -316,6 +356,7 @@ static int check_model(const struct training_job *job) {
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
     failures += unit_test_report("creating, training and asking a model", report.failed_count > 0 && report.wrong_count == 0, name);
+    failures += test_memory_messages("a model says that the memory is missing", use_model, &model_job);
     failures += check_failed_model_training(&model_job);
     failures += check_no_model_requests(&model_job);
   }
@@ -340,6 +381,7 @@ int run_allocation_unit_tests(void) {
     failures += unit_test_report("missing memory", 0, "the sequences can be created");
   } else {
     failures += check_each_request(&job);
+    failures += test_memory_messages("a cell says that the memory is missing", use_cell, &job);
     failures += check_failed_training(&job);
     failures += check_no_requests(&job);
     failures += check_model(&job);

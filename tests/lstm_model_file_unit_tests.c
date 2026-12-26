@@ -509,6 +509,10 @@ static int check_wrong_values(void) {
     }
   }
 
+  // A list with one number too few. It needs a model with two states, and nothing behind the list is read.
+  const char *short_list = "{\"format\":1,\"input_size\":1,\"states_size\":2,\"output_size\":1,\"output\":0,\"learning_rate\":0,\"gradient_limit\":0,\"w_f\":[[0,0,0],[0,0,0]],\"b_f\":[0]}";
+  failures += expect_refused_text("b_f with one number too few", short_list, LIST_REASON ", with this name: b_f");
+
   // Other JSON, and no JSON.
   failures += expect_refused_text("an empty file", "", READ_REASON);
   failures += expect_refused_text("a file without JSON", "a model", READ_REASON);

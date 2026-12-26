@@ -4,10 +4,10 @@
 #include <allocator.h>
 #include <filehelper.h>
 #include <json.h>
-#include <logger.h>
 #include <matrixmath_serializer.h>
 #include "../include/lstm.h"
 #include "lstm_cell_trainable_params.h"
+#include "lstm_log.h"
 #include "lstm_model_internal.h"
 
 /**
@@ -29,11 +29,9 @@
 #define MEMBER_COUNT (FIRST_WEIGHTS + (2 * LAYER_COUNT))
 
 /**
- * Room for a reason of libjson or of the system, and for a message with it. A path in it that is too long
- * loses its end.
+ * Room for a reason of libjson or of the system. A path in it that is too long loses its end.
  */
 #define REASON_SIZE 400
-#define MESSAGE_SIZE 512
 
 /**
  * The names of the matrices in the file, in the order of struct lstm_cell_trainable_params. The last one is
@@ -65,30 +63,6 @@ struct file_weights {
    */
   struct vector *biases[LAYER_COUNT];
 };
-
-/**
- * Log why a call is refused.
- *
- * @param const char *reason
- *   The reason.
- */
-static void log_refusal(const char *reason) {
-  logger_log(LOGGER_ERROR, "lstm", reason, 0);
-}
-
-/**
- * Log what is wrong with a file, or with one of its members.
- *
- * @param const char *beginning
- *   The first words of the message.
- * @param const char *detail
- *   What stands behind them: a reason, or the name of a member.
- */
-static void log_detail(const char *beginning, const char *detail) {
-  char message[MESSAGE_SIZE];
-  (void)snprintf(message, sizeof(message), "%s: %s", beginning, detail);
-  log_refusal(message);
-}
 
 /**
  * Give a list of a model's matrices and biases, which stay the model's.
@@ -153,30 +127,21 @@ static char *write_text(const struct lstm_model *model) {
 /** {@inheritdoc} */
 int lstm_model_save(const struct lstm_model *model, const char *filepath) {
   if (model == NULL || filepath == NULL) {
-    log_refusal("Saving a model needs the model and the path of a file.");
+    lstm_log_refusal("Saving a model needs the model and the path of a file.");
     return 1;
   }
   char *text = write_text(model);
   if (text == NULL) {
-    log_refusal("A model can't be written: the memory is missing, or one of its numbers isn't finite.");
+    lstm_log_refusal("A model can't be written: the memory is missing, or one of its numbers isn't finite.");
     return 1;
   }
 
-  // The text goes into another file first. That one gets the name only when it is complete, so an earlier
-  // file stays as it was until then.
-  char reason[REASON_SIZE];
-  FILE *stream = file_start(filepath);
-  if (stream == NULL) {
-    (void)file_error_text(filepath, reason, sizeof(reason)); // It fails only when a path loses its end.
-    log_detail("The file of a model can't be written", reason);
-    allocator_free(text);
-    return 1;
-  }
-  int is_written = fputs(text, stream) >= 0;
-  int status = file_finish(stream, filepath, is_written, 1);
+  // An earlier file stays as it was until the new one is complete.
+  int status = file_replace_contents(filepath, text, 1);
   if (status != 0) {
-    (void)file_error_text(filepath, reason, sizeof(reason)); // As above.
-    log_detail("The file of a model can't be written", reason);
+    char reason[REASON_SIZE];
+    (void)file_error_text(filepath, reason, sizeof(reason)); // It fails only when a path loses its end.
+    lstm_log_detail("The file of a model can't be written", reason);
   }
   allocator_free(text);
   return status;
@@ -198,7 +163,7 @@ int lstm_model_save(const struct lstm_model *model, const char *filepath) {
 static int read_number(struct json *file, const char *name, double *value_out) {
   const struct json *node = json_find_node(file, name, '.');
   if (json_node_to_double(node, value_out) != 0) {
-    log_detail("The file of a model needs a number with this name", name);
+    lstm_log_detail("The file of a model needs a number with this name", name);
     return 1;
   }
   return 0;
@@ -223,7 +188,7 @@ static int read_whole_number(struct json *file, const char *name, int *value_out
     return 1;
   }
   if (value < 0.0 || value > INT_MAX || value != floor(value)) {
-    log_detail("The file of a model needs a whole number with this name", name);
+    lstm_log_detail("The file of a model needs a whole number with this name", name);
     return 1;
   }
   *value_out = (int)value;
@@ -295,13 +260,13 @@ static int read_weights(struct json *file, const struct lstm_model_options *opti
     struct matrix *matrix = matrix_get_and_unserialize_from_json_object(matrix_names[i], file);
     weights->matrices[i] = matrix;
     if (matrix == NULL || matrix->rows != rows || matrix->columns - options->states_size != input_columns) {
-      log_detail("The file of a model needs a matrix that fits its sizes, with this name", matrix_names[i]);
+      lstm_log_detail("The file of a model needs a matrix that fits its sizes, with this name", matrix_names[i]);
       return 1;
     }
     struct vector *bias = vector_get_and_unserialize_from_json_object(bias_names[i], file);
     weights->biases[i] = bias;
     if (bias == NULL || bias->capacity != rows) {
-      log_detail("The file of a model needs a list of numbers that fits its sizes, with this name", bias_names[i]);
+      lstm_log_detail("The file of a model needs a list of numbers that fits its sizes, with this name", bias_names[i]);
       return 1;
     }
   }
@@ -323,7 +288,7 @@ static struct lstm_model *read_model(struct json *file) {
     return NULL;
   }
   if (format != FILE_FORMAT) {
-    log_refusal("The file of a model has a format that this version of the library doesn't know.");
+    lstm_log_refusal("The file of a model has a format that this version of the library doesn't know.");
     return NULL;
   }
   struct lstm_model_options options = {.input_size = 0, .states_size = 0, .output_size = 0, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.0, .gradient_limit = 0.0};
@@ -335,7 +300,7 @@ static struct lstm_model *read_model(struct json *file) {
 
   // Every name is there. So when there are no more members, none stands twice and none is unknown.
   if (status == 0 && json_count(file) != MEMBER_COUNT) {
-    log_refusal("The file of a model has a member that this version of the library doesn't know, or one twice.");
+    lstm_log_refusal("The file of a model has a member that this version of the library doesn't know, or one twice.");
     status = 1;
   }
   struct lstm_model *model = (status == 0) ? lstm_model_create_zeros(&options) : NULL;
@@ -354,7 +319,7 @@ static struct lstm_model *read_model(struct json *file) {
 /** {@inheritdoc} */
 struct lstm_model *lstm_model_open(const char *filepath) {
   if (filepath == NULL) {
-    log_refusal("Opening a model needs the path of a file.");
+    lstm_log_refusal("Opening a model needs the path of a file.");
     return NULL;
   }
   struct json_error error;
@@ -362,7 +327,7 @@ struct lstm_model *lstm_model_open(const char *filepath) {
   if (file == NULL) {
     char reason[REASON_SIZE];
     (void)json_error_text(&error, reason, sizeof(reason)); // JSON_ERROR_TEXT_SIZE bytes are enough.
-    log_detail("The file of a model can't be read", reason);
+    lstm_log_detail("The file of a model can't be read", reason);
     return NULL;
   }
   struct lstm_model *model = read_model(file);

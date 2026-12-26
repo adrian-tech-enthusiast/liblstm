@@ -60,31 +60,27 @@ struct lstm_cell_trainable_params *lstm_cell_trainable_params_create_zeros(const
  * @param struct matrix *weights
  *   The matrix.
  * @param vector_uniform_function uniform
- *   The caller's generator.
+ *   The caller's generator, which isn't NULL.
  * @param void *state
  *   The caller's state for the generator.
- *
- * @return int
- *   0 on success; otherwise 1, when the generator is NULL.
  */
-static int draw_weights(struct matrix *weights, vector_uniform_function uniform, void *state) {
+static void draw_weights(struct matrix *weights, vector_uniform_function uniform, void *state) {
   double neighbour_count = (double)weights->columns + (double)weights->rows;
   double limit = sqrt(6.0 / neighbour_count);
-  return matrix_fill_random(weights, -limit, limit, uniform, state);
+  (void)matrix_fill_random(weights, -limit, limit, uniform, state); // It refuses only NULL.
 }
 
 /** {@inheritdoc} */
-int lstm_cell_trainable_params_start(struct lstm_cell_trainable_params *params, vector_uniform_function uniform, void *state) {
+void lstm_cell_trainable_params_start(struct lstm_cell_trainable_params *params, vector_uniform_function uniform, void *state) {
   // The weights, in the order of the struct, so that the same generator gives the same cell.
-  int status = draw_weights(params->w_f, uniform, state);
-  status += draw_weights(params->w_i, uniform, state);
-  status += draw_weights(params->w_c, uniform, state);
-  status += draw_weights(params->w_o, uniform, state);
-  status += draw_weights(params->w_y, uniform, state);
+  draw_weights(params->w_f, uniform, state);
+  draw_weights(params->w_i, uniform, state);
+  draw_weights(params->w_c, uniform, state);
+  draw_weights(params->w_o, uniform, state);
+  draw_weights(params->w_y, uniform, state);
 
   // The forget gate starts open. The other biases stay at zero.
-  status += vector_fill(params->b_f, FORGET_GATE_BIAS);
-  return (status == 0) ? 0 : 1;
+  (void)vector_fill(params->b_f, FORGET_GATE_BIAS); // As above.
 }
 
 /** {@inheritdoc} */

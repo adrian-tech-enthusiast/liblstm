@@ -1,25 +1,15 @@
 #include <limits.h>
 #include <math.h>
 #include <allocator.h>
-#include <logger.h>
 #include "../include/lstm.h"
 #include "lstm_cell_internal.h"
 #include "lstm_cell_trainable_params.h"
 #include "lstm_gradient.h"
+#include "lstm_log.h"
 #include "lstm_model_internal.h"
 #include "lstm_output.h"
 #include "lstm_pair_internal.h"
 #include "lstm_sequence.h"
-
-/**
- * Log why a call is refused.
- *
- * @param const char *reason
- *   The reason.
- */
-static void log_refusal(const char *reason) {
-  logger_log(LOGGER_ERROR, "lstm", reason, 0);
-}
 
 /**
  * Check that two models can be a pair, and log the reason when they can't.
@@ -34,19 +24,19 @@ static void log_refusal(const char *reason) {
  */
 static int check_options(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder) {
   if (encoder == NULL || decoder == NULL) {
-    log_refusal("A new pair needs the options of both models.");
+    lstm_log_refusal("A new pair needs the options of both models.");
     return 1;
   }
   if (encoder->states_size != decoder->states_size) {
-    log_refusal("The two models of a pair need the same states_size: the decoder starts from the encoder's states.");
+    lstm_log_refusal("The two models of a pair need the same states_size: the decoder starts from the encoder's states.");
     return 1;
   }
   if (encoder->gradient_limit != decoder->gradient_limit) {
-    log_refusal("The two models of a pair need the same gradient_limit: it holds for both together.");
+    lstm_log_refusal("The two models of a pair need the same gradient_limit: it holds for both together.");
     return 1;
   }
   if (decoder->output != LSTM_OUTPUT_CLASS || decoder->input_size != decoder->output_size) {
-    log_refusal("The decoder of a pair gives classes and reads them again, so it needs as many inputs as outputs.");
+    lstm_log_refusal("The decoder of a pair gives classes and reads them again, so it needs as many inputs as outputs.");
     return 1;
   }
   return 0;
@@ -59,7 +49,7 @@ struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder, con
   }
   struct lstm_pair *pair = allocator_allocate(1, sizeof *pair);
   if (pair == NULL) {
-    log_refusal("There is no memory for a pair.");
+    lstm_log_refusal("There is no memory for a pair.");
     return NULL;
   }
 
@@ -73,7 +63,7 @@ struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder, con
   }
   pair->class_input = vector_create(decoder->input_size);
   if (pair->class_input == NULL) {
-    log_refusal("There is no memory for a pair.");
+    lstm_log_refusal("There is no memory for a pair.");
     lstm_pair_destroy(pair);
     return NULL;
   }
@@ -210,11 +200,11 @@ static int prepare_sequences(struct lstm_pair *pair, struct matrix *const *input
 /** {@inheritdoc} */
 int lstm_pair_train(struct lstm_pair *pair, struct matrix *const *inputs, struct matrix *const *expected, size_t sequence_count, double *loss_out) {
   if (pair == NULL) {
-    log_refusal("There is no pair to train.");
+    lstm_log_refusal("There is no pair to train.");
     return 1;
   }
   if (inputs == NULL || expected == NULL || sequence_count == 0) {
-    log_refusal("A training needs at least one sequence, with its input and its expected output.");
+    lstm_log_refusal("A training needs at least one sequence, with its input and its expected output.");
     return 1;
   }
   if (prepare_sequences(pair, inputs, expected, sequence_count) != 0) {
@@ -240,7 +230,7 @@ int lstm_pair_train(struct lstm_pair *pair, struct matrix *const *inputs, struct
 
   // Both models change, or none. The encoder's update looks at its own weights first.
   if (!isfinite(loss_sum) || lstm_cell_is_update_finite(decoder, decoder->gradients) == 0) {
-    log_refusal("The loss of a training or a new weight isn't a finite number. The learning rate may be too high.");
+    lstm_log_refusal("The loss of a training or a new weight isn't a finite number. The learning rate may be too high.");
     return 1;
   }
   if (lstm_cell_update_trainable_params(encoder, encoder->gradients) != 0) {
@@ -256,7 +246,7 @@ int lstm_pair_train(struct lstm_pair *pair, struct matrix *const *inputs, struct
 /** {@inheritdoc} */
 struct matrix *lstm_pair_predict(struct lstm_pair *pair, const struct matrix *input, int step_count) {
   if (pair == NULL || step_count < 1) {
-    log_refusal("A prediction needs a pair, and at least one step for the answer.");
+    lstm_log_refusal("A prediction needs a pair, and at least one step for the answer.");
     return NULL;
   }
   struct lstm_cell *decoder = pair->decoder->cell;
@@ -268,7 +258,7 @@ struct matrix *lstm_pair_predict(struct lstm_pair *pair, const struct matrix *in
   }
   struct matrix *output = matrix_create(step_count, decoder->output_size);
   if (output == NULL) {
-    log_refusal("There is no memory for a prediction.");
+    lstm_log_refusal("There is no memory for a prediction.");
     return NULL;
   }
 

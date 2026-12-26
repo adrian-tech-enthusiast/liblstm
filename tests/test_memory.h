@@ -32,4 +32,20 @@ struct allocator_counter *test_memory_counter(void);
  */
 size_t test_memory_blocks(const void *context);
 
+/**
+ * Let each request of a job fail in turn, and check that the library logs one message each time, no more
+ * and no less.
+ *
+ * @param const char *name
+ *   What the job does, for the pass or fail line.
+ * @param allocator_job job
+ *   The job. It stops at the first failure, and every request is one of the library.
+ * @param void *context
+ *   What the job gets.
+ *
+ * @return int
+ *   0 when each failure has its message; otherwise 1.
+ */
+int test_memory_messages(const char *name, allocator_job job, void *context);
+
 #endif // TEST_MEMORY_H

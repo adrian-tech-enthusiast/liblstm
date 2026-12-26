@@ -5,7 +5,7 @@ libmatrixmath v3.0.1 public
 libactivation v1.3.1 public
 libloss v1.2.1 public
 libstr v4.2.0 public
-libfile v2.5.0 public
+libfile v2.6.0 public
 libjson v4.0.3 public
 libmatrixmath_serializer v3.0.2 public
 # The README's example and the tests draw their random numbers with it. The library doesn't use it.

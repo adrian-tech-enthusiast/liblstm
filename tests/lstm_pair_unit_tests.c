@@ -269,13 +269,10 @@ static void set_known_weights(struct lstm_pair *pair) {
  *   The pair; otherwise NULL.
  */
 static struct lstm_pair *create_pair(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder) {
-  struct prng *prng = prng_create(PAIR_SEED);
-  if (prng == NULL) {
-    return NULL;
-  }
-  struct lstm_pair *pair = lstm_pair_create(encoder, decoder, test_uniform, prng);
-  prng_destroy(prng);
-  return pair;
+  // The generator needs no memory, so every request is the library's.
+  struct prng prng;
+  prng_seed(&prng, PAIR_SEED);
+  return lstm_pair_create(encoder, decoder, test_uniform, &prng);
 }
 
 /**
@@ -523,26 +520,33 @@ static int check_refused_options(void) {
   failures += test_log_expect("a pair without a generator", pair == NULL, "A new model needs a generator");
   lstm_pair_destroy(pair);
 
-  // Options that don't fit each other.
-  struct lstm_model_options other = get_decoder_options();
-  other.states_size = STATES_SIZE + 1;
-  pair = create_pair(&encoder, &other);
-  failures += test_log_expect("models with different states", pair == NULL, "The two models of a pair need the same states_size");
+  // Options that don't fit each other, in both directions.
+  for (int difference = -1; difference <= 1; difference += 2) {
+    struct lstm_model_options unfit = get_decoder_options();
+    unfit.states_size = STATES_SIZE + difference;
+    pair = create_pair(&encoder, &unfit);
+    failures += test_log_expect("models with different states", pair == NULL, "The two models of a pair need the same states_size");
+    lstm_pair_destroy(pair);
+    unfit = get_decoder_options();
+    unfit.input_size = CLASS_COUNT + difference;
+    pair = create_pair(&encoder, &unfit);
+    failures += test_log_expect("a decoder that can't read its classes", pair == NULL, "The decoder of a pair gives classes");
+    lstm_pair_destroy(pair);
+  }
+  struct lstm_model_options limited = get_encoder_options();
+  limited.gradient_limit = 1.0;
+  pair = create_pair(&limited, &decoder);
+  failures += test_log_expect("a limit for the encoder only", pair == NULL, "The two models of a pair need the same gradient_limit");
   lstm_pair_destroy(pair);
-  other = get_decoder_options();
+  struct lstm_model_options other = get_decoder_options();
   other.gradient_limit = 1.0;
   pair = create_pair(&encoder, &other);
-  failures += test_log_expect("models with different limits", pair == NULL, "The two models of a pair need the same gradient_limit");
+  failures += test_log_expect("a limit for the decoder only", pair == NULL, "The two models of a pair need the same gradient_limit");
   lstm_pair_destroy(pair);
   other = get_decoder_options();
   other.output = LSTM_OUTPUT_YES_NO;
   pair = create_pair(&encoder, &other);
-  failures += test_log_expect("a decoder without classes", pair == NULL, "The decoder of a pair gives classes");
-  lstm_pair_destroy(pair);
-  other = get_decoder_options();
-  other.input_size = CLASS_COUNT + 1;
-  pair = create_pair(&encoder, &other);
-  failures += test_log_expect("a decoder that can't read its classes", pair == NULL, "The decoder of a pair gives classes");
+  failures += test_log_expect("a decoder that says yes or no", pair == NULL, "The decoder of a pair gives classes");
   lstm_pair_destroy(pair);
 
   // Options that a model refuses by itself.
@@ -752,6 +756,30 @@ static enum allocator_job_result train_new_pair(void *context) {
 }
 
 /**
+ * Create a pair, ask it, train it, and stop at the first failure.
+ *
+ * @param void *context
+ *   The questions and answers, a struct pair_scene.
+ *
+ * @return enum allocator_job_result
+ *   How it ended.
+ */
+static enum allocator_job_result use_pair(void *context) {
+  const struct pair_scene *scene = context;
+  const struct lstm_model_options encoder = get_encoder_options();
+  const struct lstm_model_options decoder = get_decoder_options();
+  struct lstm_pair *pair = create_pair(&encoder, &decoder);
+  if (pair == NULL) {
+    return ALLOCATOR_JOB_FAILED;
+  }
+  struct matrix *answer = lstm_pair_predict(pair, scene->inputs[0], 2);
+  int status = (answer == NULL) ? 1 : lstm_pair_train(pair, scene->inputs, scene->expected, QUESTION_COUNT, NULL);
+  matrix_destroy(answer);
+  lstm_pair_destroy(pair);
+  return (status != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
+}
+
+/**
  * Check a pair with too little memory, and that it asks for none after the longest sequences.
  *
  * @return int
@@ -768,6 +796,8 @@ static int check_memory(void) {
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
   int failures = unit_test_report("creating, asking and training a pair", report.failed_count > 0 && report.wrong_count == 0, name);
+
+  failures += test_memory_messages("a pair says that the memory is missing", use_pair, &scene);
 
   // Each request of the first training fails in turn, until none does. The weights wait for it.
   double before[WEIGHT_COUNT];

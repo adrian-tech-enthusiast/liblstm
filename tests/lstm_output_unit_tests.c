@@ -83,11 +83,13 @@ struct loss_case {
 static const struct loss_case loss_cases[] = {
   {"numbers: (0.5^2 + 1^2) / 2", LSTM_OUTPUT_NUMBER, 2, {1.5, -1.0}, {1.0, 0.0}, {1.5, -1.0}, 0.625, 0.0},
   {"numbers: one of two is right, less than 0.001 away", LSTM_OUTPUT_NUMBER, 2, {1.0, 1.0009765625}, {2.0, 1.0}, {1.0, 1.0009765625}, 0.500000476837158203125, 0.5},
+  {"numbers: exactly 0.001 away is wrong", LSTM_OUTPUT_NUMBER, 1, {0.001}, {0.0}, {0.001}, 0.000001, 0.0},
   {"numbers: more than 0.001 away is wrong", LSTM_OUTPUT_NUMBER, 1, {1.001953125}, {1.0}, {1.001953125}, 0.000003814697265625, 0.0},
   {"yes or no: -(log(3/4) + log(3/4)) / 2", LSTM_OUTPUT_YES_NO, 2, {1.0986122886681098, 1.0986122886681098}, {1.0, 1.0}, {0.75, 0.75}, 0.28768207245178092744, 1.0},
   {"yes or no: -(log(3/4) + log(1/4)) / 2, and one is wrong", LSTM_OUTPUT_YES_NO, 2, {1.0986122886681098, 1.0986122886681098}, {1.0, 0.0}, {0.75, 0.75}, 0.83698821678583577, 0.5},
   {"yes or no: -log(sigmoid(0.2)), a yes that isn't sure", LSTM_OUTPUT_YES_NO, 1, {0.2}, {1.0}, {0.549833997312478}, 0.5981388693815918347, 1.0},
   {"yes or no: log(2), and 0.5 counts as a yes", LSTM_OUTPUT_YES_NO, 1, {0.0}, {1.0}, {0.5}, 0.69314718055994530942, 1.0},
+  {"yes or no: an expected 0.5 counts as a yes too", LSTM_OUTPUT_YES_NO, 1, {1.0986122886681098}, {0.5}, {0.75}, 0.83698821678583577, 1.0},
   {"yes or no: a very sure and right yes", LSTM_OUTPUT_YES_NO, 1, {1000.0}, {1.0}, {1.0}, 0.0, 1.0},
   {"yes or no: a very sure and wrong yes", LSTM_OUTPUT_YES_NO, 1, {1000.0}, {0.0}, {1.0}, 1000.0, 0.0},
   {"yes or no: a very sure and right no", LSTM_OUTPUT_YES_NO, 1, {-1000.0}, {0.0}, {0.0}, 0.0, 1.0},
