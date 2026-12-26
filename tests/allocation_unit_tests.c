@@ -4,6 +4,7 @@
 #include <test.h>
 #include "../include/lstm.h"
 #include "../src/lstm_cell_trainable_params.h"
+#include "../src/lstm_model_internal.h"
 #include "allocation_unit_tests.h"
 #include "test_memory.h"
 #include "test_sequence.h"
@@ -161,12 +162,168 @@ static int check_no_requests(const struct training_job *job) {
   const struct test_sequence *sequences[] = {job->short_sequence, job->long_sequence};
   for (size_t i = 0; i < sizeof(sequences) / sizeof(sequences[0]) && status == 0; i++) {
     status = lstm_cell_forward(cell, sequences[i]->inputs, sequences[i]->step_count);
-    const struct lstm_cell_trainable_params *gradients = lstm_cell_backward(cell, sequences[i]->inputs, sequences[i]->outputs);
+    const struct lstm_cell_trainable_params *gradients = lstm_cell_backward(cell, sequences[i]->outputs);
     status += lstm_cell_update_trainable_params(cell, gradients);
   }
   size_t call_count = allocator_counter_calls(counter) - calls_before;
   lstm_cell_destroy(cell);
   return unit_test_report("forward, backward and update", status == 0 && call_count == 0, "they ask for no memory after the longest sequence");
+}
+
+/**
+ * The two sequences as a model reads them.
+ */
+struct model_job {
+
+  /**
+   * The input of the short sequence, and of the long one.
+   *
+   * @var struct matrix *inputs[2].
+   */
+  struct matrix *inputs[2];
+
+  /**
+   * The expected output of each.
+   *
+   * @var struct matrix *expected[2].
+   */
+  struct matrix *expected[2];
+};
+
+/**
+ * Create a model that the sequences of this file fit.
+ *
+ * @return struct lstm_model*
+ *   The model; otherwise NULL.
+ */
+static struct lstm_model *create_model(void) {
+  const struct lstm_model_options options = {.input_size = 2, .states_size = 3, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5, .gradient_limit = 0.01};
+  struct prng *prng = prng_create(5);
+  if (prng == NULL) {
+    return NULL;
+  }
+  struct lstm_model *model = lstm_model_create(&options, test_uniform, prng);
+  prng_destroy(prng);
+  return model;
+}
+
+/**
+ * Create a model, predict one sequence, train with both, and free everything.
+ *
+ * @param void *context
+ *   The sequences, a struct model_job.
+ *
+ * @return enum allocator_job_result
+ *   How it ended.
+ */
+static enum allocator_job_result train_new_model(void *context) {
+  const struct model_job *job = context;
+  struct lstm_model *model = create_model();
+  if (model == NULL) {
+    return ALLOCATOR_JOB_FAILED;
+  }
+  struct matrix *prediction = lstm_model_predict(model, job->inputs[0]);
+  int status = lstm_model_train(model, job->inputs, job->expected, 2, NULL);
+  int is_missing = status != 0 || prediction == NULL;
+  matrix_destroy(prediction);
+  lstm_model_destroy(model);
+  return (is_missing != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
+}
+
+/**
+ * Check that a model's training that fails for a lack of memory changes no weight, and that the next one
+ * works as if nothing had happened.
+ *
+ * @param const struct model_job *job
+ *   The sequences.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_failed_model_training(const struct model_job *job) {
+  struct allocator_counter *counter = test_memory_counter();
+  struct lstm_model *model = create_model();
+  struct lstm_model *untouched = create_model();
+  int is_right = model != NULL && untouched != NULL;
+
+  // Each request of the first training fails in turn, until none does.
+  int status = 1;
+  size_t failed_count = 0;
+  while (is_right != 0 && status != 0) {
+    allocator_counter_fail_once(counter, failed_count + 1);
+    status = lstm_model_train(model, job->inputs, job->expected, 2, NULL);
+    allocator_counter_fail_none(counter);
+    if (status != 0) {
+      failed_count++;
+      is_right = test_params_are_same(model->cell->params, untouched->cell->params) != 0 && failed_count < MOST_ROUNDS;
+    }
+  }
+  if (is_right != 0) {
+    status = lstm_model_train(untouched, job->inputs, job->expected, 2, NULL);
+    is_right = status == 0 && failed_count > 0 && test_params_are_same(model->cell->params, untouched->cell->params) != 0;
+  }
+  lstm_model_destroy(model);
+  lstm_model_destroy(untouched);
+  return unit_test_report("a model's training without enough memory", is_right, "it changes no weight, and the next one works");
+}
+
+/**
+ * Check that a model asks for no memory in any training after the first one with the longest sequence.
+ *
+ * @param const struct model_job *job
+ *   The sequences.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_no_model_requests(const struct model_job *job) {
+  struct allocator_counter *counter = test_memory_counter();
+  struct lstm_model *model = create_model();
+  int status = (model == NULL) ? 1 : lstm_model_train(model, job->inputs, job->expected, 2, NULL);
+  size_t calls_before = allocator_counter_calls(counter);
+  for (int update = 0; update < 100 && status == 0; update++) {
+    status = lstm_model_train(model, job->inputs, job->expected, 2, NULL);
+  }
+  size_t call_count = allocator_counter_calls(counter) - calls_before;
+  lstm_model_destroy(model);
+  return unit_test_report("100 more trainings of a model", status == 0 && call_count == 0, "they ask for no memory");
+}
+
+/**
+ * Check a model with too little memory, and with enough.
+ *
+ * @param const struct training_job *job
+ *   The sequences.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_model(const struct training_job *job) {
+  struct model_job model_job = {
+    .inputs = {test_matrix_from_vectors(job->short_sequence->inputs, 0, SHORT_STEPS), test_matrix_from_vectors(job->long_sequence->inputs, 0, LONG_STEPS)},
+    .expected = {test_matrix_from_vectors(job->short_sequence->outputs, 0, SHORT_STEPS), test_matrix_from_vectors(job->long_sequence->outputs, 0, LONG_STEPS)},
+  };
+  int missing_count = 0;
+  for (size_t i = 0; i < 2; i++) {
+    missing_count += (model_job.inputs[i] == NULL || model_job.expected[i] == NULL) ? 1 : 0;
+  }
+  int failures = 0;
+  if (missing_count > 0) {
+    failures += unit_test_report("a model without enough memory", 0, "the matrices can be created");
+  } else {
+    struct allocator_counter *counter = test_memory_counter();
+    struct allocator_counter_report report = allocator_counter_fail_each(counter, train_new_model, &model_job, MOST_ROUNDS);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
+    failures += unit_test_report("creating, training and asking a model", report.failed_count > 0 && report.wrong_count == 0, name);
+    failures += check_failed_model_training(&model_job);
+    failures += check_no_model_requests(&model_job);
+  }
+  for (size_t i = 0; i < 2; i++) {
+    matrix_destroy(model_job.inputs[i]);
+    matrix_destroy(model_job.expected[i]);
+  }
+  return failures;
 }
 
 /** {@inheritdoc} */
@@ -185,6 +342,7 @@ int run_allocation_unit_tests(void) {
     failures += check_each_request(&job);
     failures += check_failed_training(&job);
     failures += check_no_requests(&job);
+    failures += check_model(&job);
   }
   test_sequence_destroy(job.short_sequence);
   test_sequence_destroy(job.long_sequence);

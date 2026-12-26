@@ -69,6 +69,21 @@ struct test_sequence *test_sequence_create(const struct lstm_cell *cell, int ste
 struct test_sequence *test_sequence_from_tables(const struct lstm_cell *cell, int step_count, int first_answer, const double *inputs, const double *outputs);
 
 /**
+ * Put the vectors of some steps into a matrix, a row for each.
+ *
+ * @param struct vector *const *rows
+ *   The vectors, all of the same size.
+ * @param int first
+ *   The first one to take, counted from 0.
+ * @param int end
+ *   The one after the last to take.
+ *
+ * @return struct matrix*
+ *   The matrix, which matrix_destroy() frees; otherwise NULL.
+ */
+struct matrix *test_matrix_from_vectors(struct vector *const *rows, int first, int end);
+
+/**
  * Free a sequence.
  *
  * @param struct test_sequence *sequence

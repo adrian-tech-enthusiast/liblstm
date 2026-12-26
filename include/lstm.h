@@ -1,7 +1,10 @@
 /**
  * @file lstm.h
- * @brief A long short-term memory (LSTM) cell: it reads a sequence step by step, keeps a memory of
+ * @brief Long short-term memory (LSTM): a model that reads a sequence step by step, keeps a memory of
  *   it, and learns from its mistakes.
+ *
+ * Most programs need only the model: lstm_model_create(), lstm_model_train() and lstm_model_predict().
+ * It works with one cell, whose functions are here too, for a program that wants to see each step.
  *
  * The cell has a forget, an input, a candidate and an output gate, and a dense layer that turns its
  * hidden state into the output of each step. It trains with the gradient of the whole sequence, sent
@@ -21,6 +24,7 @@
 #ifndef LSTM_H
 #define LSTM_H
 
+#include <stddef.h>
 #include <matrixmath.h>
 
 /**
@@ -439,9 +443,7 @@ int lstm_cell_forward(struct lstm_cell *cell, struct vector *const *inputs, int 
  * from each step to the one before it. The derivation is in docs/, as a PDF and as a picture.
  *
  * @param struct lstm_cell *cell
- *   The cell, after a forward pass.
- * @param struct vector *const *inputs
- *   The sequence of the forward pass. The cell has kept what it needs of it, so it isn't read again.
+ *   The cell, after a forward pass. It has kept what it needs of the inputs.
  * @param struct vector *const *outputs
  *   The expected output of each step, a vector with output_size finite numbers, or NULL where no answer
  *   is expected. At least one step needs an answer. For a yes or no, each number is from 0 to 1, and for
@@ -451,7 +453,7 @@ int lstm_cell_forward(struct lstm_cell *cell, struct vector *const *inputs, int 
  *   The gradient. It belongs to the cell, which overwrites it in the next call and frees it. NULL when
  *   an argument is refused or no sequence went through the cell.
  */
-struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs);
+struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector *const *outputs);
 
 /**
  * Take one step of gradient descent: subtract the gradient times the learning rate from every weight
@@ -463,8 +465,8 @@ struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, st
  *   The gradient, as lstm_cell_backward() gives it, for a cell of the same sizes.
  *
  * @return int
- *   0 on success; otherwise 1, when a pointer is NULL or a new weight wouldn't be a finite number. Every
- *   weight is then as it was.
+ *   0 on success; otherwise 1, when a pointer is NULL, the gradient comes from a cell of other sizes, or
+ *   a new weight wouldn't be a finite number. Every weight is then as it was.
  */
 int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients);
 
@@ -510,6 +512,138 @@ void lstm_cell_training_result_print(const struct lstm_cell_training_result *tra
  *   The cell, or NULL to print nothing.
  */
 void lstm_cell_print(const struct lstm_cell *cell);
+
+/**
+ * What a new model is like.
+ */
+struct lstm_model_options {
+
+  /**
+   * How many numbers one step of a sequence reads, at least 1.
+   *
+   * @var int input_size.
+   */
+  int input_size;
+
+  /**
+   * How many numbers the model's memory has, at least 1: the size of the hidden state, and of the cell
+   * state too.
+   *
+   * @var int states_size.
+   */
+  int states_size;
+
+  /**
+   * How many numbers one step gives, at least 1. For classes, it is the number of classes.
+   *
+   * @var int output_size.
+   */
+  int output_size;
+
+  /**
+   * What the output is, which also decides the loss.
+   *
+   * @var enum lstm_output output.
+   */
+  enum lstm_output output;
+
+  /**
+   * How far one update follows the gradient, finite and not negative.
+   *
+   * @var double learning_rate.
+   */
+  double learning_rate;
+
+  /**
+   * The longest gradient of one update, or 0 for no limit. A longer one is shortened to this length, and
+   * keeps its direction, so that one unlucky sequence can't undo the training.
+   *
+   * @var double gradient_limit.
+   */
+  double gradient_limit;
+};
+
+/**
+ * A model that learns from sequences: an LSTM cell, and the settings of its training. Only the library
+ * reads its fields. Two threads must not use the same model at the same time, not even to predict.
+ */
+struct lstm_model;
+
+/**
+ * Create a new model. Its first weights are those of lstm_cell_create().
+ *
+ * @param const struct lstm_model_options *options
+ *   What it is like. The model keeps a copy.
+ * @param vector_uniform_function uniform
+ *   The caller's generator for the first weights: it returns a value in [0, 1), and keeps its state in
+ *   the state argument.
+ * @param void *state
+ *   The caller's state for the generator. The library never frees it.
+ *
+ * @return struct lstm_model*
+ *   The model, which lstm_model_destroy() frees; otherwise NULL, when a pointer but the state is NULL,
+ *   an option isn't what its comment asks for, input_size + states_size doesn't fit into an int, or the
+ *   memory is missing.
+ */
+struct lstm_model *lstm_model_create(const struct lstm_model_options *options, vector_uniform_function uniform, void *state);
+
+/**
+ * Take one step of gradient descent with some sequences: against the gradient of the mean of their
+ * losses, which is shortened when it is over the gradient limit.
+ *
+ * A sequence's loss is the mean over its expected outputs, so a long one weighs as much as a short one.
+ * After the longest sequence so far, a training asks for no memory. The caller decides which sequences
+ * go together, how often they are used, and when to stop.
+ *
+ * @param struct lstm_model *model
+ *   The model.
+ * @param struct matrix *const *inputs
+ *   The input of each sequence: a matrix with a row for each step and input_size columns, all of them
+ *   finite numbers. The sequences may have different lengths.
+ * @param struct matrix *const *expected
+ *   The expected output of each sequence: a matrix with output_size columns, and from one row to as many
+ *   as the input has. The rows belong to the sequence's last steps, and what the model says at the steps
+ *   before them doesn't count. For a yes or no, each number is from 0 to 1, and for classes, a row holds
+ *   probabilities that add up to 1.
+ * @param size_t sequence_count
+ *   How many sequences there are, at least 1.
+ * @param double *loss_out
+ *   Where the mean loss before the step is written, or NULL.
+ *
+ * @return int
+ *   0 on success; otherwise 1, when an argument is refused, the memory is missing, or an output, the loss
+ *   or a new weight isn't a finite number. The model and loss_out are then as they were.
+ *
+ * @see https://proceedings.mlr.press/v28/pascanu13.html
+ *   Pascanu, R., Mikolov, T. and Bengio, Y. (2013). On the difficulty of training recurrent neural
+ *   networks. Algorithm 1, the limit of the gradient.
+ */
+int lstm_model_train(struct lstm_model *model, struct matrix *const *inputs, struct matrix *const *expected, size_t sequence_count, double *loss_out);
+
+/**
+ * Run a sequence through a model. The model doesn't change, so the same sequence gives the same output
+ * again.
+ *
+ * @param struct lstm_model *model
+ *   The model. It works in the memory of its steps, and takes more for a sequence that is longer than all
+ *   before it.
+ * @param const struct matrix *input
+ *   The sequence, as for lstm_model_train().
+ *
+ * @return struct matrix*
+ *   The output, a row with output_size numbers for each step: numbers, the probabilities of a yes, or the
+ *   probabilities of the classes. matrix_destroy() frees it. NULL when an argument is refused, the memory
+ *   is missing, or an output isn't a finite number.
+ */
+struct matrix *lstm_model_predict(struct lstm_model *model, const struct matrix *input);
+
+/**
+ * Free a model and everything in it.
+ *
+ * @param struct lstm_model *model
+ *   The model, or NULL to do nothing.
+ */
+void lstm_model_destroy(struct lstm_model *model);
 
 /**
  * Write a cell as text: its sizes, its kind of output, its learning rate, its weights and its biases.

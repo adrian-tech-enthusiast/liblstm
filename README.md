@@ -1,18 +1,23 @@
 # liblstm
 
-A C library for long short-term memory (LSTM) networks: a cell that reads a sequence step by step
-and keeps a memory of it, its training, and saving it to a file.
+A C library for long short-term memory (LSTM) networks: a model that reads a sequence step by step,
+keeps a memory of it, and learns from its mistakes.
 
 It is being built, and has no release yet. The functions may still change.
 
 ## Features
 
-- **The cell:** the forget, input, candidate and output gates, with a forward pass over a whole
-  sequence of any length.
-- **Training:** the backward pass sends the error of each step back through all steps before it, so
-  the cell learns what to remember. One update is one step of gradient descent.
+- **A model** that you create, train and ask with three functions. A sequence is a matrix with a row for
+  each step. Sequences may have different lengths, and an answer may come at every step or only at the
+  end.
+- **Training:** the error of each step goes back through all steps before it, so the model learns what to
+  remember. One update is one step of gradient descent with as many sequences as you like, and a limit for
+  the length of its gradient.
 - **Three kinds of output:** numbers with the mean squared error, yes or no with the binary
   cross-entropy, and classes with the cross-entropy.
+- **No memory while it trains:** after the longest sequence, an update asks for none.
+- **The cell** below the model, with its forget, input, candidate and output gates, for a program that
+  wants to see each step.
 - **Saving:** a cell is written to a JSON file and read back.
 
 ## Standards and papers
@@ -23,6 +28,7 @@ It is being built, and has no release yet. The functions may still change.
 | Felix Gers, Jürgen Schmidhuber and Fred Cummins, [Learning to Forget: Continual Prediction with LSTM](https://doi.org/10.1162/089976600300015015) (2000) | the forget gate, which starts open | `lstm_cell_forward()`, `lstm_cell_create()` |
 | Xavier Glorot and Yoshua Bengio, [Understanding the difficulty of training deep feedforward neural networks](https://proceedings.mlr.press/v9/glorot10a.html) (2010), equation 16 | the range of the first weights | `lstm_cell_create()` |
 | Rafal Jozefowicz, Wojciech Zaremba and Ilya Sutskever, [An Empirical Exploration of Recurrent Network Architectures](https://proceedings.mlr.press/v37/jozefowicz15.html) (2015) | the forget gate's first bias of 1 | `lstm_cell_create()` |
+| Razvan Pascanu, Tomas Mikolov and Yoshua Bengio, [On the difficulty of training recurrent neural networks](https://proceedings.mlr.press/v28/pascanu13.html) (2013), algorithm 1 | the limit for the length of the gradient | `lstm_model_train()` |
 
 What is different from the paper of 1997: the gradient goes back through every step and every gate. The
 paper cuts it off at the gates.
@@ -50,41 +56,134 @@ that uses liblstm needs them installed.
 
 ### Example
 
-It makes a cell, runs a sequence of two steps through it, and prints the output of each step. The
-first weights come from a generator that you pass, here one that always returns 0.75, so the run is the
-same every time.
+This program learns to add. It reads two numbers of 8 bits, one bit of each at a time, the lowest first,
+and gives a bit of their sum at each step. It sees only sums and their answers, and has to find out by
+itself that it must remember the carry. The random numbers come from
+[libprng](https://github.com/adrian-tech-enthusiast/libprng), which liblstm itself doesn't need.
 
 ```c
 #include <lstm.h>
+#include <prng.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-// A generator that always returns 0.75. A matrix starts with weights from -r to
-// r, so each weight is then r / 2.
-static double always_the_same(void *state) {
-  (void) state;
-  return 0.75;
+// Two numbers of 8 bits, a sum of 9, and 500 updates with 16 sums each.
+enum { STEPS = 9, SUMS = 16, UPDATES = 500, QUESTIONS = 4 };
+
+// The sums for the end. The training never uses them.
+static const int questions[QUESTIONS][2] = {{57, 101}, {255, 1}, {86, 170}, {199, 248}};
+
+// The generator of liblstm's weights: a number in [0, 1) from libprng.
+static double draw(void *state) {
+  return prng_next_double(state);
+}
+
+// Draw two numbers that aren't one of the questions.
+static void draw_numbers(struct prng *prng, int *a, int *b) {
+  int is_question = 1;
+  while (is_question) {
+    *a = (int) prng_next_below(prng, 256);
+    *b = (int) prng_next_below(prng, 256);
+    is_question = 0;
+    for (int i = 0; i < QUESTIONS; i++) {
+      is_question |= *a == questions[i][0] && *b == questions[i][1];
+    }
+  }
+}
+
+// Write a number as a column, one bit in each row, the lowest first.
+static void write_bits(struct matrix *matrix, int column, int number) {
+  for (int step = 0; step < STEPS; step++) {
+    matrix_set(matrix, step, column, (number >> step) & 1);
+  }
+}
+
+// Ask the model for a sum. Each row of its answer is the probability that the
+// bit is 1. A model that failed gives -1.
+static int add(struct lstm_model *model, struct matrix *input, int a, int b) {
+  write_bits(input, 0, a);
+  write_bits(input, 1, b);
+  struct matrix *output = lstm_model_predict(model, input);
+  int sum = output == NULL ? -1 : 0;
+  for (int step = 0; output != NULL && step < STEPS; step++) {
+    sum += *matrix_get(output, step, 0) >= 0.5 ? 1 << step : 0;
+  }
+  matrix_destroy(output);
+  return sum;
 }
 
 int main(void) {
-  // Room for two steps, two inputs and one output a step, a memory of four
-  // values, and a learning rate of 0.1.
-  struct lstm_cell *cell = lstm_cell_create(2, 2, 1, 4, 0.1, always_the_same, NULL);
-  struct vector *inputs[] = {vector_create(2), vector_create(2)};
-  int status = EXIT_FAILURE;
-  if (cell != NULL && inputs[0] != NULL && inputs[1] != NULL && vector_fill(inputs[0], 1.0) == 0 && vector_fill(inputs[1], 0.5) == 0) {
-    status = lstm_cell_forward(cell, inputs, 2) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+  // Each step reads a bit of both numbers and gives a bit of the sum. The model
+  // has to find out by itself that it must remember the carry.
+  struct lstm_model_options options = {
+    .input_size = 2,
+    .states_size = 16,
+    .output_size = 1,
+    .output = LSTM_OUTPUT_YES_NO,
+    .learning_rate = 4.0,
+    .gradient_limit = 1.0,
+  };
+  struct prng *prng = prng_create(1);
+  struct lstm_model *model = lstm_model_create(&options, draw, prng);
+  struct matrix *inputs[SUMS];
+  struct matrix *expected[SUMS];
+  int status = prng == NULL || model == NULL;
+  for (int i = 0; i < SUMS; i++) {
+    inputs[i] = matrix_create(STEPS, 2);
+    expected[i] = matrix_create(STEPS, 1);
+    status |= inputs[i] == NULL || expected[i] == NULL;
   }
-  for (int step = 0; status == EXIT_SUCCESS && step < 2; step++) {
-    printf("step %d: ", step + 1);
-    vector_println(cell->timestamps[step]->output);
+
+  // Train it.
+  for (int update = 1; update <= UPDATES && status == 0; update++) {
+    for (int i = 0; i < SUMS; i++) {
+      int a = 0;
+      int b = 0;
+      draw_numbers(prng, &a, &b);
+      write_bits(inputs[i], 0, a);
+      write_bits(inputs[i], 1, b);
+      write_bits(expected[i], 0, a + b);
+    }
+    double loss = 0.0;
+    status = lstm_model_train(model, inputs, expected, SUMS, &loss);
+    if (status == 0 && (update == 1 || update % 100 == 0)) {
+      printf("update %3d: loss %.4f\n", update, loss);
+    }
   }
-  vector_destroy(inputs[0]);
-  vector_destroy(inputs[1]);
-  lstm_cell_destroy(cell);
-  return status;
+
+  // Ask it for sums that it has never seen.
+  for (int i = 0; i < QUESTIONS && status == 0; i++) {
+    int a = questions[i][0];
+    int b = questions[i][1];
+    printf("%d + %d = %d\n", a, b, add(model, inputs[0], a, b));
+  }
+  for (int i = 0; i < SUMS; i++) {
+    matrix_destroy(inputs[i]);
+    matrix_destroy(expected[i]);
+  }
+  lstm_model_destroy(model);
+  prng_destroy(prng);
+  return status == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
+
+It prints how the loss falls, and then four sums that it has never seen:
+
+```text
+update   1: loss 0.6865
+update 100: loss 0.6686
+update 200: loss 0.3187
+update 300: loss 0.0075
+update 400: loss 0.0048
+update 500: loss 0.0026
+57 + 101 = 158
+255 + 1 = 256
+86 + 170 = 256
+199 + 248 = 447
+```
+
+The seed is fixed, so it prints the same every time. On another machine the last digits of the loss can
+differ. It takes 0.2 seconds on one core of an AMD Ryzen AI Max+ 395.
 
 ### Compiling
 
@@ -94,12 +193,17 @@ Save an example as `my_program.c`, and link it with the library:
 gcc -o my_program my_program.c -llstm -lmatrixmath_serializer -ljson -lfile -lstr -lmatrixmath -llogger -lallocator -lm
 ```
 
+The example above also needs `-lprng`.
+
 ## API
 
 Each function is described in [`include/lstm.h`](include/lstm.h):
 
 | Function | What it does |
 |---|---|
+| `lstm_model_create()`, `lstm_model_destroy()` | make a model from its options, and free it |
+| `lstm_model_train()` | does one update with some sequences, and gives their mean loss before it |
+| `lstm_model_predict()` | gives the output for each step of a sequence |
 | `lstm_cell_create()`, `lstm_cell_reset()`, `lstm_cell_destroy()` | make a cell, set the states before its first step to zero, and free it |
 | `lstm_cell_forward()` | runs a sequence through the cell |
 | `lstm_cell_backward()`, `lstm_cell_update_trainable_params()` | compute the gradients, and apply them |
@@ -108,8 +212,9 @@ Each function is described in [`include/lstm.h`](include/lstm.h):
 | `lstm_file_save()`, `lstm_file_open()` | the same, for a file |
 | `lstm_cell_print()` | prints a cell |
 
-A cell's output is a number. For yes or no, or for classes, set the cell's `output_kind` to
-`LSTM_OUTPUT_YES_NO` or `LSTM_OUTPUT_CLASS` before the first sequence.
+A model's options say what its output is: `LSTM_OUTPUT_NUMBER`, `LSTM_OUTPUT_YES_NO` or
+`LSTM_OUTPUT_CLASS`. A new cell gives numbers; set its `output_kind` before the first sequence for
+another kind.
 
 A function that refuses its arguments returns 1 or `NULL`, and changes no weight. It logs the reason
 through [liblogger](https://github.com/adrian-tech-enthusiast/liblogger), which stays silent until your

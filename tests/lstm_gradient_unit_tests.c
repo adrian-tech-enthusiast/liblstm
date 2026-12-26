@@ -207,7 +207,7 @@ static void set_params(struct lstm_cell_trainable_params *params, const double *
 static int check_known_results(struct lstm_cell *cell, const struct test_sequence *sequence, const struct known_case *known) {
   char name[NAME_SIZE];
   int forward_status = lstm_cell_forward(cell, sequence->inputs, STEP_COUNT);
-  struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, sequence->inputs, sequence->outputs);
+  struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, sequence->outputs);
   if (forward_status != 0 || gradient == NULL) {
     return unit_test_report("the second program", 0, known->name);
   }
@@ -334,7 +334,7 @@ static double compute_difference(struct lstm_cell *cell, const struct test_seque
  */
 static int count_wrong_gradients(struct lstm_cell *cell, const struct test_sequence *sequence) {
   int forward_status = lstm_cell_forward(cell, sequence->inputs, sequence->step_count);
-  struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, sequence->inputs, sequence->outputs);
+  struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, sequence->outputs);
   if (forward_status != 0 || gradient == NULL) {
     return -1;
   }
