@@ -65,6 +65,7 @@ static struct lstm_cell *lstm_cell_allocate(int units, int input_size, int outpu
   cell->output_size = output_size;
   cell->states_size = states_size;
   cell->learning_rate = learning_rate;
+  cell->offset = 0;
   cell->timestamps = NULL;
   cell->params = NULL;
   cell->min = 0.0;

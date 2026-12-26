@@ -254,6 +254,8 @@ static void test_lstm_training(struct lstm_cell *cell, struct dataset *data, int
   }
   // Clean up memory used for input and output vectors.
   for (size_t l = 0; l < size_inputs; l++) {
+    vector_destroy(x[l]);
+    vector_destroy(y[l]);
     x[l] = NULL;
     y[l] = NULL;
   }
