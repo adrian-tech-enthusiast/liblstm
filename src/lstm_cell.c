@@ -1,466 +1,478 @@
-#include <stdio.h>
+#include <limits.h>
+#include <math.h>
 #include <allocator.h>
-#include <activation.h>
+#include <logger.h>
 #include "../include/lstm.h"
+#include "lstm_cell_compute.h"
 #include "lstm_cell_internal.h"
 #include "lstm_cell_timestamp.h"
 #include "lstm_cell_trainable_params.h"
-#include "lstm_cell_compute.h"
 #include "lstm_cell_training_result.h"
+#include "lstm_output.h"
 
 /**
- * Tell whether the measures of a new cell can't be used.
+ * Log why a call is refused.
  *
- * @param int units
- *   The number of units.
- * @param int input_size
- *   The number of inputs.
- * @param int output_size
- *   The number of outputs.
- * @param int states_size
- *   The number of values in the hidden state and in the cell state.
- * @param double learning_rate
- *   The learning rate.
- *
- * @return int
- *   1 when a size is not positive or the learning rate is negative; otherwise 0.
+ * @param const char *reason
+ *   The reason.
  */
-static int lstm_cell_has_wrong_measures(int units, int input_size, int output_size, int states_size, double learning_rate) {
-  if (units <= 0 || input_size <= 0 || output_size <= 0 || states_size <= 0 || learning_rate < 0) {
-    return 1;
-  }
-  return 0;
+static void log_refusal(const char *reason) {
+  logger_log(LOGGER_ERROR, "lstm", reason, 0);
 }
 
 /**
- * Allocate an LSTM cell and set its measures, leaving its params for the caller.
+ * Tell whether a cell can have these sizes.
  *
  * @param int units
- *   The number of units.
+ *   For how many steps the cell makes room.
  * @param int input_size
- *   The number of inputs.
+ *   How many numbers one step reads.
  * @param int output_size
- *   The number of outputs.
+ *   How many numbers one step gives.
  * @param int states_size
- *   The number of values in the hidden state and in the cell state.
- * @param double learning_rate
- *   The learning rate.
+ *   How many numbers each of the two states has.
  *
- * @return struct lstm_cell*
- *   The pointer to the lstm_cell object, otherwise NULL.
+ * @return int
+ *   1 when each is at least 1, and a gate's columns, input_size + states_size, fit into an int;
+ *   otherwise 0.
  */
-static struct lstm_cell *lstm_cell_allocate(int units, int input_size, int output_size, int states_size, double learning_rate) {
-  // Validate parameters to ensure they are positive.
-  if (lstm_cell_has_wrong_measures(units, input_size, output_size, states_size, learning_rate) != 0) {
+static int are_sizes_right(int units, int input_size, int output_size, int states_size) {
+  if (units < 1 || output_size < 1) {
+    return 0;
+  }
+  if (input_size < 1 || states_size < 1 || input_size > INT_MAX - states_size) {
+    return 0;
+  }
+  return 1;
+}
+
+/** {@inheritdoc} */
+struct lstm_cell *lstm_cell_create_zeros(int units, int input_size, int output_size, int states_size, double learning_rate) {
+  if (are_sizes_right(units, input_size, output_size, states_size) == 0) {
+    log_refusal("A cell's sizes must be at least 1, and input_size + states_size must fit into an int.");
     return NULL;
   }
-  // Allocate memory for the LSTM cell structure.
+  if (!isfinite(learning_rate) || learning_rate < 0.0) {
+    log_refusal("A cell's learning rate must be a finite number that isn't negative.");
+    return NULL;
+  }
   struct lstm_cell *cell = allocator_allocate(1, sizeof *cell);
   if (cell == NULL) {
+    log_refusal("There is no memory for a cell.");
     return NULL;
   }
-  // Initialize LSTM cell properties with provided values.
-  cell->units = units;
+
+  // The sizes and the settings. The parts below need the sizes.
+  cell->units = 0;
+  cell->step_count = 0;
   cell->input_size = input_size;
   cell->output_size = output_size;
   cell->states_size = states_size;
+  cell->output_kind = LSTM_OUTPUT_NUMBER;
   cell->learning_rate = learning_rate;
-  cell->offset = 0;
   cell->timestamps = NULL;
-  cell->params = NULL;
-  cell->min = 0.0;
-  cell->max = 1.0;
-  // Return the allocated LSTM cell object.
+
+  // The weights, their gradient, and what the backward pass works in.
+  cell->params = lstm_cell_trainable_params_create_zeros(cell);
+  cell->gradients = lstm_cell_trainable_params_create_zeros(cell);
+  cell->workspace = lstm_cell_workspace_create(cell);
+  if (cell->params == NULL || cell->gradients == NULL || cell->workspace == NULL) {
+    log_refusal("There is no memory for a cell's weights.");
+    lstm_cell_destroy(cell);
+    return NULL;
+  }
+
+  // The first steps.
+  if (lstm_cell_reserve_steps(cell, units) != 0) {
+    lstm_cell_destroy(cell);
+    return NULL;
+  }
   return cell;
 }
 
 /** {@inheritdoc} */
 struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, double learning_rate, vector_uniform_function uniform, void *state) {
-  // Allocate the cell without its trainable parameters.
-  struct lstm_cell *cell = lstm_cell_allocate(units, input_size, output_size, states_size, learning_rate);
+  if (uniform == NULL) {
+    log_refusal("A new cell needs a generator for its weights.");
+    return NULL;
+  }
+  struct lstm_cell *cell = lstm_cell_create_zeros(units, input_size, output_size, states_size, learning_rate);
   if (cell == NULL) {
     return NULL;
   }
-  // Initialize trainable params(weights and biases) from the caller's generator.
-  cell->params = lstm_cell_trainable_params_create(cell, uniform, state);
-  // Checks for failures.
-  if (cell->params == NULL) {
-    // If initialization of trainable parameters fails, destroy the cell and return NULL.
-    lstm_cell_destroy(cell);
-    return NULL;
-  }
-  // Return the created LSTM cell object.
-  return cell;
-}
 
-/** {@inheritdoc} */
-struct lstm_cell *lstm_cell_create_zeros(int units, int input_size, int output_size, int states_size, double learning_rate) {
-  // Allocate the cell without its trainable parameters.
-  struct lstm_cell *cell = lstm_cell_allocate(units, input_size, output_size, states_size, learning_rate);
-  if (cell == NULL) {
-    return NULL;
-  }
-  // Initialize trainable params with zero weights and biases.
-  cell->params = lstm_cell_trainable_params_create_zeros(cell);
-  if (cell->params == NULL) {
-    // If initialization of trainable parameters fails, destroy the cell and return NULL.
-    lstm_cell_destroy(cell);
-    return NULL;
-  }
-  // Return the created LSTM cell object.
+  // It refuses only a missing generator.
+  (void)lstm_cell_trainable_params_start(cell->params, uniform, state);
   return cell;
 }
 
 /** {@inheritdoc} */
 void lstm_cell_destroy(struct lstm_cell *cell) {
   if (cell == NULL) {
-    // No action required for a NULL pointer.
     return;
   }
-  // Free memory allocated for trainable parameters.
+
+  // The steps that were created, then the list of them.
+  for (int i = 0; i < cell->units; i++) {
+    lstm_cell_timestamp_destroy(cell->timestamps[i]);
+  }
+  allocator_free(cell->timestamps);
+
+  // The weights and the workspace, then the cell itself.
   lstm_cell_trainable_params_destroy(cell->params);
-  // Free memory allocated for timestamps.
-  lstm_cell_timestamps_destroy(cell);
-  // Free the memory for the LSTM cell structure itself.
+  lstm_cell_trainable_params_destroy(cell->gradients);
+  lstm_cell_workspace_destroy(cell->workspace);
   allocator_free(cell);
 }
 
 /** {@inheritdoc} */
-int lstm_cell_init(struct lstm_cell *cell) {
-  // Initialize the timestamps for the LSTM cell.
-  struct lstm_cell_timestamp *first_timestamp = lstm_cell_timestamps_init(cell);
-  if (first_timestamp == NULL) {
-    // Failure in timestamp initialization.
+int lstm_cell_reserve_steps(struct lstm_cell *cell, int step_count) {
+  if (step_count <= cell->units) {
+    return 0;
+  }
+
+  // The list first. When it fails, the old one is still there.
+  struct lstm_cell_timestamp **timestamps = allocator_resize(cell->timestamps, (size_t)step_count, sizeof *timestamps);
+  if (timestamps == NULL) {
+    log_refusal("There is no memory for the steps of a sequence.");
     return 1;
   }
-  // Create and initialize hidden and cell state vectors with zeros.
-  return lstm_cell_reset(cell);
+  cell->timestamps = timestamps;
+
+  // Then each step that is missing. units counts the ones that exist, also after a failure.
+  while (cell->units < step_count) {
+    struct lstm_cell_timestamp *timestamp = lstm_cell_timestamp_create(cell);
+    if (timestamp == NULL) {
+      log_refusal("There is no memory for the steps of a sequence.");
+      return 1;
+    }
+    cell->timestamps[cell->units] = timestamp;
+    cell->units++;
+  }
+  return 0;
 }
 
 /** {@inheritdoc} */
 int lstm_cell_reset(struct lstm_cell *cell) {
   if (cell == NULL) {
-    // Return error if the cell is NULL.
-    fprintf(stderr, "Error: LSTM cell pointer is NULL.\n");
+    log_refusal("There is no cell to reset.");
     return 1;
   }
-  // Reset timestamps and get the first timestamp.
-  struct lstm_cell_timestamp *first_timestamp = lstm_cell_timestamps_reset(cell);
-  if (first_timestamp == NULL) {
-    // Failure in resetting timestamps.
-    fprintf(stderr, "Error: Failed to reset timestamps in lstm_cell_timestamps_reset().\n");
-    return 1;
-  }
-  // Clean any previous memory state values
-  if (first_timestamp->in_h != NULL) {
-    vector_destroy(first_timestamp->in_h);
-    first_timestamp->in_h = NULL;
-  }
-  if (first_timestamp->in_c != NULL) {
-    vector_destroy(first_timestamp->in_c);
-    first_timestamp->in_c = NULL;
-  }
-  // Create and initialize hidden and cell state vectors with zeros
-  first_timestamp->in_h = vector_create_zeros(cell->states_size);
-  first_timestamp->in_c = vector_create_zeros(cell->states_size);
-  // Check if vector allocation was successful
-  if (first_timestamp->in_h == NULL || first_timestamp->in_c == NULL) {
-    vector_destroy(first_timestamp->in_h);
-    vector_destroy(first_timestamp->in_c);
-    fprintf(stderr, "Error: Failed to create zero-initialized vectors for hidden and cell states.\n");
-    return 1;
-  }
-  // Return a success exit code.
-  return 0;
-}
 
-/**
- * Tell whether one of the vectors is missing.
- *
- * @param const struct vector *const *vectors
- *   The vectors.
- * @param size_t vector_count
- *   How many there are.
- *
- * @return int
- *   1 when one of them is NULL; otherwise 0.
- */
-static int lstm_cell_has_null_vector(const struct vector *const *vectors, size_t vector_count) {
-  for (size_t i = 0; i < vector_count; i++) {
-    if (vectors[i] == NULL) {
-      return 1;
-    }
+  // Every cell has at least one step.
+  struct lstm_cell_timestamp *first = cell->timestamps[0];
+  for (int j = 0; j < cell->states_size; j++) {
+    first->in_h->items[j] = 0.0;
+    first->in_c->items[j] = 0.0;
   }
   return 0;
-}
-
-/**
- * Performs a single forward pass step for an LSTM cell at a given timestamp.
- *
- * @param struct lstm_cell *cell
- *   Pointer to the LSTM cell.
- * @param struct lstm_cell_timestamp *timestamp
- *   Current timestamp in the forward pass.
- * @param struct vector *input
- *   Input vector for the current timestep.
- *
- * @return struct lstm_cell_timestamp*
- *   Pointer to the updated timestamp with computed states, or NULL on failure.
- */
-static struct lstm_cell_timestamp *lstm_cell_forward_step(struct lstm_cell *cell, struct lstm_cell_timestamp *timestamp, struct vector *input) {
-  // Retrieve previous hidden and cell states.
-  struct vector *h_prev = timestamp->in_h;
-  struct vector *c_prev = timestamp->in_c;
-  // Get the cell trainable parameters.
-  struct lstm_cell_trainable_params *params = cell->params;
-  // Concatenate input and previous hidden state.
-  struct vector *concat = vector_concatenate(input, h_prev);
-  if (concat == NULL) {
-    return NULL;
-  }
-  // Compute Forget Gate: f = sigmoid(Wf * [xt, at-1] + bf). Wᵥ
-  struct vector *f = lstm_cell_compute_gate(params->w_f, concat, params->b_f, &isigmoid);
-  // Compute Input Gate:  i = sigmoid(Wi * [xt, at-1] + bi).
-  struct vector *i = lstm_cell_compute_gate(params->w_i, concat, params->b_i, &isigmoid);
-  // Compute Candidate Gate: c = tanh(Wc * [xt, at-1] + bc).
-  struct vector *c = lstm_cell_compute_gate(params->w_c, concat, params->b_c, &itanh);
-  // Compute Output Gate: o = sigmoid(Wo x [xt, at-1] + bo).
-  struct vector *o = lstm_cell_compute_gate(params->w_o, concat, params->b_o, &isigmoid);
-  // Cell State Update Mechanism: c_next = (f x c_prev) + (i x c).
-  struct vector *c_next = lstm_cell_compute_cell_state(f, c_prev, i, c);
-  // Hidden State Update Mechanism: h_next = o x tanh(c_next).
-  struct vector *h_next = lstm_cell_compute_hidden_state(o, c_next, &itanh);
-  // Cell Output: y = Wy x h_next + by.
-  struct vector *output = lstm_cell_compute_gate(params->w_y, h_next, params->b_y, NULL);
-  // @todo: complete this.
-  // Check for any failures in vector operations.
-  const struct vector *results[] = {f, i, c, o, c_next, h_next, output};
-  size_t result_count = sizeof(results) / sizeof(results[0]);
-  if (lstm_cell_has_null_vector(results, result_count) != 0) {
-    // Clean up allocated vectors before returning NULL.
-    vector_destroy(f);
-    vector_destroy(i);
-    vector_destroy(c);
-    vector_destroy(o);
-    vector_destroy(c_next);
-    vector_destroy(h_next);
-    vector_destroy(output);
-    vector_destroy(concat);
-    return NULL;
-  }
-  // Update timestamp with computed states and cache values.
-  timestamp->out_h = h_next;
-  timestamp->out_c = c_next;
-  timestamp->output = output;
-  timestamp->cache_f = f;
-  timestamp->cache_i = i;
-  timestamp->cache_c = c;
-  timestamp->cache_o = o;
-  timestamp->cache_x = concat;
-  // Return the updated timestamp.
-  return timestamp;
 }
 
 /** {@inheritdoc} */
-int lstm_cell_forward(struct lstm_cell *cell, struct vector **inputs) {
-  // Reset timestamps and get the first timestamp.
-  struct lstm_cell_timestamp *timestamp = lstm_cell_timestamps_reset(cell);
-  if (timestamp == NULL) {
-    // Failure in resetting timestamps.
-    fprintf(stderr, "Error: Failed to reset timestamps in lstm_cell_timestamps_reset().\n");
+int lstm_cell_are_finite(const double *values, int count) {
+  for (int i = 0; i < count; i++) {
+    if (!isfinite(values[i])) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+/**
+ * Check what a sequence is run with, and log the reason when it is refused.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell.
+ * @param struct vector *const *inputs
+ *   The input of each step.
+ * @param int step_count
+ *   How many steps there are.
+ *
+ * @return int
+ *   0 when the sequence can run; otherwise 1.
+ */
+static int check_inputs(const struct lstm_cell *cell, struct vector *const *inputs, int step_count) {
+  if (cell == NULL || inputs == NULL || step_count < 1) {
+    log_refusal("A sequence needs a cell, inputs and at least one step.");
     return 1;
   }
-  // Process each timestamp in the forward pass.
-  while (timestamp != NULL) {
-    // Perform forward pass for the current timestamp and update the timestamp with computed states.
-    struct lstm_cell_timestamp *result = lstm_cell_forward_step(cell, timestamp, inputs[timestamp->id]);
-    if (result == NULL) {
-      // Forward pass failed.
-      fprintf(stderr, "Error: Forward pass failed at timestamp %d in lstm_cell_forward_step().\n", timestamp->id);
+  if (lstm_output_is_known(cell->output_kind) == 0) {
+    log_refusal("The cell's kind of output isn't one of enum lstm_output.");
+    return 1;
+  }
+  for (int i = 0; i < step_count; i++) {
+    if (inputs[i] == NULL || inputs[i]->capacity != cell->input_size) {
+      log_refusal("Each step needs a vector with input_size numbers.");
       return 1;
     }
-    // Move to the next timestamp in the sequence.
-    timestamp = lstm_cell_timestamps_next(cell);
-    // Update the input states for the next timestamp.
-    if (timestamp != NULL) {
-      timestamp->in_h = vector_clone(result->out_h);
-      timestamp->in_c = vector_clone(result->out_c);
-      // Check for valid values.
-      if (timestamp->in_h == NULL || timestamp->in_c == NULL) {
-        // Forward pass failed.
-        fprintf(stderr, "Error: Failed to clone input states at timestamp %d in lstm_cell_forward_step().\n", timestamp->id);
-        return 1;
+    if (lstm_cell_are_finite(inputs[i]->items, cell->input_size) == 0) {
+      log_refusal("An input isn't a finite number.");
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Check the expected outputs of a sequence, and log the reason when they are refused.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell.
+ * @param struct vector *const *outputs
+ *   The expected output of each step, NULL where there is none.
+ * @param int step_count
+ *   How many steps there are.
+ *
+ * @return int
+ *   0 when the cell can learn from them; otherwise 1.
+ */
+static int check_outputs(const struct lstm_cell *cell, struct vector *const *outputs, int step_count) {
+  if (outputs == NULL) {
+    log_refusal("There are no expected outputs.");
+    return 1;
+  }
+  int answer_count = 0;
+  for (int i = 0; i < step_count; i++) {
+    if (outputs[i] == NULL) {
+      continue;
+    }
+    if (outputs[i]->capacity != cell->output_size) {
+      log_refusal("An expected output needs output_size numbers.");
+      return 1;
+    }
+    if (lstm_output_accepts(cell->output_kind, outputs[i]->items, cell->output_size) == 0) {
+      log_refusal("An expected output isn't finite, or isn't a probability where the cell gives one.");
+      return 1;
+    }
+    answer_count++;
+  }
+  if (answer_count == 0) {
+    log_refusal("At least one step needs an expected output.");
+    return 1;
+  }
+  return 0;
+}
+
+/** {@inheritdoc} */
+int lstm_cell_run_step(struct lstm_cell *cell, int index, const double *input) {
+  struct lstm_cell_timestamp *step = cell->timestamps[index];
+
+  // It starts from what the step before it gave.
+  if (index > 0) {
+    const struct lstm_cell_timestamp *previous = cell->timestamps[index - 1];
+    for (int j = 0; j < cell->states_size; j++) {
+      step->in_h->items[j] = previous->out_h->items[j];
+      step->in_c->items[j] = previous->out_c->items[j];
+    }
+  }
+
+  // The gates read the input, followed by the hidden state.
+  for (int k = 0; k < cell->input_size; k++) {
+    step->cache_x->items[k] = input[k];
+  }
+  for (int j = 0; j < cell->states_size; j++) {
+    step->cache_x->items[cell->input_size + j] = step->in_h->items[j];
+  }
+  lstm_cell_compute_step(cell, step);
+
+  // Whatever went wrong on the way, such as a sum that is too large, reaches the output.
+  if (lstm_cell_are_finite(step->raw_output->items, cell->output_size) == 0) {
+    log_refusal("The output of a step isn't a finite number.");
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Run a sequence whose inputs are checked.
+ *
+ * @param struct lstm_cell *cell
+ *   The cell.
+ * @param struct vector *const *inputs
+ *   The input of each step.
+ * @param int step_count
+ *   How many steps there are.
+ *
+ * @return int
+ *   0 on success; otherwise 1, and the cell holds no sequence.
+ */
+static int run_sequence(struct lstm_cell *cell, struct vector *const *inputs, int step_count) {
+  cell->step_count = 0;
+  if (lstm_cell_reserve_steps(cell, step_count) != 0) {
+    return 1;
+  }
+  for (int i = 0; i < step_count; i++) {
+    if (lstm_cell_run_step(cell, i, inputs[i]->items) != 0) {
+      return 1;
+    }
+  }
+  cell->step_count = step_count;
+  return 0;
+}
+
+/** {@inheritdoc} */
+int lstm_cell_forward(struct lstm_cell *cell, struct vector *const *inputs, int step_count) {
+  if (check_inputs(cell, inputs, step_count) != 0) {
+    return 1;
+  }
+  return run_sequence(cell, inputs, step_count);
+}
+
+/** {@inheritdoc} */
+double lstm_cell_compare_step(struct lstm_cell *cell, int index, const double *expected) {
+  struct lstm_cell_timestamp *step = cell->timestamps[index];
+  if (expected == NULL) {
+    step->has_answer = 0;
+    return 0.0;
+  }
+  step->has_answer = 1;
+  return lstm_output_loss(cell->output_kind, step->raw_output, expected, step->error);
+}
+
+/** {@inheritdoc} */
+void lstm_cell_add_gradients(struct lstm_cell *cell, double scale, struct lstm_cell_trainable_params *sum) {
+  // Nothing comes after the last step, so its states have no gradient from there.
+  for (int j = 0; j < cell->states_size; j++) {
+    cell->workspace->d_h->items[j] = 0.0;
+    cell->workspace->d_c->items[j] = 0.0;
+  }
+  for (int i = cell->step_count - 1; i >= 0; i--) {
+    lstm_cell_compute_step_gradients(cell, cell->timestamps[i], scale, sum);
+  }
+}
+
+/**
+ * Compare the last sequence with its expected outputs, which are checked, and compute the gradient of its
+ * loss.
+ *
+ * @param struct lstm_cell *cell
+ *   The cell. Its gradients are written.
+ * @param struct vector *const *outputs
+ *   The expected output of each step, NULL where there is none.
+ *
+ * @return struct lstm_cell_training_result
+ *   How well the cell did.
+ */
+static struct lstm_cell_training_result measure_sequence(struct lstm_cell *cell, struct vector *const *outputs) {
+  double loss_sum = 0.0;
+  double accuracy_sum = 0.0;
+  int answer_count = 0;
+  for (int i = 0; i < cell->step_count; i++) {
+    if (outputs[i] == NULL) {
+      (void)lstm_cell_compare_step(cell, i, NULL);
+      continue;
+    }
+    loss_sum += lstm_cell_compare_step(cell, i, outputs[i]->items);
+    accuracy_sum += lstm_output_accuracy(cell->output_kind, cell->timestamps[i]->output, outputs[i]->items);
+    answer_count++;
+  }
+
+  // The loss is the mean over the answers, and so is its gradient.
+  lstm_cell_trainable_params_clear(cell->gradients);
+  lstm_cell_add_gradients(cell, 1.0 / answer_count, cell->gradients);
+  double loss = loss_sum / answer_count;
+  double perplexity = (cell->output_kind == LSTM_OUTPUT_CLASS) ? exp(loss) : (double)NAN;
+  struct lstm_cell_training_result result = {.loss = loss, .perplexity = perplexity, .accuracy = accuracy_sum / answer_count};
+  return result;
+}
+
+/** {@inheritdoc} */
+struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs) {
+  // The forward pass has kept the inputs in the steps.
+  (void)inputs;
+  if (cell == NULL || cell->step_count == 0) {
+    log_refusal("The backward pass needs a cell that has run a sequence.");
+    return NULL;
+  }
+  if (check_outputs(cell, outputs, cell->step_count) != 0) {
+    return NULL;
+  }
+
+  // The gradient is what the caller asked for. How well the cell did is lstm_cell_train()'s result.
+  (void)measure_sequence(cell, outputs);
+  return cell->gradients;
+}
+
+/**
+ * Tell whether every weight is finite after an update.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell.
+ * @param const struct lstm_cell_trainable_params *gradients
+ *   The gradient.
+ *
+ * @return int
+ *   1 when it is; otherwise 0.
+ */
+static int is_update_finite(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
+  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
+    struct lstm_cell_params_block weights = lstm_cell_trainable_params_block(cell->params, index);
+    struct lstm_cell_params_block gradient = lstm_cell_trainable_params_block(gradients, index);
+    for (size_t i = 0; i < weights.count; i++) {
+      double change = cell->learning_rate * gradient.values[i];
+      if (!isfinite(weights.values[i] - change)) {
+        return 0;
       }
     }
   }
-  // Return a success exit code.
+  return 1;
+}
+
+/** {@inheritdoc} */
+int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
+  if (cell == NULL || gradients == NULL) {
+    log_refusal("An update needs a cell and a gradient.");
+    return 1;
+  }
+
+  // First look at all of them, so that a refusal leaves no weight changed.
+  if (is_update_finite(cell, gradients) == 0) {
+    log_refusal("An update would make a weight that isn't a finite number. The learning rate may be too high.");
+    return 1;
+  }
+  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
+    struct lstm_cell_params_block weights = lstm_cell_trainable_params_block(cell->params, index);
+    struct lstm_cell_params_block gradient = lstm_cell_trainable_params_block(gradients, index);
+    for (size_t i = 0; i < weights.count; i++) {
+      double change = cell->learning_rate * gradient.values[i];
+      weights.values[i] -= change;
+    }
+  }
   return 0;
 }
 
-/**
- * Performs a single backward pass step for the LSTM cell at a given timestamp.
- *
- * @param struct lstm_cell *cell
- *   Pointer to the LSTM cell.
- * @param struct lstm_cell_trainable_params *gradients
- *   Struct containing the accumulated gradients to be updated.
- * @param struct lstm_cell_timestamp *timestamp
- *   Current timestep in the backward pass.
- * @param struct vector *expected_output
- *   Expected output vector for the current timestep.
- */
-static void lstm_cell_backward_step(struct lstm_cell *cell, struct lstm_cell_trainable_params *gradients, struct lstm_cell_timestamp *timestamp, struct vector *expected_output) {
-  // Retrieve the trainable parameters.
-  struct lstm_cell_trainable_params *params = cell->params;
-  // Compute and accumulate gradient for the cell output weights.
-  struct matrix *wy = lstm_cell_compute_gradient_wy(timestamp, expected_output);
-  matrix_add_dest(gradients->w_y, wy, gradients->w_y);
-  matrix_destroy(wy);
-  // Compute and accumulate gradient for the cell output bias.
-  struct vector *by = lstm_cell_compute_gradient_by(timestamp, expected_output);
-  vector_add_dest(gradients->b_y, by, gradients->b_y);
-  vector_destroy(by);
-  // Compute and accumulate gradient for the output gate weights.
-  struct matrix *wo = lstm_cell_compute_gradient_wo(timestamp, params, expected_output);
-  matrix_add_dest(gradients->w_o, wo, gradients->w_o);
-  matrix_destroy(wo);
-  // Compute and accumulate gr7adient for the output gate bias.
-  struct vector *bo = lstm_cell_compute_gradient_bo(timestamp, params, expected_output);
-  vector_add_dest(gradients->b_o, bo, gradients->b_o);
-  vector_destroy(bo);
-  // Compute and accumulate gradient for the forget gate weights.
-  struct matrix *wf = lstm_cell_compute_gradient_wf(timestamp, params, expected_output);
-  matrix_add_dest(gradients->w_f, wf, gradients->w_f);
-  matrix_destroy(wf);
-  // Compute and accumulate gradient for the forget gate bias.
-  struct vector *bf = lstm_cell_compute_gradient_bf(timestamp, params, expected_output);
-  vector_add_dest(gradients->b_f, bf, gradients->b_f);
-  vector_destroy(bf);
-  // Compute and accumulate gradient for the input gate weights.
-  struct matrix *wi = lstm_cell_compute_gradient_wi(timestamp, params, expected_output);
-  matrix_add_dest(gradients->w_i, wi, gradients->w_i);
-  matrix_destroy(wi);
-  // Compute and accumulate gradient for the input gate bias.
-  struct vector *bi = lstm_cell_compute_gradient_bi(timestamp, params, expected_output);
-  vector_add_dest(gradients->b_i, bi, gradients->b_i);
-  vector_destroy(bi);
-  // Compute and accumulate gradient for the candidate gate weights.
-  struct matrix *wc = lstm_cell_compute_gradient_wc(timestamp, params, expected_output);
-  matrix_add_dest(gradients->w_c, wc, gradients->w_c);
-  matrix_destroy(wc);
-  // Compute and accumulate gradient for the candidate gate bias.
-  struct vector *bc = lstm_cell_compute_gradient_bc(timestamp, params, expected_output);
-  vector_add_dest(gradients->b_c, bc, gradients->b_c);
-  vector_destroy(bc);
-}
-
 /** {@inheritdoc} */
-struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector **inputs, struct vector **outputs) {
-  // Initialize gradients for trainable parameters, starting at zero.
-  struct lstm_cell_trainable_params *gradients = lstm_cell_trainable_params_create_zeros(cell);
-  if (gradients == NULL) {
-    // Failed to create gradients.
+struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs, int step_count) {
+  // Refuse a wrong call before anything changes.
+  if (check_inputs(cell, inputs, step_count) != 0) {
     return NULL;
   }
-  // Get the last timestamp to start the backward iteration.
-  struct lstm_cell_timestamp *timestamp = lstm_cell_timestamps_end(cell);
-  if (timestamp == NULL) {
-    // No timestamps available; cleanup and return NULL.
-    lstm_cell_trainable_params_destroy(gradients);
+  if (check_outputs(cell, outputs, step_count) != 0) {
     return NULL;
   }
-  // Iterate through the cell timestamps in reverse order, calculate and accumulate gradients at each timestamp.
-  while (timestamp != NULL) {
-    // Get the expected output for this timestamp.
-    struct vector *expected_output = outputs[timestamp->id];
-    // Compute gradients fro this timestamp.
-    lstm_cell_backward_step(cell, gradients, timestamp, expected_output);
-    // Move the cursor backward to the previous timestamp.
-    timestamp = lstm_cell_timestamps_prev(cell);
+  struct lstm_cell_training_result *result = lstm_cell_training_result_create();
+  if (result == NULL) {
+    log_refusal("There is no memory for a training result.");
+    return NULL;
   }
-  // Return the accumulated gradients.
-  return gradients;
-}
 
-/** {@inheritdoc} */
-void lstm_cell_update_trainable_params(struct lstm_cell *cell, struct lstm_cell_trainable_params *gradients) {
-  // Retrieve the Cell learning rate.
-  double learning_rate = cell->learning_rate;
-  // The Cell trainable parameters.
-  struct lstm_cell_trainable_params *params = cell->params;
-  // Applies the computed gradients to update the cell output weights.
-  matrix_scalar_mul_dest(learning_rate, gradients->w_y, gradients->w_y);
-  matrix_sub_dest(params->w_y, gradients->w_y, params->w_y);
-  // Applies the computed gradients to update the cell output bias.
-  vector_scalar_mul_dest(learning_rate, gradients->b_y, gradients->b_y);
-  vector_sub_dest(params->b_y, gradients->b_y, params->b_y);
-  // Applies the computed gradients to update the output gate weights.
-  matrix_scalar_mul_dest(learning_rate, gradients->w_o, gradients->w_o);
-  matrix_sub_dest(params->w_o, gradients->w_o, params->w_o);
-  // Applies the computed gradients to update the output gate bias.
-  vector_scalar_mul_dest(learning_rate, gradients->b_o, gradients->b_o);
-  vector_sub_dest(params->b_o, gradients->b_o, params->b_o);
-  // Applies the computed gradients to update the forget gate weights.
-  matrix_scalar_mul_dest(learning_rate, gradients->w_f, gradients->w_f);
-  matrix_sub_dest(params->w_f, gradients->w_f, params->w_f);
-  // Applies the computed gradients to update the forget gate bias.
-  vector_scalar_mul_dest(learning_rate, gradients->b_f, gradients->b_f);
-  vector_sub_dest(params->b_f, gradients->b_f, params->b_f);
-  // Applies the computed gradients to update the input gate weights.
-  matrix_scalar_mul_dest(learning_rate, gradients->w_i, gradients->w_i);
-  matrix_sub_dest(params->w_i, gradients->w_i, params->w_i);
-  // Applies the computed gradients to update the input gate bias.
-  vector_scalar_mul_dest(learning_rate, gradients->b_i, gradients->b_i);
-  vector_sub_dest(params->b_i, gradients->b_i, params->b_i);
-  // Applies the computed gradients to update the candidate gate weights.
-  matrix_scalar_mul_dest(learning_rate, gradients->w_c, gradients->w_c);
-  matrix_sub_dest(params->w_c, gradients->w_c, params->w_c);
-  // Applies the computed gradients to update the candidate gate bias.
-  vector_scalar_mul_dest(learning_rate, gradients->b_c, gradients->b_c);
-  vector_sub_dest(params->b_c, gradients->b_c, params->b_c);
-}
+  // The sequence starts without a memory. It refuses only a missing cell.
+  (void)lstm_cell_reset(cell);
+  if (run_sequence(cell, inputs, step_count) != 0) {
+    lstm_cell_training_result_destroy(result);
+    return NULL;
+  }
 
-/** {@inheritdoc} */
-struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct vector **inputs, struct vector **outputs) {
-  // 0. Clears the hidden and cell states, initializing them to zeros. This function
-  // ensures that the network does not use stale information from previous time steps,
-  // allowing it to learn effectively over time.
-  if (lstm_cell_reset(cell) == 1) {
-    // Reset failed.
-    fprintf(stderr, "Error: cell states reset failed in lstm_cell_reset().\n");
+  // How well the cell did, and one step against the gradient.
+  *result = measure_sequence(cell, outputs);
+  if (!isfinite(result->loss)) {
+    log_refusal("The loss isn't a finite number.");
+    lstm_cell_training_result_destroy(result);
     return NULL;
   }
-  // 1. Forward Propagation: The input data is passed through the network,
-  // layer by layer, to produce an output.
-  if (lstm_cell_forward(cell, inputs) == 1) {
-    // Forward propagation failed.
-    fprintf(stderr, "Error: Forward propagation failed in lstm_cell_forward().\n");
+  if (lstm_cell_update_trainable_params(cell, cell->gradients) != 0) {
+    lstm_cell_training_result_destroy(result);
     return NULL;
   }
-  // 2. Loss Calculation: The output is compared to the target output using a
-  // loss function, which quantifies the difference between the predicted and
-  // actual values.
-  struct lstm_cell_training_result *training_result = lstm_cell_training_result_compute(cell, outputs);
-  if (training_result == NULL) {
-    // Training result calculation failed.
-    fprintf(stderr, "Error: Loss calculation failed in lstm_cell_training_result_compute().\n");
-    return NULL;
-  }
-  // 3. Backward Propagation: The network computes the gradient of the loss
-  // function with respect to each weight and bias. This step uses algorithms
-  // like backpropagation.
-  struct lstm_cell_trainable_params *gradients = lstm_cell_backward(cell, inputs, outputs);
-  if (gradients == NULL) {
-    // Backward propagation failed.
-    fprintf(stderr, "Error: Backward propagation failed in lstm_cell_backward().\n");
-    return NULL;
-  }
-  // 4. Parameter Update: The weights and biases are updated using an
-  // optimization algorithm (e.g., stochastic gradient descent, Adam)
-  // to minimize the loss function.
-  lstm_cell_update_trainable_params(cell, gradients);
-  // 5. Free memory allocated for gradients.
-  lstm_cell_trainable_params_destroy(gradients);
-  // Return the result of the training.
-  return training_result;
+  return result;
 }

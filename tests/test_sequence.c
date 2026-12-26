@@ -1,0 +1,142 @@
+#include <string.h>
+#include <allocator.h>
+#include "../src/lstm_cell_trainable_params.h"
+#include "test_sequence.h"
+
+/** {@inheritdoc} */
+void test_sequence_destroy(struct test_sequence *sequence) {
+  if (sequence == NULL) {
+    return;
+  }
+  for (int i = 0; i < sequence->step_count; i++) {
+    vector_destroy(sequence->inputs[i]);
+    vector_destroy(sequence->outputs[i]);
+  }
+  allocator_free(sequence->inputs);
+  allocator_free(sequence->outputs);
+  allocator_free(sequence);
+}
+
+/**
+ * Create a sequence whose numbers are all 0.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell.
+ * @param int step_count
+ *   How many steps the sequence has.
+ * @param int first_answer
+ *   The first step with an expected output.
+ *
+ * @return struct test_sequence*
+ *   The sequence; otherwise NULL.
+ */
+static struct test_sequence *create_zeros(const struct lstm_cell *cell, int step_count, int first_answer) {
+  struct test_sequence *sequence = allocator_allocate(1, sizeof *sequence);
+  if (sequence == NULL) {
+    return NULL;
+  }
+  sequence->step_count = 0;
+  sequence->inputs = allocator_allocate((size_t)step_count, sizeof *sequence->inputs);
+  sequence->outputs = allocator_allocate((size_t)step_count, sizeof *sequence->outputs);
+  if (sequence->inputs == NULL || sequence->outputs == NULL) {
+    test_sequence_destroy(sequence);
+    return NULL;
+  }
+
+  // step_count counts the steps that exist, so that a failure frees just these.
+  int is_missing = 0;
+  for (int i = 0; i < step_count; i++) {
+    sequence->inputs[i] = vector_create(cell->input_size);
+    sequence->outputs[i] = (i >= first_answer) ? vector_create(cell->output_size) : NULL;
+    sequence->step_count++;
+    if (sequence->inputs[i] == NULL || (i >= first_answer && sequence->outputs[i] == NULL)) {
+      is_missing = 1;
+    }
+  }
+  if (is_missing != 0) {
+    test_sequence_destroy(sequence);
+    return NULL;
+  }
+  return sequence;
+}
+
+/**
+ * Fill an expected output with random numbers of its kind.
+ *
+ * @param enum lstm_output kind
+ *   The kind.
+ * @param struct vector *output
+ *   The output, whose numbers are 0.
+ * @param struct prng *prng
+ *   The generator.
+ */
+static void draw_output(enum lstm_output kind, struct vector *output, struct prng *prng) {
+  if (kind == LSTM_OUTPUT_CLASS) {
+    uint64_t class = prng_next_below(prng, (uint64_t)output->capacity);
+    output->items[class] = 1.0;
+    return;
+  }
+  for (int i = 0; i < output->capacity; i++) {
+    double drawn = prng_next_double(prng);
+    if (kind == LSTM_OUTPUT_YES_NO) {
+      output->items[i] = (drawn < 0.5) ? 0.0 : 1.0;
+    } else {
+      output->items[i] = (2.0 * drawn) - 1.0;
+    }
+  }
+}
+
+/** {@inheritdoc} */
+struct test_sequence *test_sequence_create(const struct lstm_cell *cell, int step_count, int first_answer, struct prng *prng) {
+  struct test_sequence *sequence = create_zeros(cell, step_count, first_answer);
+  if (sequence == NULL) {
+    return NULL;
+  }
+  for (int i = 0; i < step_count; i++) {
+    for (int k = 0; k < cell->input_size; k++) {
+      double drawn = prng_next_double(prng);
+      sequence->inputs[i]->items[k] = (2.0 * drawn) - 1.0;
+    }
+    if (sequence->outputs[i] != NULL) {
+      draw_output(cell->output_kind, sequence->outputs[i], prng);
+    }
+  }
+  return sequence;
+}
+
+/** {@inheritdoc} */
+struct test_sequence *test_sequence_from_tables(const struct lstm_cell *cell, int step_count, int first_answer, const double *inputs, const double *outputs) {
+  struct test_sequence *sequence = create_zeros(cell, step_count, first_answer);
+  if (sequence == NULL) {
+    return NULL;
+  }
+  for (int i = 0; i < step_count; i++) {
+    for (int k = 0; k < cell->input_size; k++) {
+      sequence->inputs[i]->items[k] = inputs[(i * cell->input_size) + k];
+    }
+    for (int k = 0; k < cell->output_size && i >= first_answer; k++) {
+      sequence->outputs[i]->items[k] = outputs[(i * cell->output_size) + k];
+    }
+  }
+  return sequence;
+}
+
+/** {@inheritdoc} */
+double test_uniform(void *state) {
+  return prng_next_double(state);
+}
+
+/** {@inheritdoc} */
+int test_params_are_same(const struct lstm_cell_trainable_params *first, const struct lstm_cell_trainable_params *second) {
+  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
+    struct lstm_cell_params_block first_block = lstm_cell_trainable_params_block(first, index);
+    struct lstm_cell_params_block second_block = lstm_cell_trainable_params_block(second, index);
+    if (first_block.count != second_block.count) {
+      return 0;
+    }
+    if (memcmp(first_block.values, second_block.values, first_block.count * sizeof(double)) != 0) {
+      return 0;
+    }
+  }
+  return 1;
+}

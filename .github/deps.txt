@@ -1,9 +1,13 @@
 # The libraries this one needs, in dependency order: name, tag, and public or private.
 liballocator v1.4.1 public
+liblogger v1.0.1 public
 libmatrixmath v3.0.1 public
 libactivation v1.3.1 public
+libloss v1.2.1 public
 libstr v4.2.0 public
 libfile v2.4.0 public
 libjson v4.0.2 public
-libdataset v2.0.1 public
 libmatrixmath_serializer v3.0.1 public
+# Only the tests use these.
+libprng v2.2.1 public tests
+libtest v1.5.0 public tests

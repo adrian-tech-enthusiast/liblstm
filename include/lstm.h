@@ -1,88 +1,143 @@
+/**
+ * @file lstm.h
+ * @brief A long short-term memory (LSTM) cell: it reads a sequence step by step, keeps a memory of
+ *   it, and learns from its mistakes.
+ *
+ * The cell has a forget, an input, a candidate and an output gate, and a dense layer that turns its
+ * hidden state into the output of each step. It trains with the gradient of the whole sequence, sent
+ * back through every step, and plain gradient descent.
+ *
+ * Every refusal is logged with `logger_log(LOGGER_ERROR, "lstm", ...)`. The logger stays silent until
+ * a program adds a destination. The library draws no random number of its own and reads no clock, so
+ * the same input gives the same result bit for bit.
+ *
+ * @see https://doi.org/10.1162/neco.1997.9.8.1735
+ *   Hochreiter, S. and Schmidhuber, J. (1997). Long Short-Term Memory. Neural Computation 9(8).
+ * @see https://doi.org/10.1162/089976600300015015
+ *   Gers, F. A., Schmidhuber, J. and Cummins, F. (2000). Learning to Forget: Continual Prediction with
+ *   LSTM. Neural Computation 12(10). The forget gate, which starts open.
+ */
+
 #ifndef LSTM_H
 #define LSTM_H
 
 #include <matrixmath.h>
 
 /**
- * LSTM Cell timestamp structure definition.
- *
- * Represents a timestamp in the LSTM cell computation, It stores the input and
- * output states and values of the LSTM cell at a specific time step.
+ * What a cell's output is, which decides how it is shown and what its loss is.
+ */
+enum lstm_output {
+
+  /**
+   * Any number. The loss is the mean squared error.
+   */
+  LSTM_OUTPUT_NUMBER = 0,
+
+  /**
+   * Each output is the probability of a yes: a sigmoid, with the binary cross-entropy as the loss.
+   */
+  LSTM_OUTPUT_YES_NO = 1,
+
+  /**
+   * The outputs are the probabilities of the classes and add up to 1: a softmax, with the
+   * cross-entropy as the loss.
+   */
+  LSTM_OUTPUT_CLASS = 2
+};
+
+/**
+ * One step of a sequence: what went into the cell, what came out, and what the backward pass needs of
+ * it. The cell makes its steps and owns them.
  */
 struct lstm_cell_timestamp {
 
   /**
-   * The Unique identifier for the timestamp.
-   *
-   * @var int id.
-   */
-  int id;
-
-  /**
-   * The input hidden state at the current timestamp.
+   * The hidden state before the step, states_size values.
    *
    * @var struct vector *in_h.
    */
   struct vector *in_h;
 
   /**
-   * The input cell state at the current timestamp.
+   * The cell state before the step, states_size values.
    *
    * @var struct vector *in_c.
    */
   struct vector *in_c;
 
   /**
-   * The output hidden state at the current timestamp.
+   * The hidden state after the step, states_size values.
    *
    * @var struct vector *out_h.
    */
   struct vector *out_h;
 
   /**
-   * The output cell state at the next timestamp.
+   * The cell state after the step, states_size values.
    *
    * @var struct vector *out_c.
    */
   struct vector *out_c;
 
   /**
-   * The output value of the LSTM cell at the current timestamp.
+   * The output of the step, output_size values: numbers or probabilities, by the cell's kind of
+   * output.
    *
    * @var struct vector *output.
    */
   struct vector *output;
 
   /**
-   * The cache for the Forget Gate.
+   * The output before its sigmoid or its softmax. For numbers, it is the output itself.
+   *
+   * @var struct vector *raw_output.
+   */
+  struct vector *raw_output;
+
+  /**
+   * The gradient of the step's own loss by raw_output. It counts only when has_answer is 1.
+   *
+   * @var struct vector *error.
+   */
+  struct vector *error;
+
+  /**
+   * 1 when an answer was expected at this step; otherwise 0, and the step adds nothing to the loss.
+   *
+   * @var int has_answer.
+   */
+  int has_answer;
+
+  /**
+   * The forget gate.
    *
    * @var struct vector *cache_f.
    */
   struct vector *cache_f;
 
   /**
-   * The cache for the Input Gate.
+   * The input gate.
    *
    * @var struct vector *cache_i.
    */
   struct vector *cache_i;
 
   /**
-   * The cache for the Candidate Gate.
+   * The candidate for the cell state, after its tanh.
    *
    * @var struct vector *cache_c.
    */
   struct vector *cache_c;
 
   /**
-   * The cache for the Output Gate.
+   * The output gate.
    *
    * @var struct vector *cache_o.
    */
   struct vector *cache_o;
 
   /**
-   * The cache for the input and previous hidden state.
+   * What the gates read: the step's input, followed by the hidden state before the step.
    *
    * @var struct vector *cache_x.
    */
@@ -90,11 +145,10 @@ struct lstm_cell_timestamp {
 };
 
 /**
- * LSTM Cell Trainable Parameters structure definition.
+ * The weights and biases of a cell, or a gradient, which has one value for each of them.
  *
- * This struct contains the trainable parameters used in training an LSTM cell.
- * These parameters are updated during the training process to minimize the
- * error between the network's predictions and the actual targets.
+ * A gate's weights have states_size rows, and input_size + states_size columns: first the input's,
+ * then those of the hidden state before the step.
  */
 struct lstm_cell_trainable_params {
 
@@ -155,7 +209,7 @@ struct lstm_cell_trainable_params {
   struct vector *b_o;
 
   /**
-   * The weights for the cell output.
+   * The weights for the cell output: output_size rows and states_size columns.
    *
    * @var struct matrix *w_y.
    */
@@ -170,71 +224,66 @@ struct lstm_cell_trainable_params {
 };
 
 /**
- * LSTM Cell structure definition.
- *
- * Represents an LSTM (Long Short-Term Memory) cell, including its architecture
- * (input size, hidden size, gate weights and biases), and operational state
- * (timestamps).
+ * What the backward pass keeps between two steps. Only the library reads it.
+ */
+struct lstm_cell_workspace;
+
+/**
+ * An LSTM cell: its sizes, its weights, and the steps of the last sequence. It owns everything that it
+ * points to.
  */
 struct lstm_cell {
 
   /**
-   * The number of units, or time steps, is the number of times the cell will
-   * unfold/unroll through time.
+   * How many steps the cell has memory for. A longer sequence adds the steps that are missing, and
+   * each later sequence uses them again.
    *
    * @var int units.
    */
   int units;
 
   /**
-   * The size of input vector.
+   * How many steps the last sequence had, or 0 before the first one.
+   *
+   * @var int step_count.
+   */
+  int step_count;
+
+  /**
+   * How many numbers one step reads.
    *
    * @var int input_size.
    */
   int input_size;
 
   /**
-   * The size of output vector.
+   * How many numbers one step gives.
    *
    * @var int output_size.
    */
   int output_size;
 
   /**
-   * The size of the states (hidden state and cell state).
-   * This size is shared between both states.
+   * How many numbers the hidden state has, and the cell state too.
    *
    * @var int states_size.
    */
   int states_size;
 
   /**
-   * The current position in the timestamps array.
+   * What the output is. lstm_cell_create() sets LSTM_OUTPUT_NUMBER; a program that wants another kind
+   * sets it before the first sequence.
    *
-   * @var int offset.
+   * @var enum lstm_output output_kind.
    */
-  int offset;
+  enum lstm_output output_kind;
 
   /**
-   * The rate at which the model updates its parameters.
+   * How far one update follows the gradient. A program may change it between two updates.
    *
    * @var double learning_rate.
    */
   double learning_rate;
-
-  /**
-   * The minimum possible value for weights and biases during training.
-   *
-   * @var double min.
-   */
-  double min;
-
-  /**
-   * The maximum possible value for weights and biases during training.
-   *
-   * @var double max.
-   */
-  double max;
 
   /**
    * The weights and biases that the training adjusts.
@@ -244,46 +293,53 @@ struct lstm_cell {
   struct lstm_cell_trainable_params *params;
 
   /**
-   * The cell timestamps used to unfold(walk) the LSTM cell through time.
+   * The gradient that the last lstm_cell_backward() found.
+   *
+   * @var struct lstm_cell_trainable_params *gradients.
+   */
+  struct lstm_cell_trainable_params *gradients;
+
+  /**
+   * The steps, units of them. The first step_count hold the last sequence.
    *
    * @var struct lstm_cell_timestamp **timestamps.
    */
   struct lstm_cell_timestamp **timestamps;
+
+  /**
+   * The memory that the backward pass works in.
+   *
+   * @var struct lstm_cell_workspace *workspace.
+   */
+  struct lstm_cell_workspace *workspace;
 };
 
 /**
- * Structure to hold the result of LSTM cell training.
- *
- * Contains metrics that evaluate the performance of the LSTM cell after training.
+ * How well a cell did on a sequence.
  */
 struct lstm_cell_training_result {
 
   /**
-   * The loss value after training.
-   *
-   * Typically, a common loss function such as cross-entropy is used for
-   * classification tasks. The loss function computes the cross-entropy loss
-   * for each time step, and the final loss is averaged over the sequence length.
+   * The mean loss of the steps that have an expected output: the mean squared error, the mean binary
+   * cross-entropy of the outputs, or the cross-entropy, by the kind of output.
    *
    * @var double loss.
    */
   double loss;
 
   /**
-   * The perplexity after training.
-   *
-   * Perplexity is the exponential of the averaged loss, indicating how well
-   * the probability model predicts a sample.
+   * For classes, the exponential of the loss: among how many equally likely classes a cell that is as
+   * unsure as this one would have to choose. For the other kinds it has no meaning, and is NAN.
    *
    * @var double perplexity.
    */
   double perplexity;
 
   /**
-   * The accuracy after training.
-   *
-   * Measures how often the model's predictions match the actual labels.
-   * It is computed by comparing the model's predictions with the target values.
+   * The share of right answers, from 0 to 1, among the steps that have an expected output. A number is
+   * right when it is less than 0.001 away. A yes or no is right when it is on the right side of 0.5,
+   * which itself counts as a yes. A step with classes is right when its likeliest class is the expected
+   * one; the first of several that are equally likely counts.
    *
    * @var double accuracy.
    */
@@ -291,212 +347,216 @@ struct lstm_cell_training_result {
 };
 
 /**
- * Create a new LSTM cell object.
+ * Create a new LSTM cell, whose output is a number.
+ *
+ * The weights are drawn evenly between -r and r, with r = sqrt(6 / (inputs + outputs)) of their
+ * matrix. The forget gate's bias starts at 1, so that the memory lasts from the start; the other
+ * biases start at 0.
  *
  * @param int units
- *   The number of units, or time steps.
+ *   For how many steps the cell makes room now, at least 1. A longer sequence is allowed.
  * @param int input_size
- *   The vector/array size for the input.
+ *   How many numbers one step reads, at least 1.
  * @param int output_size
- *   The vector/array size for the output.
+ *   How many numbers one step gives, at least 1.
  * @param int states_size
- *   The vector/array size for both the hidden state and cell state.
+ *   How many numbers the hidden state and the cell state have each, at least 1. Together with
+ *   input_size, it must fit into an int.
  * @param double learning_rate
- *   The learning rate.
+ *   The learning rate, finite and not negative.
  * @param vector_uniform_function uniform
- *   The caller's generator for the initial weights: it returns a value in [0, 1), and keeps its state in the state argument. The caller owns the state, and the library never frees it.
+ *   The caller's generator for the starting weights: it returns a value in [0, 1), and keeps its state in the state argument.
  * @param void *state
- *   The caller's state for the generator.
+ *   The caller's state for the generator. The library never frees it.
  *
  * @return struct lstm_cell*
- *   The pointer to the lstm_cell object, otherwise NULL.
+ *   The cell, which lstm_cell_destroy() frees; otherwise NULL, when an argument is refused or the
+ *   memory is missing.
+ *
+ * @see https://proceedings.mlr.press/v9/glorot10a.html
+ *   Glorot, X. and Bengio, Y. (2010). Understanding the difficulty of training deep feedforward neural
+ *   networks. Equation 16.
+ * @see https://proceedings.mlr.press/v37/jozefowicz15.html
+ *   Jozefowicz, R., Zaremba, W. and Sutskever, I. (2015). An Empirical Exploration of Recurrent Network
+ *   Architectures. The forget gate's bias of 1.
  */
 struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, double learning_rate, vector_uniform_function uniform, void *state);
 
 /**
- * Destroys an LSTM cell, freeing all allocated memory.
+ * Free a cell and everything in it.
  *
  * @param struct lstm_cell *cell
- *   The cell to be destroy.
+ *   The cell, or NULL to do nothing.
  */
 void lstm_cell_destroy(struct lstm_cell *cell);
 
 /**
- * Set initial LSTM cell state values.
+ * Set the two states before the first step to zero, so that the next sequence starts without a memory.
+ *
+ * A new cell has these zeros already, and no function of the library changes them. Only a program that
+ * has written its own values into the first step's in_h and in_c needs it.
  *
  * @param struct lstm_cell *cell
- *   The cell with the state values at the current timestamp.
+ *   The cell. NULL is refused.
  *
  * @return int
- *   Returns 0 if the initialization operation succeeded, otherwise 1.
- */
-int lstm_cell_init(struct lstm_cell *cell);
-
-/**
- * Reset LSTM cell states to prevent using outdated information.
- *
- * This function clears the hidden and cell states, initializing them to zeros.
- * To prevent the network from using information it shouldn’t have, the network's
- * memory must be wiped before each forward propagation.
- *
- * This is analogous to taking flashcards from a student before asking a question:
- * you remove the written answer but not their preexisting knowledge.
- * In the same way, wiping the network's memory prevents it from cheating but not
- * from learning.
- *
- * This memory wiping is done in the reset function. At the same time, we also initialize
- * the hidden_states and cell_states dictionaries with blank entries.
- * The network will still need hidden and cell states when it first starts, even though
- * there is not information to recall from the past.
- * Therefore, we initialize the two memory cells with zeros.
- *
- * @param struct lstm_cell *cell
- *   The LSTM cell whose states will be reset.
- *
- * @return int
- *   Returns 0 if the reset operation succeeded, otherwise 1.
+ *   0 on success; otherwise 1.
  */
 int lstm_cell_reset(struct lstm_cell *cell);
 
 /**
- * LSTM Cell forward pass (How information travels through an LSTM).
+ * Run a sequence through the cell. Each step's output is then in cell->timestamps[step]->output.
+ *
+ * With x = [input, h], the input followed by the hidden state before the step, one step computes:
+ *
+ *   f = sigmoid(Wf * x + bf)        i = sigmoid(Wi * x + bi)
+ *   g = tanh(Wc * x + bc)           o = sigmoid(Wo * x + bo)
+ *   c = f * (the c before) + i * g  h = o * tanh(c)
+ *   raw output = Wy * h + by
+ *
+ * and the output is the raw output, its sigmoid or its softmax, by the cell's kind of output.
  *
  * @param struct lstm_cell *cell
- *   The cell with the state values at the current timestamp.
- * @param struct vector **inputs
- *   The inputs used during training.
+ *   The cell. It starts from the states before its first step, which are zero unless the program sets
+ *   others.
+ * @param struct vector *const *inputs
+ *   One vector for each step, with input_size finite numbers.
+ * @param int step_count
+ *   How many steps the sequence has, at least 1. A sequence that is longer than all before it takes
+ *   memory for the new steps.
  *
  * @return int
- *   Returns 0 if the forward operation succeeded, otherwise 1.
+ *   0 on success; otherwise 1, when an argument is refused, the memory is missing, or a step's output
+ *   isn't a finite number. The cell then holds no sequence, and its weights are as they were.
  */
-int lstm_cell_forward(struct lstm_cell *cell, struct vector **inputs);
+int lstm_cell_forward(struct lstm_cell *cell, struct vector *const *inputs, int step_count);
 
 /**
- * LSTM Cell backward pass (How gradient information travels backwards through the LSTM).
+ * Compute the gradient of the loss of the sequence that lstm_cell_forward() ran last, by every weight
+ * and bias.
  *
- * The goal with backpropagation is to update each of the weights and bias in the network
- * so that they cause the actual output to be closer the target output, thereby minimizing
- * the error for each output neuron and the network as a whole.
+ * It goes through the steps from the last to the first, and carries the gradients by the two states
+ * from each step to the one before it. The derivation is in docs/, as a PDF and as a picture.
  *
  * @param struct lstm_cell *cell
- *   The cell with the state values at the current timestamp.
- * @param struct vector **inputs
- *   The inputs used during training.
- * @param struct vector **outputs
- *   The expected outputs.
+ *   The cell, after a forward pass.
+ * @param struct vector *const *inputs
+ *   The sequence of the forward pass. The cell has kept what it needs of it, so it isn't read again.
+ * @param struct vector *const *outputs
+ *   The expected output of each step, a vector with output_size finite numbers, or NULL where no answer
+ *   is expected. At least one step needs an answer. For a yes or no, each number is from 0 to 1, and for
+ *   classes, they are probabilities that add up to 1.
  *
  * @return struct lstm_cell_trainable_params*
- *   The gradients of the trainable parameters; otherwise NULL.
+ *   The gradient. It belongs to the cell, which overwrites it in the next call and frees it. NULL when
+ *   an argument is refused or no sequence went through the cell.
  */
-struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector **inputs, struct vector **outputs);
+struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs);
 
 /**
- * Applies the computed gradients to update the LSTM cell's weights and biases.
+ * Take one step of gradient descent: subtract the gradient times the learning rate from every weight
+ * and bias.
  *
  * @param struct lstm_cell *cell
- *   The cell object.
- * @param struct lstm_cell_trainable_params *gradients
- *   The computed gradients during the backward pass.
+ *   The cell.
+ * @param const struct lstm_cell_trainable_params *gradients
+ *   The gradient, as lstm_cell_backward() gives it, for a cell of the same sizes.
+ *
+ * @return int
+ *   0 on success; otherwise 1, when a pointer is NULL or a new weight wouldn't be a finite number. Every
+ *   weight is then as it was.
  */
-void lstm_cell_update_trainable_params(struct lstm_cell *cell, struct lstm_cell_trainable_params *gradients);
+int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients);
 
 /**
- * Train an LSTM cell.
- *
- * The training process of the cell can be summarized in the following steps:
- * 0. Resetting the cell states.
- * 1. Initialize Trainable Parameters.
- * 2. Forward Propagation.
- * 3. Calculate Loss, Perplexity, and Accuracy.
- * 4. Backward Propagation.
- * 5. Update the Trainable Parameters.
+ * Train a cell with one sequence: set the first states to zero, run the sequence, compute the loss and
+ * its gradient, and take one step against it.
  *
  * @param struct lstm_cell *cell
- *   The LSTM cell to be trained.
- * @param struct vector **inputs
- *   The array of input vectors for training.
- * @param struct vector **outputs
- *   The array of expected output vectors for training.
+ *   The cell.
+ * @param struct vector *const *inputs
+ *   The input of each step, as for lstm_cell_forward().
+ * @param struct vector *const *outputs
+ *   The expected output of each step, as for lstm_cell_backward().
+ * @param int step_count
+ *   How many steps the sequence has, at least 1.
  *
  * @return struct lstm_cell_training_result*
- *   Pointer to the LSTM Cell training result; otherwise NULL.
+ *   How well the cell did before the update, which lstm_cell_training_result_destroy() frees. NULL when
+ *   one of the three functions refuses, or the memory is missing. Every weight is then as it was.
  */
-struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct vector **inputs, struct vector **outputs);
+struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs, int step_count);
 
 /**
- * Free the memory associated with an LSTM cell training result object.
+ * Free a training result.
  *
  * @param struct lstm_cell_training_result *training_result
- *   The object to be destroyed.
+ *   The result, or NULL to do nothing.
  */
 void lstm_cell_training_result_destroy(struct lstm_cell_training_result *training_result);
 
 /**
- * Prints the LSTM cell training result in a fixed format, updating the console output.
+ * Print a training result to stdout, one line for each of its numbers.
  *
- * @param struct lstm_cell_training_result *training_result
- *   The training result to be printed.
+ * @param const struct lstm_cell_training_result *training_result
+ *   The result, or NULL to print nothing.
  */
-void lstm_cell_training_result_print(struct lstm_cell_training_result *training_result);
+void lstm_cell_training_result_print(const struct lstm_cell_training_result *training_result);
 
 /**
- * Prints the internal state and structure of an LSTM cell.
+ * Print a cell's sizes, weights and biases to stdout.
  *
- * @param struct lstm_cell *cell
- *   The LSTM Cell object to print.
+ * @param const struct lstm_cell *cell
+ *   The cell, or NULL to print nothing.
  */
-void lstm_cell_print(struct lstm_cell *cell);
+void lstm_cell_print(const struct lstm_cell *cell);
 
 /**
- * Generates a string representation of the given LSTM cell object.
+ * Write a cell as text: its sizes, its kind of output, its learning rate, its weights and its biases.
+ * The steps of the last sequence aren't part of it.
  *
- * @param struct lstm_cell *cell
- *   The LSTM cell object to serialize.
+ * @param const struct lstm_cell *cell
+ *   The cell.
  *
  * @return char*
- *   Returns a string containing a representation of the LSTM cell object.
+ *   The text, which allocator_free() frees; otherwise NULL.
  */
-char *lstm_serialize(struct lstm_cell *cell);
+char *lstm_serialize(const struct lstm_cell *cell);
 
 /**
- * Creates a LSTM cell object object from the given serialized data string.
+ * Make a cell from the text of lstm_serialize(). A text without a kind of output gives a cell of
+ * numbers.
  *
  * @param char *data
- *   The serialized string.
+ *   The text.
  *
  * @return struct lstm_cell*
- *   The unserialize LSTM cell object object is returned, otherwise NULL.
+ *   The cell, which lstm_cell_destroy() frees; otherwise NULL.
  */
 struct lstm_cell *lstm_unserialize(char *data);
 
 /**
- * Opens an LSTM cell object from the provided file path.
- *
- * This function reads the file specified by the filepath and creates
- * an lstm_cell object from its content.
+ * Read a cell from a file that lstm_file_save() wrote.
  *
  * @param const char *filepath
- *   The filepath containing the LSTM cell object content.
+ *   The path of the file.
  *
  * @return struct lstm_cell*
- *   A pointer to the lstm_cell object if successful, otherwise NULL.
+ *   The cell, which lstm_cell_destroy() frees; otherwise NULL.
  */
 struct lstm_cell *lstm_file_open(const char *filepath);
 
 /**
- * Saves an LSTM cell object to the provided file path.
+ * Write a cell into a file, as lstm_serialize() gives it.
  *
- * This function writes the content of the provided lstm_cell object
- * to the file specified by the filepath.
- *
- * @param struct lstm_cell *cell
- *   The LSTM cell object to save.
+ * @param const struct lstm_cell *cell
+ *   The cell.
  * @param const char *filepath
- *   The filepath where the LSTM cell object content will be saved.
+ *   The path of the file. A file that is there is replaced.
  *
  * @return int
- *   Returns 0 if the LSTM cell object was saved successfully, otherwise 1.
+ *   0 on success; otherwise 1.
  */
-int lstm_file_save(struct lstm_cell *cell, const char *filepath);
+int lstm_file_save(const struct lstm_cell *cell, const char *filepath);
 
 #endif // LSTM_H

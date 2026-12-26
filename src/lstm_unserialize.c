@@ -2,15 +2,15 @@
 #include <matrixmath_serializer.h>
 #include "../include/lstm.h"
 #include "lstm_cell_internal.h"
-#include "lstm_cell_timestamp.h"
+#include "lstm_output.h"
 
 /**
  * Extracts properties from a JSON object and creates an lstm_cell instance.
  *
  * This function retrieves various properties required to initialize an lstm_cell
  * from a JSON object. These properties include units, input_size, output_size,
- * cell_state_size, hidden_size, offset, and learning_rate. If any of these properties
- * are missing or cannot be retrieved, the function returns NULL.
+ * states_size, output_kind and learning_rate. If any of these properties but output_kind
+ * is missing or cannot be retrieved, the function returns NULL.
  *
  * @param struct json *json_cell
  *   Pointer to the JSON object containing the lstm_cell properties.
@@ -47,12 +47,15 @@ static struct lstm_cell *lstm_unserialize_properties(struct json *json_cell) {
     return NULL;
   }
   int states_size = json_number_value_to_int(number);
-  // Extract "offset" property from the JSON Object.
-  number = json_get_number(json_cell, "offset");
-  if (number == NULL) {
+  // Extract "output_kind" property from the JSON Object. A text without it is a cell of numbers.
+  number = json_get_number(json_cell, "output_kind");
+  int output_kind = LSTM_OUTPUT_NUMBER;
+  if (number != NULL) {
+    output_kind = json_number_value_to_int(number);
+  }
+  if (lstm_output_is_known((enum lstm_output)output_kind) == 0) {
     return NULL;
   }
-  int offset = json_number_value_to_int(number);
   // Extract "learning_rate" property from the JSON Object.
   number = json_get_number_string(json_cell, "learning_rate");
   if (number == NULL) {
@@ -64,8 +67,8 @@ static struct lstm_cell *lstm_unserialize_properties(struct json *json_cell) {
   if (cell == NULL) {
     return NULL;
   }
-  // Set the offset.
-  cell->offset = offset;
+  // Set the kind of output.
+  cell->output_kind = (enum lstm_output)output_kind;
   // Returns the lstm_cell object.
   return cell;
 }
@@ -132,146 +135,10 @@ static int lstm_unserialize_trainable_params(struct json *json_cell, struct lstm
 }
 
 /**
- * Unserializes a JSON object into an lstm_cell_timestamp object.
- *
- * This function extracts properties from the given JSON object and initializes
- * the specified lstm_cell_timestamp object with these properties.
- *
- * @param struct json *jtimestamp
- *   A pointer to the JSON object representing the lstm_cell_timestamp to unserialize.
- * @param struct lstm_cell_timestamp *timestamp
- *   A pointer to the lstm_cell_timestamp object that will be initialized.
- *
- * @return int
- *   Returns 0 on success, or 1 if an error occurs during unserialization.
- */
-static int lstm_unserialize_timestamp(struct json *jtimestamp, struct lstm_cell_timestamp *timestamp) {
-  // Check for valid input parameters.
-  if (jtimestamp == NULL || timestamp == NULL) {
-    return 1;
-  }
-  // Set "id" property from the JSON Object.
-  void *number = json_get_number(jtimestamp, "id");
-  if (number == NULL) {
-    return 1;
-  }
-  timestamp->id = json_number_value_to_int(number);
-  // Set "in_h" property from the JSON Object.
-  timestamp->in_h = vector_get_and_unserialize_from_json_object("in_h", jtimestamp);
-  if (timestamp->in_h == NULL) {
-    return 1;
-  }
-  // Set "in_c" property from the JSON Object.
-  timestamp->in_c = vector_get_and_unserialize_from_json_object("in_c", jtimestamp);
-  if (timestamp->in_c == NULL) {
-    return 1;
-  }
-  // Set "out_h" property from the JSON Object.
-  timestamp->out_h = vector_get_and_unserialize_from_json_object("out_h", jtimestamp);
-  if (timestamp->out_h == NULL) {
-    return 1;
-  }
-  // Set "out_c" property from the JSON Object.
-  timestamp->out_c = vector_get_and_unserialize_from_json_object("out_c", jtimestamp);
-  if (timestamp->out_c == NULL) {
-    return 1;
-  }
-  // Set "output" property from the JSON Object.
-  timestamp->output = vector_get_and_unserialize_from_json_object("output", jtimestamp);
-  if (timestamp->output == NULL) {
-    return 1;
-  }
-  // Set "cache_f" property from the JSON Object.
-  timestamp->cache_f = vector_get_and_unserialize_from_json_object("cache_f", jtimestamp);
-  if (timestamp->cache_f == NULL) {
-    return 1;
-  }
-  // Set "cache_i" property from the JSON Object.
-  timestamp->cache_i = vector_get_and_unserialize_from_json_object("cache_i", jtimestamp);
-  if (timestamp->cache_i == NULL) {
-    return 1;
-  }
-  // Set "cache_c" property from the JSON Object.
-  timestamp->cache_c = vector_get_and_unserialize_from_json_object("cache_c", jtimestamp);
-  if (timestamp->cache_c == NULL) {
-    return 1;
-  }
-  // Set "cache_o" property from the JSON Object.
-  timestamp->cache_o = vector_get_and_unserialize_from_json_object("cache_o", jtimestamp);
-  if (timestamp->cache_o == NULL) {
-    return 1;
-  }
-  // Set "cache_x" property from the JSON Object.
-  timestamp->cache_x = vector_get_and_unserialize_from_json_object("cache_x", jtimestamp);
-  if (timestamp->cache_x == NULL) {
-    return 1;
-  }
-  // Return a success response.
-  return 0;
-}
-
-/**
- * Extracts and unserializes timestamp data from a JSON object and sets it in the lstm_cell.
- *
- * This function initializes the timestamps in the lstm_cell object by unserializing
- * timestamp data from the JSON object. If the cell is not trained or timestamps are
- * absent from the JSON, the function handles it gracefully.
- *
- * @param struct json *json_cell
- *   Pointer to the JSON object containing the timestamps.
- * @param struct lstm_cell *cell
- *   Pointer to the lstm_cell structure where the timestamps will be set.
- *
- * @return int
- *   Returns 0 if successful, or 1 if an error occurred during unserialization.
- */
-static int lstm_unserialize_timestamps(struct json *json_cell, struct lstm_cell *cell) {
-  // Check for valid input parameters.
-  if (json_cell == NULL || cell == NULL) {
-    return 1;
-  }
-  // Check if timestamps are already initialized.
-  if (cell->timestamps != NULL) {
-    // Error: Timestamps already set.
-    return 1;
-  }
-  // Ensure the lstm_cell has units defined.
-  if (cell->units <= 0) {
-    return 0;
-  }
-  // Retrieve the timestamps array from the JSON object.
-  struct json *json_timestamps = json_get_array(json_cell, "timestamps");
-  if (json_timestamps == NULL || json_timestamps->value == NULL) {
-    // No timestamps to process for an untrained cell.
-    return 0;
-  }
-  // Initialize the timestamps in the lstm_cell.
-  if (lstm_cell_timestamps_init(cell) == NULL) {
-    // Error: Initialization of timestamps failed.
-    return 1;
-  }
-  // Iterate over each timestamp and unserialize it.
-  struct lstm_cell_timestamp *timestamp = lstm_cell_timestamps_current(cell);
-  struct json *jtimestamp = json_timestamps->value;
-  while (timestamp != NULL && jtimestamp != NULL) {
-    if (lstm_unserialize_timestamp(jtimestamp, timestamp) == 1) {
-      // Error: Unserialization of timestamp failed.
-      lstm_cell_timestamps_destroy(cell);
-      return 1;
-    }
-    // Move to the next timestamp.
-    jtimestamp = json_timestamps->next;
-    timestamp = lstm_cell_timestamps_next(cell);
-  }
-  // Return Success Response.
-  return 0;
-}
-
-/**
  * Converts a JSON object into an lstm_cell object.
  *
- * This function extracts properties, trainable parameters, and timestamps from
- * the JSON object and initializes a new lstm_cell object using this data.
+ * This function extracts properties and trainable parameters from the JSON object
+ * and initializes a new lstm_cell object using this data.
  *
  * @param struct json *json_cell
  *   Pointer to the JSON object representing the lstm_cell.
@@ -291,11 +158,6 @@ static struct lstm_cell *convert_json_object_to_lstm_cell(struct json *json_cell
   }
   // Unserialize trainable parameters for the LSTM cell.
   if (lstm_unserialize_trainable_params(json_cell, cell) == 1) {
-    lstm_cell_destroy(cell);
-    return NULL;
-  }
-  // Unserialize timestamps of the LSTM cell from the JSON object.
-  if (lstm_unserialize_timestamps(json_cell, cell) == 1) {
     lstm_cell_destroy(cell);
     return NULL;
   }
