@@ -4,7 +4,8 @@
  *   it, and learns from its mistakes.
  *
  * Most programs need only the model: lstm_model_create(), lstm_model_train() and lstm_model_predict().
- * It works with one cell, whose functions are here too, for a program that wants to see each step.
+ * Two of them make a pair, which turns a sequence into another one: lstm_pair_create() and so on. A model
+ * works with one cell, whose functions are here too, for a program that wants to see each step.
  *
  * The cell has a forget, an input, a candidate and an output gate, and a dense layer that turns its
  * hidden state into the output of each step. It trains with the gradient of the whole sequence, sent
@@ -676,5 +677,95 @@ int lstm_model_save(const struct lstm_model *model, const char *filepath);
  *   something or has something unknown, or when its sizes don't fit its numbers.
  */
 struct lstm_model *lstm_model_open(const char *filepath);
+
+/**
+ * Two models that turn one sequence into another, which may have another length: the encoder reads the
+ * question, and the decoder writes the answer. Only the library reads its fields. Two threads must not use
+ * the same pair at the same time.
+ *
+ * The decoder starts from the two states that the encoder has after the question, and nothing else goes
+ * from one to the other. At each step it gives the probabilities of the next class, and it reads the class
+ * of the step before.
+ *
+ * @see https://proceedings.neurips.cc/paper_files/paper/2014/file/a14ac55a4f27472c5d894ec1c3c743d2-Paper.pdf
+ *   Sutskever, I., Vinyals, O. and Le, Q. V. (2014). Sequence to Sequence Learning with Neural Networks.
+ */
+struct lstm_pair;
+
+/**
+ * Create a new pair. The first weights are those of lstm_cell_create(), the encoder's before the decoder's.
+ *
+ * @param const struct lstm_model_options *encoder
+ *   What the encoder is like. Its outputs aren't used, so its output_size can be 1.
+ * @param const struct lstm_model_options *decoder
+ *   What the decoder is like. It gives classes, so its output is LSTM_OUTPUT_CLASS, and it reads them
+ *   again, so its input_size is its output_size. Its states_size and its gradient_limit are the
+ *   encoder's. The limit holds for the gradient of both models together.
+ * @param vector_uniform_function uniform
+ *   The caller's generator for the first weights: it returns a value in [0, 1), and keeps its state in
+ *   the state argument.
+ * @param void *state
+ *   The caller's state for the generator. The library never frees it.
+ *
+ * @return struct lstm_pair*
+ *   The pair, which lstm_pair_destroy() frees; otherwise NULL, when lstm_model_create() refuses one of the
+ *   models, the options don't fit each other, or the memory is missing.
+ */
+struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder, vector_uniform_function uniform, void *state);
+
+/**
+ * Take one step of gradient descent with some questions and their answers, as lstm_model_train() does.
+ *
+ * At its first step the decoder reads zeros, and then the right class of the step before. The gradient of
+ * its loss goes back through the decoder, into the encoder's last step and through the encoder.
+ *
+ * @param struct lstm_pair *pair
+ *   The pair.
+ * @param struct matrix *const *inputs
+ *   The questions: a matrix for each, with a row for each step and the encoder's input_size columns, all of
+ *   them finite numbers.
+ * @param struct matrix *const *expected
+ *   The answers: a matrix for each, with a row for each step and the decoder's output_size columns. A row
+ *   holds probabilities that add up to 1, such as a 1 for the right class and zeros. An answer can be
+ *   longer or shorter than its question. A decoder that shall say where the answer ends needs a class for
+ *   the end.
+ * @param size_t sequence_count
+ *   How many there are, at least 1.
+ * @param double *loss_out
+ *   Where the mean loss before the step is written, or NULL.
+ *
+ * @return int
+ *   0 on success; otherwise 1, when an argument is refused, the memory is missing, or an output, the loss
+ *   or a new weight isn't a finite number. Both models and loss_out are then as they were.
+ */
+int lstm_pair_train(struct lstm_pair *pair, struct matrix *const *inputs, struct matrix *const *expected, size_t sequence_count, double *loss_out);
+
+/**
+ * Answer a question. The pair doesn't change, so the same question gets the same answer again.
+ *
+ * At each step the decoder reads the likeliest class of the step before, the first one when several are
+ * equally likely.
+ *
+ * @param struct lstm_pair *pair
+ *   The pair. It works in the memory of its steps, and takes more for a sequence that is longer than all
+ *   before it.
+ * @param const struct matrix *input
+ *   The question, as for lstm_pair_train().
+ * @param int step_count
+ *   How many steps the answer has, at least 1.
+ *
+ * @return struct matrix*
+ *   The answer, a row with the probabilities of the classes for each step. matrix_destroy() frees it. NULL
+ *   when an argument is refused, the memory is missing, or an output isn't a finite number.
+ */
+struct matrix *lstm_pair_predict(struct lstm_pair *pair, const struct matrix *input, int step_count);
+
+/**
+ * Free a pair and both of its models.
+ *
+ * @param struct lstm_pair *pair
+ *   The pair, or NULL to do nothing.
+ */
+void lstm_pair_destroy(struct lstm_pair *pair);
 
 #endif // LSTM_H

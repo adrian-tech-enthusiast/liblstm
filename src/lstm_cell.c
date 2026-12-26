@@ -330,11 +330,11 @@ double lstm_cell_compare_step(struct lstm_cell *cell, int index, const double *e
 }
 
 /** {@inheritdoc} */
-void lstm_cell_add_gradients(struct lstm_cell *cell, double scale, struct lstm_cell_trainable_params *sum) {
-  // Nothing comes after the last step, so its states have no gradient from there.
+void lstm_cell_add_gradients(struct lstm_cell *cell, double scale, const struct lstm_cell *next, struct lstm_cell_trainable_params *sum) {
+  // When nothing comes after the last step, its states have no gradient from there.
   for (int j = 0; j < cell->states_size; j++) {
-    cell->workspace->d_h->items[j] = 0.0;
-    cell->workspace->d_c->items[j] = 0.0;
+    cell->workspace->d_h->items[j] = (next == NULL) ? 0.0 : next->workspace->d_h->items[j];
+    cell->workspace->d_c->items[j] = (next == NULL) ? 0.0 : next->workspace->d_c->items[j];
   }
   for (int i = cell->step_count - 1; i >= 0; i--) {
     lstm_cell_compute_step_gradients(cell, cell->timestamps[i], scale, sum);
@@ -369,7 +369,7 @@ static struct lstm_cell_training_result measure_sequence(struct lstm_cell *cell,
 
   // The loss is the mean over the answers, and so is its gradient.
   lstm_cell_trainable_params_clear(cell->gradients);
-  lstm_cell_add_gradients(cell, 1.0 / answer_count, cell->gradients);
+  lstm_cell_add_gradients(cell, 1.0 / answer_count, NULL, cell->gradients);
   double loss = loss_sum / answer_count;
   double perplexity = (cell->output_kind == LSTM_OUTPUT_CLASS) ? exp(loss) : (double)NAN;
   struct lstm_cell_training_result result = {.loss = loss, .perplexity = perplexity, .accuracy = accuracy_sum / answer_count};
@@ -415,18 +415,8 @@ static int have_same_sizes(const struct lstm_cell_trainable_params *first, const
   return 1;
 }
 
-/**
- * Tell whether every weight is finite after an update.
- *
- * @param const struct lstm_cell *cell
- *   The cell.
- * @param const struct lstm_cell_trainable_params *gradients
- *   The gradient.
- *
- * @return int
- *   1 when it is; otherwise 0.
- */
-static int is_update_finite(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
+/** {@inheritdoc} */
+int lstm_cell_is_update_finite(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
   for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
     struct lstm_cell_params_block weights = lstm_cell_trainable_params_block(cell->params, index);
     struct lstm_cell_params_block gradient = lstm_cell_trainable_params_block(gradients, index);
@@ -453,7 +443,7 @@ int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_
   }
 
   // First look at all of them, so that a refusal leaves no weight changed.
-  if (is_update_finite(cell, gradients) == 0) {
+  if (lstm_cell_is_update_finite(cell, gradients) == 0) {
     log_refusal("An update would make a weight that isn't a finite number. The learning rate may be too high.");
     return 1;
   }

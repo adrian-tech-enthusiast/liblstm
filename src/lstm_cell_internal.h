@@ -88,9 +88,25 @@ double lstm_cell_compare_step(struct lstm_cell *cell, int index, const double *e
  * @param double scale
  *   What the loss is multiplied with. For the mean over the steps, it is 1 divided by the number of
  *   answers.
+ * @param const struct lstm_cell *next
+ *   A cell with as many states whose sequence went on from this one's last states, after this function
+ *   ran for it. NULL when nothing went on.
  * @param struct lstm_cell_trainable_params *sum
  *   The sum.
  */
-void lstm_cell_add_gradients(struct lstm_cell *cell, double scale, struct lstm_cell_trainable_params *sum);
+void lstm_cell_add_gradients(struct lstm_cell *cell, double scale, const struct lstm_cell *next, struct lstm_cell_trainable_params *sum);
+
+/**
+ * Tell whether an update would give finite weights only.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell.
+ * @param const struct lstm_cell_trainable_params *gradients
+ *   The gradient, from a cell of the same sizes.
+ *
+ * @return int
+ *   1 when it would; otherwise 0.
+ */
+int lstm_cell_is_update_finite(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients);
 
 #endif // LSTM_CELL_INTERNAL_H

@@ -16,15 +16,37 @@ jobs:
     name: Checks
     uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@9b54c5fe61fef1f69119f60550c14a81fe2696e1  # v1.15.0
 
+  # The shared checks don't know the folder examples/.
+  examples:
+    name: Examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MARCH: x86-64-v2
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build the library
+        run: |
+          .github/build.sh;
+
+      - name: Compile and run the examples
+        run: |
+          .github/examples.sh;
+
   # The one check a rule on main waits for: a job of its own, because GitHub
   # shows the shared ones under other names. Without always(), a failed check
   # would skip it, and GitHub counts a skipped job as passed.
   required:
     name: Run Unit Testing
-    needs: checks
+    needs: [checks, examples]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Fail unless every check passed
         run: |
-          test "${{ needs.checks.result }}" = "success";
+          test "${{ needs.checks.result }}" = "success" \
+            && test "${{ needs.examples.result }}" = "success";

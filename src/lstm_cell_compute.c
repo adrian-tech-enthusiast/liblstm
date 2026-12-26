@@ -71,11 +71,14 @@ void lstm_cell_workspace_destroy(struct lstm_cell_workspace *workspace) {
  *   Where the result is written, a number for each row.
  */
 static void compute_dense(const struct matrix *w, const struct vector *x, const struct vector *b, vector_walk_function activation, struct vector *result) {
+  // The compiler can do several numbers at once when the ends and the addresses can't change in the loop.
+  const int columns = w->columns;
+  const double *values = x->items;
   for (int row = 0; row < w->rows; row++) {
-    const double *weights = &w->items[(size_t)row * (size_t)w->columns];
+    const double *weights = &w->items[(size_t)row * (size_t)columns];
     double sum = 0.0;
-    for (int column = 0; column < w->columns; column++) {
-      sum += weights[column] * x->items[column];
+    for (int column = 0; column < columns; column++) {
+      sum += weights[column] * values[column];
     }
     result->items[row] = activation(sum + b->items[row]);
   }
@@ -117,11 +120,13 @@ void lstm_cell_compute_step(const struct lstm_cell *cell, struct lstm_cell_times
  *   The gradient by the bias.
  */
 static void add_dense_gradient(const struct vector *d, const struct vector *x, struct matrix *d_w, struct vector *d_b) {
+  const int columns = d_w->columns;
+  const double *values = x->items;
   for (int row = 0; row < d_w->rows; row++) {
-    double *row_gradient = &d_w->items[(size_t)row * (size_t)d_w->columns];
+    double *row_gradient = &d_w->items[(size_t)row * (size_t)columns];
     double by_sum = d->items[row];
-    for (int column = 0; column < d_w->columns; column++) {
-      row_gradient[column] += by_sum * x->items[column];
+    for (int column = 0; column < columns; column++) {
+      row_gradient[column] += by_sum * values[column];
     }
     d_b->items[row] += by_sum;
   }
@@ -139,12 +144,14 @@ static void add_dense_gradient(const struct vector *d, const struct vector *x, s
  *   reads the input first, whose gradient nobody needs.
  */
 static void add_input_gradient(const struct matrix *w, const struct vector *d, struct vector *d_x) {
-  int first_column = w->columns - d_x->capacity;
+  const int count = d_x->capacity;
+  int first_column = w->columns - count;
+  double *gradient = d_x->items;
   for (int row = 0; row < w->rows; row++) {
     const double *weights = &w->items[((size_t)row * (size_t)w->columns) + (size_t)first_column];
     double by_sum = d->items[row];
-    for (int column = 0; column < d_x->capacity; column++) {
-      d_x->items[column] += weights[column] * by_sum;
+    for (int column = 0; column < count; column++) {
+      gradient[column] += weights[column] * by_sum;
     }
   }
 }

@@ -83,18 +83,8 @@ double lstm_output_loss(enum lstm_output kind, const struct vector *raw_output, 
   return loss / count;
 }
 
-/**
- * Find the largest of some numbers.
- *
- * @param const double *values
- *   The numbers.
- * @param int count
- *   How many there are, at least 1.
- *
- * @return int
- *   The index of the largest one; the first of them when several are equal.
- */
-static int find_largest(const double *values, int count) {
+/** {@inheritdoc} */
+int lstm_output_find_largest(const double *values, int count) {
   int largest = 0;
   for (int i = 1; i < count; i++) {
     if (values[i] > values[largest]) {
@@ -110,8 +100,8 @@ double lstm_output_accuracy(enum lstm_output kind, const struct vector *output, 
 
   // Classes are one answer together: the likeliest one.
   if (kind == LSTM_OUTPUT_CLASS) {
-    int given_class = find_largest(output->items, count);
-    int expected_class = find_largest(expected, count);
+    int given_class = lstm_output_find_largest(output->items, count);
+    int expected_class = lstm_output_find_largest(expected, count);
     return (given_class == expected_class) ? 1.0 : 0.0;
   }
 
