@@ -1,0 +1,107 @@
+#ifndef LSTM_FILE_H
+#define LSTM_FILE_H
+
+#include <json.h>
+
+/**
+ * An object in a file, and where it stands.
+ */
+struct lstm_file_part {
+
+  /**
+   * The object. It belongs to the file.
+   *
+   * @var struct json *object.
+   */
+  struct json *object;
+
+  /**
+   * What a message says before the name of a member: nothing in the file of a model, and "encoder." or
+   * "decoder." in the file of an encoder-decoder.
+   *
+   * @var const char *path.
+   */
+  const char *path;
+};
+
+/**
+ * Log what is wrong with a member.
+ *
+ * @param const struct lstm_file_part *part
+ *   The object.
+ * @param const char *reason
+ *   What is wrong.
+ * @param const char *name
+ *   The member's name.
+ */
+void lstm_file_log_member(const struct lstm_file_part *part, const char *reason, const char *name);
+
+/**
+ * Read a number.
+ *
+ * @param const struct lstm_file_part *part
+ *   The object.
+ * @param const char *name
+ *   The number's name.
+ * @param double *value_out
+ *   Where the number is written, on success only.
+ *
+ * @return int
+ *   0 on success; otherwise 1, and the reason is logged.
+ */
+int lstm_file_read_number(const struct lstm_file_part *part, const char *name, double *value_out);
+
+/**
+ * Read a whole number that isn't negative and fits into an int.
+ *
+ * @param const struct lstm_file_part *part
+ *   The object.
+ * @param const char *name
+ *   The number's name.
+ * @param int *value_out
+ *   Where the number is written, on success only.
+ *
+ * @return int
+ *   0 on success; otherwise 1, and the reason is logged.
+ */
+int lstm_file_read_whole_number(const struct lstm_file_part *part, const char *name, int *value_out);
+
+/**
+ * Make an object of its members.
+ *
+ * @param struct json **members
+ *   The members. The object takes all of them. When one is NULL, all are freed.
+ * @param int count
+ *   How many there are.
+ *
+ * @return struct json*
+ *   The object, which json_destroy() frees; otherwise NULL, when a member or the memory is missing.
+ */
+struct json *lstm_file_create_object(struct json **members, int count);
+
+/**
+ * Write an object into a file, and free the object. An earlier file with this name stays as it was until
+ * the new one is complete.
+ *
+ * @param struct json *object
+ *   The object. NULL when it couldn't be made: that is logged here.
+ * @param const char *filepath
+ *   The path of the file.
+ *
+ * @return int
+ *   0 on success; otherwise 1, and the reason is logged.
+ */
+int lstm_file_save(struct json *object, const char *filepath);
+
+/**
+ * Read a file.
+ *
+ * @param const char *filepath
+ *   The path of the file.
+ *
+ * @return struct json*
+ *   What is in it, which json_destroy() frees; otherwise NULL, and the reason is logged.
+ */
+struct json *lstm_file_open(const char *filepath);
+
+#endif // LSTM_FILE_H

@@ -761,6 +761,34 @@ int lstm_pair_train(struct lstm_pair *pair, struct matrix *const *inputs, struct
 struct matrix *lstm_pair_predict(struct lstm_pair *pair, const struct matrix *input, int step_count);
 
 /**
+ * Save a pair into a file, as lstm_model_save() does. lstm_pair_open() makes the same pair of it again.
+ *
+ * @param const struct lstm_pair *pair
+ *   The pair.
+ * @param const char *filepath
+ *   The path of the file.
+ *
+ * @return int
+ *   0 on success; otherwise 1, when an argument is NULL, a weight isn't a finite number, the memory is
+ *   missing or the file can't be written. An earlier file with this name is then as it was.
+ */
+int lstm_pair_save(const struct lstm_pair *pair, const char *filepath);
+
+/**
+ * Make a pair of a file that lstm_pair_save() wrote. Every weight is the same bit for bit, so its training
+ * can go on.
+ *
+ * @param const char *filepath
+ *   The path of the file.
+ *
+ * @return struct lstm_pair*
+ *   The pair, which lstm_pair_destroy() frees; otherwise NULL, when the path is NULL, the file can't be
+ *   read, isn't a whole pair or is the file of one model, when its two models break a rule of
+ *   lstm_pair_create(), or when the memory is missing.
+ */
+struct lstm_pair *lstm_pair_open(const char *filepath);
+
+/**
  * Free a pair and both of its models.
  *
  * @param struct lstm_pair *pair

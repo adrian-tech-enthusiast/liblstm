@@ -1,0 +1,30 @@
+#ifndef LSTM_MODEL_FILE_H
+#define LSTM_MODEL_FILE_H
+
+#include "../include/lstm.h"
+#include "lstm_file.h"
+
+/**
+ * Make an object of a model, as the README describes it.
+ *
+ * @param const struct lstm_model *model
+ *   The model.
+ *
+ * @return struct json*
+ *   The object, which json_destroy() frees; otherwise NULL, when the memory is missing or a number isn't
+ *   finite.
+ */
+struct json *lstm_model_file_create_object(const struct lstm_model *model);
+
+/**
+ * Make a model of its object.
+ *
+ * @param const struct lstm_file_part *part
+ *   The object.
+ *
+ * @return struct lstm_model*
+ *   The model; otherwise NULL, and the reason is logged.
+ */
+struct lstm_model *lstm_model_file_read_object(const struct lstm_file_part *part);
+
+#endif // LSTM_MODEL_FILE_H

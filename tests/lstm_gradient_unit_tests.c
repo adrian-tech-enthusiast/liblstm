@@ -470,6 +470,8 @@ struct limit_case {
  */
 static const struct limit_case limit_cases[] = {
   {"a gradient over the limit", 3.5, {2.0, -3.0, 6.0}, {1.0, -1.5, 3.0}},
+  {"a gradient a little over the limit", 6.86, {2.0, -3.0, 6.0}, {1.96, -2.94, 5.88}},
+  {"a gradient a thousandth over the limit", 6.993, {2.0, -3.0, 6.0}, {1.998, -2.997, 5.994}},
   {"a gradient of the limit's length", 7.0, {2.0, -3.0, 6.0}, {2.0, -3.0, 6.0}},
   {"a gradient below the limit", 7.5, {2.0, -3.0, 6.0}, {2.0, -3.0, 6.0}},
   {"no limit", 0.0, {2.0, -3.0, 6.0}, {2.0, -3.0, 6.0}},
