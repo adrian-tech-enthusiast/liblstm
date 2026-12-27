@@ -1,6 +1,18 @@
+/**
+ * @file lstm_cell_parameters.c
+ * @brief The weights and biases of a cell, and its gradient, which has a number for each of them. A cell
+ *   creates both, its update and the gradient's limit walk through them, and the files write and read
+ *   them.
+ */
+
 #include <math.h>
 #include <allocator.h>
 #include "lstm_cell_parameters.h"
+
+/**
+ * Which layer is the forget gate.
+ */
+#define FORGET_GATE 0
 
 /**
  * The forget gate's bias in a new cell: the gate starts at sigmoid(1) = 0.73, and the cell remembers
@@ -9,56 +21,73 @@
 #define FORGET_GATE_BIAS 1.0
 
 /**
- * Tell whether one of the weights or biases is missing.
+ * Tell whether every layer has its weights and its bias.
  *
- * @param const struct lstm_cell_trainable_params *params
+ * @param const struct lstm_cell_trainable_params *parameters
  *   The parameters.
  *
  * @return int
- *   1 when one of them is NULL; otherwise 0.
+ *   1 when it has; 0 when one of them is NULL.
  */
-static int has_null_block(const struct lstm_cell_trainable_params *params) {
-  if (params->w_f == NULL || params->b_f == NULL || params->w_i == NULL || params->b_i == NULL || params->w_c == NULL || params->b_c == NULL || params->w_o == NULL || params->b_o == NULL || params->w_y == NULL || params->b_y == NULL) {
-    return 1;
+static int has_all_layers(const struct lstm_cell_trainable_params *parameters) {
+  for (int i = 0; i < LSTM_LAYER_COUNT; i++) {
+    struct lstm_layer layer = lstm_internal_parameters_layer(parameters, i);
+    if (layer.weights == NULL || layer.bias == NULL) {
+      return 0;
+    }
   }
-  return 0;
+  return 1;
 }
 
 /** {@inheritdoc} */
 struct lstm_cell_trainable_params *lstm_internal_parameters_create(const struct lstm_cell *cell) {
-  struct lstm_cell_trainable_params *params = allocator_allocate(1, sizeof *params);
-  if (params == NULL) {
+  struct lstm_cell_trainable_params *parameters = allocator_allocate(1, sizeof *parameters);
+  if (parameters == NULL) {
     return NULL;
   }
 
   // Each gate reads the input and the hidden state. A new matrix and a new vector hold zeros.
   int gate_columns = cell->input_size + cell->states_size;
-  params->w_f = matrix_create(cell->states_size, gate_columns);
-  params->b_f = vector_create(cell->states_size);
-  params->w_i = matrix_create(cell->states_size, gate_columns);
-  params->b_i = vector_create(cell->states_size);
-  params->w_c = matrix_create(cell->states_size, gate_columns);
-  params->b_c = vector_create(cell->states_size);
-  params->w_o = matrix_create(cell->states_size, gate_columns);
-  params->b_o = vector_create(cell->states_size);
+  parameters->w_f = matrix_create(cell->states_size, gate_columns);
+  parameters->b_f = vector_create(cell->states_size);
+  parameters->w_i = matrix_create(cell->states_size, gate_columns);
+  parameters->b_i = vector_create(cell->states_size);
+  parameters->w_c = matrix_create(cell->states_size, gate_columns);
+  parameters->b_c = vector_create(cell->states_size);
+  parameters->w_o = matrix_create(cell->states_size, gate_columns);
+  parameters->b_o = vector_create(cell->states_size);
 
   // The output reads the hidden state only.
-  params->w_y = matrix_create(cell->output_size, cell->states_size);
-  params->b_y = vector_create(cell->output_size);
-  if (has_null_block(params) != 0) {
-    lstm_internal_parameters_destroy(params);
+  parameters->w_y = matrix_create(cell->output_size, cell->states_size);
+  parameters->b_y = vector_create(cell->output_size);
+  if (!has_all_layers(parameters)) {
+    lstm_internal_parameters_destroy(parameters);
     return NULL;
   }
-  return params;
+  return parameters;
+}
+
+/** {@inheritdoc} */
+void lstm_internal_parameters_destroy(struct lstm_cell_trainable_params *parameters) {
+  if (parameters == NULL) {
+    return;
+  }
+
+  // Both functions do nothing for NULL.
+  for (int i = 0; i < LSTM_LAYER_COUNT; i++) {
+    struct lstm_layer layer = lstm_internal_parameters_layer(parameters, i);
+    matrix_destroy(layer.weights);
+    vector_destroy(layer.bias);
+  }
+  allocator_free(parameters);
 }
 
 /**
- * Draw a matrix's weights evenly between -r and r, with r = sqrt(6 / (inputs + outputs)).
- *
- * The inputs are its columns, and the outputs its rows.
+ * Draw a layer's weights evenly between -r and r, with r = sqrt(6 / (inputs + outputs)). The inputs are
+ * the columns, and the outputs the rows.
  *
  * @param struct matrix *weights
- *   The matrix.
+ *   The weights.
  * @param vector_uniform_function uniform
  *   The caller's generator, which isn't NULL.
  * @param void *state
@@ -71,61 +100,50 @@ static void draw_weights(struct matrix *weights, vector_uniform_function uniform
 }
 
 /** {@inheritdoc} */
-void lstm_internal_parameters_draw(struct lstm_cell_trainable_params *params, vector_uniform_function uniform, void *state) {
-  // The weights, in the order of the struct, so that the same generator gives the same cell.
-  draw_weights(params->w_f, uniform, state);
-  draw_weights(params->w_i, uniform, state);
-  draw_weights(params->w_c, uniform, state);
-  draw_weights(params->w_o, uniform, state);
-  draw_weights(params->w_y, uniform, state);
+void lstm_internal_parameters_draw(struct lstm_cell_trainable_params *parameters, vector_uniform_function uniform, void *state) {
+  // Always in this order, so that the same generator gives the same cell.
+  for (int i = 0; i < LSTM_LAYER_COUNT; i++) {
+    struct lstm_layer layer = lstm_internal_parameters_layer(parameters, i);
+    draw_weights(layer.weights, uniform, state);
+  }
 
   // The forget gate starts open. The other biases stay at zero.
-  (void)vector_fill(params->b_f, FORGET_GATE_BIAS); // As above.
+  struct lstm_layer forget_gate = lstm_internal_parameters_layer(parameters, FORGET_GATE);
+  (void)vector_fill(forget_gate.bias, FORGET_GATE_BIAS); // It refuses only NULL.
 }
 
 /** {@inheritdoc} */
-struct lstm_number_list lstm_internal_parameters_list(const struct lstm_cell_trainable_params *params, int index) {
-  const struct matrix *matrices[] = {params->w_f, params->w_i, params->w_c, params->w_o, params->w_y};
-  const struct vector *biases[] = {params->b_f, params->b_i, params->b_c, params->b_o, params->b_y};
-  int pair = index / 2;
+struct lstm_layer lstm_internal_parameters_layer(const struct lstm_cell_trainable_params *parameters, int index) {
+  const struct lstm_layer layers[LSTM_LAYER_COUNT] = {
+    {.weights = parameters->w_f, .bias = parameters->b_f},
+    {.weights = parameters->w_i, .bias = parameters->b_i},
+    {.weights = parameters->w_c, .bias = parameters->b_c},
+    {.weights = parameters->w_o, .bias = parameters->b_o},
+    {.weights = parameters->w_y, .bias = parameters->b_y},
+  };
+  return layers[index];
+}
 
-  // An even index is a matrix, and the odd one after it its bias.
+/** {@inheritdoc} */
+struct lstm_number_list lstm_internal_parameters_list(const struct lstm_cell_trainable_params *parameters, int index) {
+  struct lstm_layer layer = lstm_internal_parameters_layer(parameters, index / 2);
+
+  // An even index is the weights, and the odd one after it the bias.
   if (index % 2 == 0) {
-    const struct matrix *matrix = matrices[pair];
-    size_t count = (size_t)matrix->rows * (size_t)matrix->columns;
-    struct lstm_number_list weights = {.values = matrix->items, .count = count};
+    size_t weight_count = (size_t)layer.weights->rows * (size_t)layer.weights->columns;
+    struct lstm_number_list weights = {.values = layer.weights->items, .count = weight_count};
     return weights;
   }
-  struct lstm_number_list bias = {.values = biases[pair]->items, .count = (size_t)biases[pair]->capacity};
+  struct lstm_number_list bias = {.values = layer.bias->items, .count = (size_t)layer.bias->capacity};
   return bias;
 }
 
 /** {@inheritdoc} */
-void lstm_internal_parameters_clear(struct lstm_cell_trainable_params *params) {
+void lstm_internal_parameters_clear(struct lstm_cell_trainable_params *parameters) {
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
-    struct lstm_number_list block = lstm_internal_parameters_list(params, index);
-    for (size_t i = 0; i < block.count; i++) {
-      block.values[i] = 0.0;
+    struct lstm_number_list list = lstm_internal_parameters_list(parameters, index);
+    for (size_t i = 0; i < list.count; i++) {
+      list.values[i] = 0.0;
     }
   }
-}
-
-/** {@inheritdoc} */
-void lstm_internal_parameters_destroy(struct lstm_cell_trainable_params *params) {
-  if (params == NULL) {
-    return;
-  }
-
-  // Both functions do nothing for NULL.
-  matrix_destroy(params->w_f);
-  vector_destroy(params->b_f);
-  matrix_destroy(params->w_i);
-  vector_destroy(params->b_i);
-  matrix_destroy(params->w_c);
-  vector_destroy(params->b_c);
-  matrix_destroy(params->w_o);
-  vector_destroy(params->b_o);
-  matrix_destroy(params->w_y);
-  vector_destroy(params->b_y);
-  allocator_free(params);
 }

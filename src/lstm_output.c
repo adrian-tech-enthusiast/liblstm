@@ -1,3 +1,10 @@
+/**
+ * @file lstm_output.c
+ * @brief What the three kinds of output mean: how a number, a yes or no and a class are shown, what may be
+ *   expected of them, and what their loss and their accuracy are. The forward and the backward pass ask
+ *   here.
+ */
+
 #include <math.h>
 #include <activation.h>
 #include <loss.h>
@@ -31,7 +38,7 @@ int lstm_internal_output_is_known(enum lstm_output kind) {
 void lstm_internal_output_show(enum lstm_output kind, const struct vector *raw_output, struct vector *output) {
   // The softmax looks at all classes at once.
   if (kind == LSTM_OUTPUT_CLASS) {
-    (void)isoftmax(raw_output->items, output->items, raw_output->capacity);
+    (void)isoftmax(raw_output->items, output->items, raw_output->capacity); // It gives its output back.
     return;
   }
   for (int i = 0; i < raw_output->capacity; i++) {
@@ -60,27 +67,60 @@ int lstm_internal_output_is_allowed(enum lstm_output kind, const double *expecte
   return 1;
 }
 
+/**
+ * Compare a number with the expected one. The squared error is twice the quadratic loss.
+ *
+ * @param double raw
+ *   The raw output, which is the number itself.
+ * @param double expected
+ *   The expected number.
+ * @param double *gradient_out
+ *   Where the gradient by the raw output is written.
+ *
+ * @return double
+ *   The squared error.
+ */
+static double compare_number(double raw, double expected, double *gradient_out) {
+  *gradient_out = 2.0 * iquadratic_loss_derivative(expected, raw);
+  return 2.0 * iquadratic_loss(expected, raw);
+}
+
+/**
+ * Compare the probability of a yes with the expected one.
+ *
+ * @param double raw
+ *   The raw output, whose sigmoid is the probability.
+ * @param double expected
+ *   The expected probability.
+ * @param double *gradient_out
+ *   Where the gradient by the raw output is written.
+ *
+ * @return double
+ *   The binary cross-entropy.
+ */
+static double compare_yes_no(double raw, double expected, double *gradient_out) {
+  *gradient_out = ibinary_cross_entropy_derivative(expected, raw);
+  return ibinary_cross_entropy(expected, raw);
+}
+
 /** {@inheritdoc} */
 double lstm_internal_output_loss(enum lstm_output kind, const struct vector *raw_output, const double *expected, struct vector *error) {
   int count = raw_output->capacity;
   if (kind == LSTM_OUTPUT_CLASS) {
+    // It gives its output back, and refuses only targets that aren't probabilities.
     (void)isoftmax_cross_entropy_distribution_derivative(raw_output->items, expected, count, error->items);
     return isoftmax_cross_entropy_distribution(raw_output->items, expected, count);
   }
 
-  // The mean over the outputs. The squared error is twice the quadratic loss.
-  double loss = 0.0;
+  // The mean over the outputs.
+  double loss_sum = 0.0;
   for (int i = 0; i < count; i++) {
     double raw = raw_output->items[i];
-    if (kind == LSTM_OUTPUT_YES_NO) {
-      loss += ibinary_cross_entropy(expected[i], raw);
-      error->items[i] = ibinary_cross_entropy_derivative(expected[i], raw) / count;
-    } else {
-      loss += 2.0 * iquadratic_loss(expected[i], raw);
-      error->items[i] = 2.0 * iquadratic_loss_derivative(expected[i], raw) / count;
-    }
+    double gradient = 0.0;
+    loss_sum += (kind == LSTM_OUTPUT_YES_NO) ? compare_yes_no(raw, expected[i], &gradient) : compare_number(raw, expected[i], &gradient);
+    error->items[i] = gradient / count;
   }
-  return loss / count;
+  return loss_sum / count;
 }
 
 /** {@inheritdoc} */
@@ -92,6 +132,26 @@ int lstm_internal_output_find_largest(const double *values, int count) {
     }
   }
   return largest;
+}
+
+/**
+ * Tell whether one number or one yes or no is right.
+ *
+ * @param enum lstm_output kind
+ *   The kind of output, not a class.
+ * @param double given
+ *   The output.
+ * @param double expected
+ *   The expected output.
+ *
+ * @return int
+ *   1 when a number is close enough, or a probability on the right side; otherwise 0.
+ */
+static int is_answer_right(enum lstm_output kind, double given, double expected) {
+  if (kind == LSTM_OUTPUT_YES_NO) {
+    return (given >= YES_LIMIT) == (expected >= YES_LIMIT);
+  }
+  return fabs(given - expected) < NUMBER_TOLERANCE;
 }
 
 /** {@inheritdoc} */
@@ -108,11 +168,7 @@ double lstm_internal_output_accuracy(enum lstm_output kind, const struct vector 
   // The other kinds have one answer for each output.
   int right_count = 0;
   for (int i = 0; i < count; i++) {
-    int is_right = fabs(output->items[i] - expected[i]) < NUMBER_TOLERANCE;
-    if (kind == LSTM_OUTPUT_YES_NO) {
-      is_right = (output->items[i] >= YES_LIMIT) == (expected[i] >= YES_LIMIT);
-    }
-    right_count += is_right;
+    right_count += is_answer_right(kind, output->items[i], expected[i]);
   }
   return (double)right_count / count;
 }

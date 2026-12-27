@@ -1,3 +1,7 @@
+/**
+ * @file lstm_pair_file.h
+ * @brief How to tell the two kinds of file apart.
+ */
 #ifndef LSTM_PAIR_FILE_H
 #define LSTM_PAIR_FILE_H
 

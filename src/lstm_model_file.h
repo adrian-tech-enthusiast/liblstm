@@ -1,3 +1,7 @@
+/**
+ * @file lstm_model_file.h
+ * @brief A model as an object of a file. The file of an encoder-decoder has two of them.
+ */
 #ifndef LSTM_MODEL_FILE_H
 #define LSTM_MODEL_FILE_H
 

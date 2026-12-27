@@ -1,3 +1,9 @@
+/**
+ * @file lstm_file.c
+ * @brief The JSON behind both files. It reads single members and says which one is wrong, and it writes a
+ *   file so that an earlier one stays until the new one is complete.
+ */
+
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -20,6 +26,7 @@
 /** {@inheritdoc} */
 void lstm_internal_file_log_member(const struct lstm_file_part *part, const char *reason, const char *name) {
   char member[MEMBER_NAME_SIZE];
+  // Every name fits, with the object before it.
   (void)snprintf(member, sizeof(member), "%s%s", part->path, name);
   lstm_internal_log_detail(reason, member);
 }
@@ -49,6 +56,15 @@ int lstm_internal_file_read_whole_number(const struct lstm_file_part *part, cons
 }
 
 /** {@inheritdoc} */
+int lstm_internal_file_check_format(const struct lstm_file_part *part, int known_format, const char *reason) {
+  int format = 0;
+  if (lstm_internal_file_read_whole_number(part, "format", &format) != 0) {
+    return 1;
+  }
+  return (format == known_format) ? 0 : lstm_internal_refuse(reason);
+}
+
+/** {@inheritdoc} */
 struct json *lstm_internal_file_create_object(struct json **members, int count) {
   // The object takes all of them, or none when one is NULL.
   struct json *object = json_empty_object();
@@ -65,8 +81,7 @@ int lstm_internal_file_save(struct json *object, const char *filepath) {
   char *text = json_encode(object);
   json_destroy(object);
   if (text == NULL) {
-    lstm_internal_log_refusal("A model can't be written: the memory is missing, or one of its numbers isn't finite.");
-    return 1;
+    return lstm_internal_refuse("A model can't be written: the memory is missing, or one of its numbers isn't finite.");
   }
 
   // An earlier file stays as it was until the new one is complete.

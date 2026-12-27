@@ -1,3 +1,7 @@
+/**
+ * @file lstm_model.h
+ * @brief What a model holds, and what the pair and the files ask of it.
+ */
 #ifndef LSTM_MODEL_H
 #define LSTM_MODEL_H
 

@@ -1,10 +1,15 @@
+/**
+ * @file lstm_pair_file.c
+ * @brief The file of an encoder-decoder: what it is, and its two models as objects. The README describes
+ *   it.
+ */
+
 #include <string.h>
 #include <json.h>
-#include "../include/lstm.h"
 #include "lstm_file.h"
 #include "lstm_log.h"
-#include "lstm_model.h"
 #include "lstm_model_file.h"
+#include "lstm_model.h"
 #include "lstm_pair.h"
 #include "lstm_pair_file.h"
 
@@ -59,8 +64,7 @@ static struct json *create_model_member(const char *name, const struct lstm_mode
 /** {@inheritdoc} */
 int lstm_pair_save(const struct lstm_pair *pair, const char *filepath) {
   if (pair == NULL || filepath == NULL) {
-    lstm_internal_log_refusal("Saving a pair needs the pair and the path of a file.");
-    return 1;
+    return lstm_internal_refuse("Saving a pair needs the pair and the path of a file.");
   }
   struct json *members[MEMBER_COUNT] = {
     json_object_string("kind", FILE_KIND),
@@ -115,17 +119,12 @@ static struct lstm_pair *read_models(const struct lstm_file_part *encoder_part, 
  *   The pair; otherwise NULL, and the reason is logged.
  */
 static struct lstm_pair *read_pair(struct json *file) {
-  if (lstm_internal_file_is_pair(file) == 0) {
+  if (!lstm_internal_file_is_pair(file)) {
     lstm_internal_log_refusal("The file doesn't hold an encoder-decoder. If it holds one model, lstm_model_open() opens it.");
     return NULL;
   }
   const struct lstm_file_part part = {.object = file, .path = ""};
-  int format = 0;
-  if (lstm_internal_file_read_whole_number(&part, "format", &format) != 0) {
-    return NULL;
-  }
-  if (format != FILE_FORMAT) {
-    lstm_internal_log_refusal("The file of a pair has a format that this version of the library doesn't know.");
+  if (lstm_internal_file_check_format(&part, FILE_FORMAT, "The file of a pair has a format that this version of the library doesn't know.") != 0) {
     return NULL;
   }
   const struct lstm_file_part encoder = {.object = json_get_object(file, "encoder"), .path = "encoder."};

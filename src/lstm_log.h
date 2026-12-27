@@ -1,3 +1,7 @@
+/**
+ * @file lstm_log.h
+ * @brief The refusals: every file logs through these functions why a call is refused or failed.
+ */
 #ifndef LSTM_LOG_H
 #define LSTM_LOG_H
 
@@ -18,5 +22,16 @@ void lstm_internal_log_refusal(const char *reason);
  *   What stands behind them: a reason, or the name of a member.
  */
 void lstm_internal_log_detail(const char *beginning, const char *detail);
+
+/**
+ * Log why a call is refused or failed, for a function whose answer is then 1.
+ *
+ * @param const char *reason
+ *   The reason.
+ *
+ * @return int
+ *   1, always.
+ */
+int lstm_internal_refuse(const char *reason);
 
 #endif // LSTM_LOG_H

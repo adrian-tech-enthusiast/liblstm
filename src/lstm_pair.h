@@ -1,3 +1,8 @@
+/**
+ * @file lstm_pair.h
+ * @brief What an encoder-decoder holds, and what its file asks of it: the rules for its two models, and
+ *   how they become a pair.
+ */
 #ifndef LSTM_PAIR_H
 #define LSTM_PAIR_H
 

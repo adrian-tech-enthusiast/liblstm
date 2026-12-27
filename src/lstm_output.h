@@ -1,3 +1,7 @@
+/**
+ * @file lstm_output.h
+ * @brief What the three kinds of output mean. Only this part asks which kind it is.
+ */
 #ifndef LSTM_OUTPUT_H
 #define LSTM_OUTPUT_H
 
@@ -53,7 +57,7 @@ int lstm_internal_output_is_allowed(enum lstm_output kind, const double *expecte
  * @param const struct vector *raw_output
  *   The raw output.
  * @param const double *expected
- *   The expected output, as many numbers, which lstm_internal_output_is_allowed() accepts.
+ *   The expected output, as many numbers, which lstm_internal_output_is_allowed() allows.
  * @param struct vector *error
  *   Where the gradient is written, as many numbers.
  *

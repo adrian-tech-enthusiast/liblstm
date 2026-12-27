@@ -1,3 +1,8 @@
+/**
+ * @file lstm_gradient_limit.h
+ * @brief The limit of a gradient's length, which both models ask for between the backward pass and the
+ *   update.
+ */
 #ifndef LSTM_GRADIENT_LIMIT_H
 #define LSTM_GRADIENT_LIMIT_H
 

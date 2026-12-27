@@ -1,3 +1,8 @@
+/**
+ * @file lstm_file.h
+ * @brief What the file of a model and the file of an encoder-decoder have in common: named numbers, and
+ *   an object that is written or read as a whole.
+ */
 #ifndef LSTM_FILE_H
 #define LSTM_FILE_H
 
@@ -65,6 +70,21 @@ int lstm_internal_file_read_number(const struct lstm_file_part *part, const char
  *   0 on success; otherwise 1, and the reason is logged.
  */
 int lstm_internal_file_read_whole_number(const struct lstm_file_part *part, const char *name, int *value_out);
+
+/**
+ * Check which format an object has, and log the reason when it is refused.
+ *
+ * @param const struct lstm_file_part *part
+ *   The object.
+ * @param int known_format
+ *   The only format that this version of the library reads.
+ * @param const char *reason
+ *   What is logged for another one.
+ *
+ * @return int
+ *   0 when it is the known one; otherwise 1.
+ */
+int lstm_internal_file_check_format(const struct lstm_file_part *part, int known_format, const char *reason);
 
 /**
  * Make an object of its members.
