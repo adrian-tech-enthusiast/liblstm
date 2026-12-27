@@ -4,8 +4,8 @@
 #include <string.h>
 #include <test.h>
 #include "../include/lstm.h"
-#include "../src/lstm_cell_trainable_params.h"
-#include "../src/lstm_gradient.h"
+#include "../src/lstm_cell_parameters.h"
+#include "../src/lstm_gradient_limit.h"
 #include "lstm_gradient_unit_tests.h"
 #include "test_sequence.h"
 
@@ -185,8 +185,8 @@ static const struct known_case known_cases[] = {
  */
 static void set_params(struct lstm_cell_trainable_params *params, const double *values) {
   size_t first = 0;
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    struct lstm_cell_params_block block = lstm_cell_trainable_params_block(params, index);
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    struct lstm_number_list block = lstm_internal_parameters_list(params, index);
     memcpy(block.values, &values[first], block.count * sizeof(double));
     first += block.count;
   }
@@ -222,8 +222,8 @@ static int check_known_results(struct lstm_cell *cell, const struct test_sequenc
 
   // The gradient by each matrix and each bias.
   size_t first = 0;
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    struct lstm_cell_params_block block = lstm_cell_trainable_params_block(gradient, index);
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    struct lstm_number_list block = lstm_internal_parameters_list(gradient, index);
     (void)snprintf(name, sizeof(name), "%s: the gradient of block %d", known->name, index);
     failures += unit_test_array(name, block.values, &known->gradient[first], block.count, TOLERANCE);
     first += block.count;
@@ -342,11 +342,11 @@ static int count_wrong_gradients(struct lstm_cell *cell, const struct test_seque
 
   // The training inside compute_difference() writes a gradient too, so each number is read first.
   int wrong_count = 0;
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    struct lstm_cell_params_block weights = lstm_cell_trainable_params_block(cell->params, index);
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    struct lstm_number_list weights = lstm_internal_parameters_list(cell->params, index);
     for (size_t i = 0; i < weights.count; i++) {
       (void)compute_loss(cell, sequence);
-      double computed = lstm_cell_trainable_params_block(cell->gradients, index).values[i];
+      double computed = lstm_internal_parameters_list(cell->gradients, index).values[i];
       double difference = compute_difference(cell, sequence, &weights.values[i]);
       double limit = (RELATIVE_TOLERANCE * fabs(difference)) + DIFFERENCE_NOISE;
       if (!(fabs(computed - difference) <= limit)) {
@@ -503,14 +503,14 @@ static int check_limits(void) {
   for (size_t i = 0; i < sizeof(limit_cases) / sizeof(limit_cases[0]); i++) {
     const struct limit_case *limited = &limit_cases[i];
     for (size_t part_count = 1; part_count <= 2; part_count++) {
-      lstm_cell_trainable_params_clear(cell->gradients);
-      lstm_cell_trainable_params_clear(other->gradients);
+      lstm_internal_parameters_clear(cell->gradients);
+      lstm_internal_parameters_clear(other->gradients);
       double *first = cell->gradients->w_f->items;
       double *last = (part_count == 1) ? &first[2] : &other->gradients->b_y->items[0];
       first[0] = limited->before[0];
       first[1] = limited->before[1];
       *last = limited->before[2];
-      lstm_gradient_limit(parts, part_count, limited->limit);
+      lstm_internal_gradient_limit(parts, part_count, limited->limit);
 
       // Relative to the second number, because some cases are very small.
       double size = fabs(limited->after[1]);

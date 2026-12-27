@@ -14,8 +14,8 @@
 #include <prng.h>
 #include <test.h>
 #include "../include/lstm.h"
-#include "../src/lstm_model_internal.h"
-#include "../src/lstm_pair_internal.h"
+#include "../src/lstm_model.h"
+#include "../src/lstm_pair.h"
 #include "lstm_pair_file_unit_tests.h"
 #include "test_log.h"
 #include "test_memory.h"
@@ -264,8 +264,8 @@ static int check_round_trip(void) {
   int failures = unit_test_report("a trained pair", opened != NULL, "it is saved and opened");
   if (pair != NULL && opened != NULL) {
     // The options are those that the pair was created with.
-    const struct lstm_model_options opened_encoder = lstm_model_get_options(opened->encoder);
-    const struct lstm_model_options opened_decoder = lstm_model_get_options(opened->decoder);
+    const struct lstm_model_options opened_encoder = lstm_internal_model_get_options(opened->encoder);
+    const struct lstm_model_options opened_decoder = lstm_internal_model_get_options(opened->decoder);
     int is_same = are_options_same(&opened_encoder, &encoder);
     failures += unit_test_report("a trained pair", is_same, "the encoder has the same options");
     is_same = are_options_same(&opened_decoder, &decoder);

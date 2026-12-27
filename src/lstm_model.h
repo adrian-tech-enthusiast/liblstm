@@ -1,5 +1,9 @@
-#ifndef LSTM_MODEL_INTERNAL_H
-#define LSTM_MODEL_INTERNAL_H
+/**
+ * @file lstm_model.h
+ * @brief What a model holds, and what the pair and the files ask of it.
+ */
+#ifndef LSTM_MODEL_H
+#define LSTM_MODEL_H
 
 #include "../include/lstm.h"
 
@@ -32,7 +36,7 @@ struct lstm_model {
  * @return struct lstm_model*
  *   The model, which lstm_model_destroy() frees; otherwise NULL, as lstm_model_create().
  */
-struct lstm_model *lstm_model_create_zeros(const struct lstm_model_options *options);
+struct lstm_model *lstm_internal_model_create_zeros(const struct lstm_model_options *options);
 
 /**
  * Give the options of a model.
@@ -43,6 +47,6 @@ struct lstm_model *lstm_model_create_zeros(const struct lstm_model_options *opti
  * @return struct lstm_model_options
  *   The options it was created with.
  */
-struct lstm_model_options lstm_model_get_options(const struct lstm_model *model);
+struct lstm_model_options lstm_internal_model_get_options(const struct lstm_model *model);
 
-#endif // LSTM_MODEL_INTERNAL_H
+#endif // LSTM_MODEL_H

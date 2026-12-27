@@ -1,3 +1,8 @@
+/**
+ * @file lstm_file.h
+ * @brief What the file of a model and the file of an encoder-decoder have in common: named numbers, and
+ *   an object that is written or read as a whole.
+ */
 #ifndef LSTM_FILE_H
 #define LSTM_FILE_H
 
@@ -34,7 +39,7 @@ struct lstm_file_part {
  * @param const char *name
  *   The member's name.
  */
-void lstm_file_log_member(const struct lstm_file_part *part, const char *reason, const char *name);
+void lstm_internal_file_log_member(const struct lstm_file_part *part, const char *reason, const char *name);
 
 /**
  * Read a number.
@@ -49,7 +54,7 @@ void lstm_file_log_member(const struct lstm_file_part *part, const char *reason,
  * @return int
  *   0 on success; otherwise 1, and the reason is logged.
  */
-int lstm_file_read_number(const struct lstm_file_part *part, const char *name, double *value_out);
+int lstm_internal_file_read_number(const struct lstm_file_part *part, const char *name, double *value_out);
 
 /**
  * Read a whole number that isn't negative and fits into an int.
@@ -64,7 +69,22 @@ int lstm_file_read_number(const struct lstm_file_part *part, const char *name, d
  * @return int
  *   0 on success; otherwise 1, and the reason is logged.
  */
-int lstm_file_read_whole_number(const struct lstm_file_part *part, const char *name, int *value_out);
+int lstm_internal_file_read_whole_number(const struct lstm_file_part *part, const char *name, int *value_out);
+
+/**
+ * Check which format an object has, and log the reason when it is refused.
+ *
+ * @param const struct lstm_file_part *part
+ *   The object.
+ * @param int known_format
+ *   The only format that this version of the library reads.
+ * @param const char *reason
+ *   What is logged for another one.
+ *
+ * @return int
+ *   0 when it is the known one; otherwise 1.
+ */
+int lstm_internal_file_check_format(const struct lstm_file_part *part, int known_format, const char *reason);
 
 /**
  * Make an object of its members.
@@ -77,7 +97,7 @@ int lstm_file_read_whole_number(const struct lstm_file_part *part, const char *n
  * @return struct json*
  *   The object, which json_destroy() frees; otherwise NULL, when a member or the memory is missing.
  */
-struct json *lstm_file_create_object(struct json **members, int count);
+struct json *lstm_internal_file_create_object(struct json **members, int count);
 
 /**
  * Write an object into a file, and free the object. An earlier file with this name stays as it was until
@@ -91,7 +111,7 @@ struct json *lstm_file_create_object(struct json **members, int count);
  * @return int
  *   0 on success; otherwise 1, and the reason is logged.
  */
-int lstm_file_save(struct json *object, const char *filepath);
+int lstm_internal_file_save(struct json *object, const char *filepath);
 
 /**
  * Read a file.
@@ -102,6 +122,6 @@ int lstm_file_save(struct json *object, const char *filepath);
  * @return struct json*
  *   What is in it, which json_destroy() frees; otherwise NULL, and the reason is logged.
  */
-struct json *lstm_file_open(const char *filepath);
+struct json *lstm_internal_file_open(const char *filepath);
 
 #endif // LSTM_FILE_H

@@ -1,5 +1,10 @@
-#ifndef LSTM_GRADIENT_H
-#define LSTM_GRADIENT_H
+/**
+ * @file lstm_gradient_limit.h
+ * @brief The limit of a gradient's length, which both models ask for between the backward pass and the
+ *   update.
+ */
+#ifndef LSTM_GRADIENT_LIMIT_H
+#define LSTM_GRADIENT_LIMIT_H
 
 #include <stddef.h>
 #include "../include/lstm.h"
@@ -16,6 +21,6 @@
  * @param double limit
  *   The limit, or 0 for none.
  */
-void lstm_gradient_limit(struct lstm_cell_trainable_params *const *parts, size_t part_count, double limit);
+void lstm_internal_gradient_limit(struct lstm_cell_trainable_params *const *parts, size_t part_count, double limit);
 
-#endif // LSTM_GRADIENT_H
+#endif // LSTM_GRADIENT_LIMIT_H

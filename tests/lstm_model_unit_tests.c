@@ -4,8 +4,8 @@
 #include <prng.h>
 #include <test.h>
 #include "../include/lstm.h"
-#include "../src/lstm_cell_trainable_params.h"
-#include "../src/lstm_model_internal.h"
+#include "../src/lstm_cell_parameters.h"
+#include "../src/lstm_model.h"
 #include "lstm_model_unit_tests.h"
 #include "test_log.h"
 #include "test_sequence.h"
@@ -193,8 +193,8 @@ static struct lstm_cell *create_cell(enum lstm_output output) {
  */
 static void copy_params(const struct lstm_cell_trainable_params *params, double *list) {
   size_t position = 0;
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    struct lstm_cell_params_block block = lstm_cell_trainable_params_block(params, index);
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    struct lstm_number_list block = lstm_internal_parameters_list(params, index);
     for (size_t i = 0; i < block.count && position < WEIGHT_COUNT; i++) {
       list[position] = block.values[i];
       position++;
@@ -380,7 +380,7 @@ static int check_extreme_gradients(void) {
     return unit_test_report("an extreme gradient", 0, "the model can be created");
   }
   struct lstm_cell_trainable_params *params = model->cell->params;
-  lstm_cell_trainable_params_clear(params);
+  lstm_internal_parameters_clear(params);
   params->w_y->items[0] = 1.0;
   input->items[0] = 1e200;
 

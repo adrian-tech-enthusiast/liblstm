@@ -3,8 +3,8 @@
 #include <allocator.h>
 #include <test.h>
 #include "../include/lstm.h"
-#include "../src/lstm_cell_trainable_params.h"
-#include "../src/lstm_model_internal.h"
+#include "../src/lstm_cell_parameters.h"
+#include "../src/lstm_model.h"
 #include "allocation_unit_tests.h"
 #include "test_memory.h"
 #include "test_sequence.h"
