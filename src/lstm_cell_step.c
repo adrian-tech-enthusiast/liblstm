@@ -1,5 +1,5 @@
 #include <allocator.h>
-#include "lstm_cell_timestamp.h"
+#include "lstm_cell_step.h"
 
 /**
  * Tell whether one of a step's vectors is missing.
@@ -18,7 +18,7 @@ static int has_null_vector(const struct lstm_cell_timestamp *timestamp) {
 }
 
 /** {@inheritdoc} */
-struct lstm_cell_timestamp *lstm_cell_timestamp_create(const struct lstm_cell *cell) {
+struct lstm_cell_timestamp *lstm_internal_cell_step_create(const struct lstm_cell *cell) {
   struct lstm_cell_timestamp *timestamp = allocator_allocate(1, sizeof *timestamp);
   if (timestamp == NULL) {
     return NULL;
@@ -43,14 +43,14 @@ struct lstm_cell_timestamp *lstm_cell_timestamp_create(const struct lstm_cell *c
   timestamp->cache_o = vector_create(cell->states_size);
   timestamp->cache_x = vector_create(cell->input_size + cell->states_size);
   if (has_null_vector(timestamp) != 0) {
-    lstm_cell_timestamp_destroy(timestamp);
+    lstm_internal_cell_step_destroy(timestamp);
     return NULL;
   }
   return timestamp;
 }
 
 /** {@inheritdoc} */
-void lstm_cell_timestamp_destroy(struct lstm_cell_timestamp *timestamp) {
+void lstm_internal_cell_step_destroy(struct lstm_cell_timestamp *timestamp) {
   // vector_destroy() does nothing for NULL.
   vector_destroy(timestamp->in_h);
   vector_destroy(timestamp->in_c);

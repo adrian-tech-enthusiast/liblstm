@@ -1,11 +1,11 @@
 #include <json.h>
 #include <matrixmath_serializer.h>
 #include "../include/lstm.h"
-#include "lstm_cell_trainable_params.h"
+#include "lstm_cell_parameters.h"
 #include "lstm_file.h"
 #include "lstm_log.h"
+#include "lstm_model.h"
 #include "lstm_model_file.h"
-#include "lstm_model_internal.h"
 #include "lstm_pair_file.h"
 
 /**
@@ -75,7 +75,7 @@ static struct file_weights list_weights(const struct lstm_cell_trainable_params 
 }
 
 /**
- * Read the options of the file. lstm_model_create_zeros() looks at their values.
+ * Read the options of the file. lstm_internal_model_create_zeros() looks at their values.
  *
  * @param const struct lstm_file_part *part
  *   The model's object.
@@ -90,15 +90,15 @@ static int read_options(const struct lstm_file_part *part, struct lstm_model_opt
   static const char *const names[] = {"input_size", "states_size", "output_size", "output"};
   int *const places[] = {&options->input_size, &options->states_size, &options->output_size, &output};
   for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
-    if (lstm_file_read_whole_number(part, names[i], places[i]) != 0) {
+    if (lstm_internal_file_read_whole_number(part, names[i], places[i]) != 0) {
       return 1;
     }
   }
   options->output = (enum lstm_output)output;
-  if (lstm_file_read_number(part, "learning_rate", &options->learning_rate) != 0) {
+  if (lstm_internal_file_read_number(part, "learning_rate", &options->learning_rate) != 0) {
     return 1;
   }
-  return lstm_file_read_number(part, "gradient_limit", &options->gradient_limit);
+  return lstm_internal_file_read_number(part, "gradient_limit", &options->gradient_limit);
 }
 
 /**
@@ -139,13 +139,13 @@ static int read_weights(const struct lstm_file_part *part, const struct lstm_mod
     struct matrix *matrix = matrix_get_and_unserialize_from_json_object(matrix_names[i], part->object);
     weights->matrices[i] = matrix;
     if (matrix == NULL || matrix->rows != rows || matrix->columns - options->states_size != input_columns) {
-      lstm_file_log_member(part, "The file of a model needs a matrix that fits its sizes, with this name", matrix_names[i]);
+      lstm_internal_file_log_member(part, "The file of a model needs a matrix that fits its sizes, with this name", matrix_names[i]);
       return 1;
     }
     struct vector *bias = vector_get_and_unserialize_from_json_object(bias_names[i], part->object);
     weights->biases[i] = bias;
     if (bias == NULL || bias->capacity != rows) {
-      lstm_file_log_member(part, "The file of a model needs a list of numbers that fits its sizes, with this name", bias_names[i]);
+      lstm_internal_file_log_member(part, "The file of a model needs a list of numbers that fits its sizes, with this name", bias_names[i]);
       return 1;
     }
   }
@@ -153,7 +153,7 @@ static int read_weights(const struct lstm_file_part *part, const struct lstm_mod
 }
 
 /** {@inheritdoc} */
-struct json *lstm_model_file_create_object(const struct lstm_model *model) {
+struct json *lstm_internal_model_file_create_object(const struct lstm_model *model) {
   // The format comes first, then the options.
   const struct lstm_cell *cell = model->cell;
   struct json *members[MEMBER_COUNT] = {
@@ -173,17 +173,17 @@ struct json *lstm_model_file_create_object(const struct lstm_model *model) {
     members[position] = matrix_serialize_to_json_object(matrix_names[i], weights.matrices[i]);
     members[position + 1] = vector_serialize_to_json_object(bias_names[i], weights.biases[i]);
   }
-  return lstm_file_create_object(members, MEMBER_COUNT);
+  return lstm_internal_file_create_object(members, MEMBER_COUNT);
 }
 
 /** {@inheritdoc} */
-struct lstm_model *lstm_model_file_read_object(const struct lstm_file_part *part) {
+struct lstm_model *lstm_internal_model_file_read_object(const struct lstm_file_part *part) {
   int format = 0;
-  if (lstm_file_read_whole_number(part, "format", &format) != 0) {
+  if (lstm_internal_file_read_whole_number(part, "format", &format) != 0) {
     return NULL;
   }
   if (format != FILE_FORMAT) {
-    lstm_log_refusal("The file of a model has a format that this version of the library doesn't know.");
+    lstm_internal_log_refusal("The file of a model has a format that this version of the library doesn't know.");
     return NULL;
   }
   struct lstm_model_options options = {.input_size = 0, .states_size = 0, .output_size = 0, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.0, .gradient_limit = 0.0};
@@ -195,10 +195,10 @@ struct lstm_model *lstm_model_file_read_object(const struct lstm_file_part *part
 
   // Every name is there. So when there are no more members, none stands twice and none is unknown.
   if (status == 0 && json_count(part->object) != MEMBER_COUNT) {
-    lstm_log_refusal("The file of a model has a member that this version of the library doesn't know, or one twice.");
+    lstm_internal_log_refusal("The file of a model has a member that this version of the library doesn't know, or one twice.");
     status = 1;
   }
-  struct lstm_model *model = (status == 0) ? lstm_model_create_zeros(&options) : NULL;
+  struct lstm_model *model = (status == 0) ? lstm_internal_model_create_zeros(&options) : NULL;
   if (model != NULL) {
     struct file_weights places = list_weights(model->cell->params);
     for (int i = 0; i < LAYER_COUNT; i++) {
@@ -214,29 +214,29 @@ struct lstm_model *lstm_model_file_read_object(const struct lstm_file_part *part
 /** {@inheritdoc} */
 int lstm_model_save(const struct lstm_model *model, const char *filepath) {
   if (model == NULL || filepath == NULL) {
-    lstm_log_refusal("Saving a model needs the model and the path of a file.");
+    lstm_internal_log_refusal("Saving a model needs the model and the path of a file.");
     return 1;
   }
-  struct json *object = lstm_model_file_create_object(model);
-  return lstm_file_save(object, filepath);
+  struct json *object = lstm_internal_model_file_create_object(model);
+  return lstm_internal_file_save(object, filepath);
 }
 
 /** {@inheritdoc} */
 struct lstm_model *lstm_model_open(const char *filepath) {
   if (filepath == NULL) {
-    lstm_log_refusal("Opening a model needs the path of a file.");
+    lstm_internal_log_refusal("Opening a model needs the path of a file.");
     return NULL;
   }
-  struct json *file = lstm_file_open(filepath);
+  struct json *file = lstm_internal_file_open(filepath);
   if (file == NULL) {
     return NULL;
   }
   struct lstm_model *model = NULL;
-  if (lstm_pair_file_is_pair(file) != 0) {
-    lstm_log_refusal("The file holds an encoder-decoder, and not one model. lstm_pair_open() opens it.");
+  if (lstm_internal_file_is_pair(file) != 0) {
+    lstm_internal_log_refusal("The file holds an encoder-decoder, and not one model. lstm_pair_open() opens it.");
   } else {
     const struct lstm_file_part part = {.object = file, .path = ""};
-    model = lstm_model_file_read_object(&part);
+    model = lstm_internal_model_file_read_object(&part);
   }
   json_destroy(file);
   return model;

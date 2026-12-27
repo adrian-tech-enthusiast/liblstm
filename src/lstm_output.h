@@ -12,7 +12,7 @@
  * @return int
  *   1 when it is; otherwise 0.
  */
-int lstm_output_is_known(enum lstm_output kind);
+int lstm_internal_output_is_known(enum lstm_output kind);
 
 /**
  * Turn the raw output of a step into its output: the same numbers, their sigmoid or their softmax.
@@ -24,7 +24,7 @@ int lstm_output_is_known(enum lstm_output kind);
  * @param struct vector *output
  *   Where the output is written, as many numbers.
  */
-void lstm_output_show(enum lstm_output kind, const struct vector *raw_output, struct vector *output);
+void lstm_internal_output_show(enum lstm_output kind, const struct vector *raw_output, struct vector *output);
 
 /**
  * Tell whether numbers can be the expected output of a step: finite ones, for a yes or no from 0 to 1,
@@ -40,7 +40,7 @@ void lstm_output_show(enum lstm_output kind, const struct vector *raw_output, st
  * @return int
  *   1 when they can; otherwise 0.
  */
-int lstm_output_accepts(enum lstm_output kind, const double *expected, int count);
+int lstm_internal_output_is_allowed(enum lstm_output kind, const double *expected, int count);
 
 /**
  * Compute the loss of one step, and its gradient by the raw output.
@@ -53,14 +53,14 @@ int lstm_output_accepts(enum lstm_output kind, const double *expected, int count
  * @param const struct vector *raw_output
  *   The raw output.
  * @param const double *expected
- *   The expected output, as many numbers, which lstm_output_accepts() accepts.
+ *   The expected output, as many numbers, which lstm_internal_output_is_allowed() accepts.
  * @param struct vector *error
  *   Where the gradient is written, as many numbers.
  *
  * @return double
  *   The loss.
  */
-double lstm_output_loss(enum lstm_output kind, const struct vector *raw_output, const double *expected, struct vector *error);
+double lstm_internal_output_loss(enum lstm_output kind, const struct vector *raw_output, const double *expected, struct vector *error);
 
 /**
  * Give the share of right answers of one step, as struct lstm_cell_training_result describes it.
@@ -75,7 +75,7 @@ double lstm_output_loss(enum lstm_output kind, const struct vector *raw_output, 
  * @return double
  *   The share, from 0 to 1. For classes, it is 0 or 1.
  */
-double lstm_output_accuracy(enum lstm_output kind, const struct vector *output, const double *expected);
+double lstm_internal_output_accuracy(enum lstm_output kind, const struct vector *output, const double *expected);
 
 /**
  * Find the largest of some numbers.
@@ -88,6 +88,6 @@ double lstm_output_accuracy(enum lstm_output kind, const struct vector *output, 
  * @return int
  *   The index of the largest one; the first of them when several are equal.
  */
-int lstm_output_find_largest(const double *values, int count);
+int lstm_internal_output_find_largest(const double *values, int count);
 
 #endif // LSTM_OUTPUT_H

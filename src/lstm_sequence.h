@@ -14,7 +14,7 @@
  * @return const double*
  *   Its first number.
  */
-const double *lstm_sequence_row(const struct matrix *matrix, int row);
+const double *lstm_internal_sequence_row(const struct matrix *matrix, int row);
 
 /**
  * Check the input of a sequence, and log the reason when it is refused.
@@ -27,7 +27,7 @@ const double *lstm_sequence_row(const struct matrix *matrix, int row);
  * @return int
  *   0 when the sequence can run; otherwise 1.
  */
-int lstm_sequence_check_input(const struct lstm_cell *cell, const struct matrix *input);
+int lstm_internal_sequence_check_input(const struct lstm_cell *cell, const struct matrix *input);
 
 /**
  * Check the expected output of a sequence, and log the reason when it is refused.
@@ -42,7 +42,7 @@ int lstm_sequence_check_input(const struct lstm_cell *cell, const struct matrix 
  * @return int
  *   0 when the cell can learn from it; otherwise 1.
  */
-int lstm_sequence_check_expected(const struct lstm_cell *cell, const struct matrix *expected, int most_rows);
+int lstm_internal_sequence_check_expected(const struct lstm_cell *cell, const struct matrix *expected, int most_rows);
 
 /**
  * Run a sequence that is checked through a cell, which has room for it.
@@ -55,6 +55,6 @@ int lstm_sequence_check_expected(const struct lstm_cell *cell, const struct matr
  * @return int
  *   0 on success; otherwise 1, when an output isn't a finite number.
  */
-int lstm_sequence_run(struct lstm_cell *cell, const struct matrix *input);
+int lstm_internal_sequence_run(struct lstm_cell *cell, const struct matrix *input);
 
 #endif // LSTM_SEQUENCE_H

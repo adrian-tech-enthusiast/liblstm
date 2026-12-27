@@ -10,6 +10,6 @@
  *   The result, which lstm_cell_training_result_destroy() frees; otherwise NULL, when the memory is
  *   missing.
  */
-struct lstm_cell_training_result *lstm_cell_training_result_create(void);
+struct lstm_cell_training_result *lstm_internal_training_result_create(void);
 
 #endif // LSTM_CELL_TRAINING_RESULT_H

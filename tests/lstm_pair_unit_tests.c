@@ -5,9 +5,9 @@
 #include <prng.h>
 #include <test.h>
 #include "../include/lstm.h"
-#include "../src/lstm_cell_trainable_params.h"
-#include "../src/lstm_model_internal.h"
-#include "../src/lstm_pair_internal.h"
+#include "../src/lstm_cell_parameters.h"
+#include "../src/lstm_model.h"
+#include "../src/lstm_pair.h"
 #include "lstm_pair_unit_tests.h"
 #include "test_log.h"
 #include "test_memory.h"
@@ -190,9 +190,9 @@ static struct lstm_model_options get_decoder_options(void) {
  */
 static double *find_weight(struct lstm_cell_trainable_params *encoder, struct lstm_cell_trainable_params *decoder, size_t position) {
   size_t first = 0;
-  for (int index = 0; index < 2 * LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    const struct lstm_cell_trainable_params *params = (index < LSTM_CELL_PARAMS_BLOCK_COUNT) ? encoder : decoder;
-    struct lstm_cell_params_block block = lstm_cell_trainable_params_block(params, index % LSTM_CELL_PARAMS_BLOCK_COUNT);
+  for (int index = 0; index < 2 * LSTM_LIST_COUNT; index++) {
+    const struct lstm_cell_trainable_params *params = (index < LSTM_LIST_COUNT) ? encoder : decoder;
+    struct lstm_number_list block = lstm_internal_parameters_list(params, index % LSTM_LIST_COUNT);
     if (position - first < block.count) {
       return &block.values[position - first];
     }
@@ -489,9 +489,9 @@ static int check_first_weights(void) {
   int failures = 1;
   if (pair != NULL && model != NULL) {
     failures = 0;
-    for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-      struct lstm_cell_params_block drawn = lstm_cell_trainable_params_block(pair->encoder->cell->params, index);
-      struct lstm_cell_params_block expected = lstm_cell_trainable_params_block(model->cell->params, index);
+    for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+      struct lstm_number_list drawn = lstm_internal_parameters_list(pair->encoder->cell->params, index);
+      struct lstm_number_list expected = lstm_internal_parameters_list(model->cell->params, index);
       failures += unit_test_identical("the first weights of the encoder", drawn.values, expected.values, expected.count);
     }
   }

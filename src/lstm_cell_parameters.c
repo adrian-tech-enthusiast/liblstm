@@ -1,6 +1,6 @@
 #include <math.h>
 #include <allocator.h>
-#include "lstm_cell_trainable_params.h"
+#include "lstm_cell_parameters.h"
 
 /**
  * The forget gate's bias in a new cell: the gate starts at sigmoid(1) = 0.73, and the cell remembers
@@ -25,7 +25,7 @@ static int has_null_block(const struct lstm_cell_trainable_params *params) {
 }
 
 /** {@inheritdoc} */
-struct lstm_cell_trainable_params *lstm_cell_trainable_params_create_zeros(const struct lstm_cell *cell) {
+struct lstm_cell_trainable_params *lstm_internal_parameters_create(const struct lstm_cell *cell) {
   struct lstm_cell_trainable_params *params = allocator_allocate(1, sizeof *params);
   if (params == NULL) {
     return NULL;
@@ -46,7 +46,7 @@ struct lstm_cell_trainable_params *lstm_cell_trainable_params_create_zeros(const
   params->w_y = matrix_create(cell->output_size, cell->states_size);
   params->b_y = vector_create(cell->output_size);
   if (has_null_block(params) != 0) {
-    lstm_cell_trainable_params_destroy(params);
+    lstm_internal_parameters_destroy(params);
     return NULL;
   }
   return params;
@@ -71,7 +71,7 @@ static void draw_weights(struct matrix *weights, vector_uniform_function uniform
 }
 
 /** {@inheritdoc} */
-void lstm_cell_trainable_params_start(struct lstm_cell_trainable_params *params, vector_uniform_function uniform, void *state) {
+void lstm_internal_parameters_draw(struct lstm_cell_trainable_params *params, vector_uniform_function uniform, void *state) {
   // The weights, in the order of the struct, so that the same generator gives the same cell.
   draw_weights(params->w_f, uniform, state);
   draw_weights(params->w_i, uniform, state);
@@ -84,7 +84,7 @@ void lstm_cell_trainable_params_start(struct lstm_cell_trainable_params *params,
 }
 
 /** {@inheritdoc} */
-struct lstm_cell_params_block lstm_cell_trainable_params_block(const struct lstm_cell_trainable_params *params, int index) {
+struct lstm_number_list lstm_internal_parameters_list(const struct lstm_cell_trainable_params *params, int index) {
   const struct matrix *matrices[] = {params->w_f, params->w_i, params->w_c, params->w_o, params->w_y};
   const struct vector *biases[] = {params->b_f, params->b_i, params->b_c, params->b_o, params->b_y};
   int pair = index / 2;
@@ -93,17 +93,17 @@ struct lstm_cell_params_block lstm_cell_trainable_params_block(const struct lstm
   if (index % 2 == 0) {
     const struct matrix *matrix = matrices[pair];
     size_t count = (size_t)matrix->rows * (size_t)matrix->columns;
-    struct lstm_cell_params_block weights = {.values = matrix->items, .count = count};
+    struct lstm_number_list weights = {.values = matrix->items, .count = count};
     return weights;
   }
-  struct lstm_cell_params_block bias = {.values = biases[pair]->items, .count = (size_t)biases[pair]->capacity};
+  struct lstm_number_list bias = {.values = biases[pair]->items, .count = (size_t)biases[pair]->capacity};
   return bias;
 }
 
 /** {@inheritdoc} */
-void lstm_cell_trainable_params_clear(struct lstm_cell_trainable_params *params) {
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    struct lstm_cell_params_block block = lstm_cell_trainable_params_block(params, index);
+void lstm_internal_parameters_clear(struct lstm_cell_trainable_params *params) {
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    struct lstm_number_list block = lstm_internal_parameters_list(params, index);
     for (size_t i = 0; i < block.count; i++) {
       block.values[i] = 0.0;
     }
@@ -111,7 +111,7 @@ void lstm_cell_trainable_params_clear(struct lstm_cell_trainable_params *params)
 }
 
 /** {@inheritdoc} */
-void lstm_cell_trainable_params_destroy(struct lstm_cell_trainable_params *params) {
+void lstm_internal_parameters_destroy(struct lstm_cell_trainable_params *params) {
   if (params == NULL) {
     return;
   }

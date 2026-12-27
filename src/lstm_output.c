@@ -20,7 +20,7 @@
 #define CLASS_SUM_TOLERANCE 1e-9
 
 /** {@inheritdoc} */
-int lstm_output_is_known(enum lstm_output kind) {
+int lstm_internal_output_is_known(enum lstm_output kind) {
   if (kind == LSTM_OUTPUT_NUMBER || kind == LSTM_OUTPUT_YES_NO || kind == LSTM_OUTPUT_CLASS) {
     return 1;
   }
@@ -28,7 +28,7 @@ int lstm_output_is_known(enum lstm_output kind) {
 }
 
 /** {@inheritdoc} */
-void lstm_output_show(enum lstm_output kind, const struct vector *raw_output, struct vector *output) {
+void lstm_internal_output_show(enum lstm_output kind, const struct vector *raw_output, struct vector *output) {
   // The softmax looks at all classes at once.
   if (kind == LSTM_OUTPUT_CLASS) {
     (void)isoftmax(raw_output->items, output->items, raw_output->capacity);
@@ -41,7 +41,7 @@ void lstm_output_show(enum lstm_output kind, const struct vector *raw_output, st
 }
 
 /** {@inheritdoc} */
-int lstm_output_accepts(enum lstm_output kind, const double *expected, int count) {
+int lstm_internal_output_is_allowed(enum lstm_output kind, const double *expected, int count) {
   double sum = 0.0;
   for (int i = 0; i < count; i++) {
     if (!isfinite(expected[i])) {
@@ -61,7 +61,7 @@ int lstm_output_accepts(enum lstm_output kind, const double *expected, int count
 }
 
 /** {@inheritdoc} */
-double lstm_output_loss(enum lstm_output kind, const struct vector *raw_output, const double *expected, struct vector *error) {
+double lstm_internal_output_loss(enum lstm_output kind, const struct vector *raw_output, const double *expected, struct vector *error) {
   int count = raw_output->capacity;
   if (kind == LSTM_OUTPUT_CLASS) {
     (void)isoftmax_cross_entropy_distribution_derivative(raw_output->items, expected, count, error->items);
@@ -84,7 +84,7 @@ double lstm_output_loss(enum lstm_output kind, const struct vector *raw_output, 
 }
 
 /** {@inheritdoc} */
-int lstm_output_find_largest(const double *values, int count) {
+int lstm_internal_output_find_largest(const double *values, int count) {
   int largest = 0;
   for (int i = 1; i < count; i++) {
     if (values[i] > values[largest]) {
@@ -95,13 +95,13 @@ int lstm_output_find_largest(const double *values, int count) {
 }
 
 /** {@inheritdoc} */
-double lstm_output_accuracy(enum lstm_output kind, const struct vector *output, const double *expected) {
+double lstm_internal_output_accuracy(enum lstm_output kind, const struct vector *output, const double *expected) {
   int count = output->capacity;
 
   // Classes are one answer together: the likeliest one.
   if (kind == LSTM_OUTPUT_CLASS) {
-    int given_class = lstm_output_find_largest(output->items, count);
-    int expected_class = lstm_output_find_largest(expected, count);
+    int given_class = lstm_internal_output_find_largest(output->items, count);
+    int expected_class = lstm_internal_output_find_largest(expected, count);
     return (given_class == expected_class) ? 1.0 : 0.0;
   }
 

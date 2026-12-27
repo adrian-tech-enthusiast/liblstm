@@ -3,7 +3,7 @@
 #include "lstm_cell_training_result.h"
 
 /** {@inheritdoc} */
-struct lstm_cell_training_result *lstm_cell_training_result_create(void) {
+struct lstm_cell_training_result *lstm_internal_training_result_create(void) {
   struct lstm_cell_training_result *result = allocator_allocate(1, sizeof *result);
   if (result == NULL) {
     return NULL;

@@ -14,7 +14,7 @@
  *   The object, which json_destroy() frees; otherwise NULL, when the memory is missing or a number isn't
  *   finite.
  */
-struct json *lstm_model_file_create_object(const struct lstm_model *model);
+struct json *lstm_internal_model_file_create_object(const struct lstm_model *model);
 
 /**
  * Make a model of its object.
@@ -25,6 +25,6 @@ struct json *lstm_model_file_create_object(const struct lstm_model *model);
  * @return struct lstm_model*
  *   The model; otherwise NULL, and the reason is logged.
  */
-struct lstm_model *lstm_model_file_read_object(const struct lstm_file_part *part);
+struct lstm_model *lstm_internal_model_file_read_object(const struct lstm_file_part *part);
 
 #endif // LSTM_MODEL_FILE_H

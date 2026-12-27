@@ -7,7 +7,7 @@
  * @param const char *reason
  *   The reason.
  */
-void lstm_log_refusal(const char *reason);
+void lstm_internal_log_refusal(const char *reason);
 
 /**
  * Log the same with a detail behind it.
@@ -17,6 +17,6 @@ void lstm_log_refusal(const char *reason);
  * @param const char *detail
  *   What stands behind them: a reason, or the name of a member.
  */
-void lstm_log_detail(const char *beginning, const char *detail);
+void lstm_internal_log_detail(const char *beginning, const char *detail);
 
 #endif // LSTM_LOG_H

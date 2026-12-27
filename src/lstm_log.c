@@ -8,13 +8,13 @@
 #define MESSAGE_SIZE 512
 
 /** {@inheritdoc} */
-void lstm_log_refusal(const char *reason) {
+void lstm_internal_log_refusal(const char *reason) {
   logger_log(LOGGER_ERROR, "lstm", reason, 0);
 }
 
 /** {@inheritdoc} */
-void lstm_log_detail(const char *beginning, const char *detail) {
+void lstm_internal_log_detail(const char *beginning, const char *detail) {
   char message[MESSAGE_SIZE];
   (void)snprintf(message, sizeof(message), "%s: %s", beginning, detail);
-  lstm_log_refusal(message);
+  lstm_internal_log_refusal(message);
 }

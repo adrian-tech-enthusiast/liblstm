@@ -1,6 +1,6 @@
 #include <string.h>
 #include <allocator.h>
-#include "../src/lstm_cell_trainable_params.h"
+#include "../src/lstm_cell_parameters.h"
 #include "test_sequence.h"
 
 /** {@inheritdoc} */
@@ -143,9 +143,9 @@ double test_uniform(void *state) {
 
 /** {@inheritdoc} */
 int test_params_are_same(const struct lstm_cell_trainable_params *first, const struct lstm_cell_trainable_params *second) {
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    struct lstm_cell_params_block first_block = lstm_cell_trainable_params_block(first, index);
-    struct lstm_cell_params_block second_block = lstm_cell_trainable_params_block(second, index);
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    struct lstm_number_list first_block = lstm_internal_parameters_list(first, index);
+    struct lstm_number_list second_block = lstm_internal_parameters_list(second, index);
     if (first_block.count != second_block.count) {
       return 0;
     }

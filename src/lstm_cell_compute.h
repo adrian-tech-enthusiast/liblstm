@@ -5,7 +5,7 @@
 
 /**
  * What the backward pass keeps from one step to the one before it. The names are those of the formulas
- * at lstm_cell_compute_step_gradients().
+ * at lstm_internal_cell_compute_step_gradients().
  */
 struct lstm_cell_workspace {
 
@@ -66,9 +66,9 @@ struct lstm_cell_workspace {
  *   The cell, whose sizes are set.
  *
  * @return struct lstm_cell_workspace*
- *   The workspace, which lstm_cell_workspace_destroy() frees; otherwise NULL, when the memory is missing.
+ *   The workspace, which lstm_internal_workspace_destroy() frees; otherwise NULL, when the memory is missing.
  */
-struct lstm_cell_workspace *lstm_cell_workspace_create(const struct lstm_cell *cell);
+struct lstm_cell_workspace *lstm_internal_workspace_create(const struct lstm_cell *cell);
 
 /**
  * Free a workspace, also when only a part of it was created.
@@ -76,7 +76,7 @@ struct lstm_cell_workspace *lstm_cell_workspace_create(const struct lstm_cell *c
  * @param struct lstm_cell_workspace *workspace
  *   The workspace, or NULL to do nothing.
  */
-void lstm_cell_workspace_destroy(struct lstm_cell_workspace *workspace);
+void lstm_internal_workspace_destroy(struct lstm_cell_workspace *workspace);
 
 /**
  * Compute one step forward, with the formulas at lstm_cell_forward().
@@ -87,7 +87,7 @@ void lstm_cell_workspace_destroy(struct lstm_cell_workspace *workspace);
  *   The step, whose cache_x and in_c are set. Its gates, its states after the step and its outputs are
  *   written.
  */
-void lstm_cell_compute_step(const struct lstm_cell *cell, struct lstm_cell_timestamp *step);
+void lstm_internal_cell_compute_step(const struct lstm_cell *cell, struct lstm_cell_timestamp *step);
 
 /**
  * Compute one step backward: add its part to the gradient, and take the gradients by the states from
@@ -117,6 +117,6 @@ void lstm_cell_compute_step(const struct lstm_cell *cell, struct lstm_cell_times
  * @param struct lstm_cell_trainable_params *gradients
  *   The gradient that the step's part is added to.
  */
-void lstm_cell_compute_step_gradients(struct lstm_cell *cell, const struct lstm_cell_timestamp *step, double scale, struct lstm_cell_trainable_params *gradients);
+void lstm_internal_cell_compute_step_gradients(struct lstm_cell *cell, const struct lstm_cell_timestamp *step, double scale, struct lstm_cell_trainable_params *gradients);
 
 #endif // LSTM_CELL_COMPUTE_H

@@ -16,8 +16,8 @@
 #include <prng.h>
 #include <test.h>
 #include "../include/lstm.h"
-#include "../src/lstm_cell_trainable_params.h"
-#include "../src/lstm_model_internal.h"
+#include "../src/lstm_cell_parameters.h"
+#include "../src/lstm_model.h"
 #include "lstm_model_file_unit_tests.h"
 #include "test_log.h"
 #include "test_memory.h"
@@ -380,7 +380,7 @@ static int check_extreme_numbers(void) {
   static const double numbers[] = {DBL_MAX, -DBL_MAX, DBL_MIN, DBL_TRUE_MIN, -0.0, 1.0 / 3.0, 0.1, 1.0 + DBL_EPSILON};
   size_t count = sizeof(numbers) / sizeof(numbers[0]);
   const struct lstm_model_options options = {.input_size = (int)count - 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = DBL_TRUE_MIN, .gradient_limit = DBL_MAX};
-  struct lstm_model *model = lstm_model_create_zeros(&options);
+  struct lstm_model *model = lstm_internal_model_create_zeros(&options);
   if (model == NULL) {
     return unit_test_report("numbers at the ends of the range", 0, "the model can be created");
   }

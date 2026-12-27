@@ -5,8 +5,8 @@
 #include <allocator.h>
 #include <test.h>
 #include "../include/lstm.h"
-#include "../src/lstm_cell_internal.h"
-#include "../src/lstm_cell_trainable_params.h"
+#include "../src/lstm_cell.h"
+#include "../src/lstm_cell_parameters.h"
 #include "lstm_cell_unit_tests.h"
 #include "test_log.h"
 #include "test_memory.h"
@@ -87,7 +87,7 @@ static int check_drawn_weights(void) {
   }
 
   // 20 states with 30 inputs and 20 states before the step.
-  struct lstm_cell_params_block weights = lstm_cell_trainable_params_block(cell->params, 0);
+  struct lstm_number_list weights = lstm_internal_parameters_list(cell->params, 0);
   double limit = sqrt(6.0 / 70.0);
   double sum = 0.0;
   double largest = 0.0;
@@ -250,7 +250,7 @@ static int check_refused_cells(void) {
   // cell never gets that much memory.
   struct allocator_counter *counter = test_memory_counter();
   allocator_counter_fail_from(counter, 2);
-  struct lstm_cell *largest = lstm_cell_create_zeros(1, INT_MAX - 1, 1, 1, 0.1);
+  struct lstm_cell *largest = lstm_internal_cell_create_zeros(1, INT_MAX - 1, 1, 1, 0.1);
   allocator_counter_fail_none(counter);
   failures += test_log_expect("input_size + states_size is the largest int", largest == NULL, "There is no memory");
   lstm_cell_destroy(largest);
@@ -442,9 +442,9 @@ static int check_refused_training(const struct refused_training *refused) {
 
   // The fault, and a copy of the weights.
   bring_fault(refused->fault, cell, sequence);
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    struct lstm_cell_params_block weights = lstm_cell_trainable_params_block(cell->params, index);
-    struct lstm_cell_params_block copied = lstm_cell_trainable_params_block(copy->params, index);
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    struct lstm_number_list weights = lstm_internal_parameters_list(cell->params, index);
+    struct lstm_number_list copied = lstm_internal_parameters_list(copy->params, index);
     for (size_t i = 0; i < weights.count; i++) {
       copied.values[i] = weights.values[i];
     }
@@ -645,19 +645,19 @@ static int check_training(void) {
   }
 
   // One number of each block. The gradient stays in the cell after the update.
-  double before[LSTM_CELL_PARAMS_BLOCK_COUNT];
-  double expected[LSTM_CELL_PARAMS_BLOCK_COUNT];
-  double after[LSTM_CELL_PARAMS_BLOCK_COUNT];
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    before[index] = lstm_cell_trainable_params_block(cell->params, index).values[0];
+  double before[LSTM_LIST_COUNT];
+  double expected[LSTM_LIST_COUNT];
+  double after[LSTM_LIST_COUNT];
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    before[index] = lstm_internal_parameters_list(cell->params, index).values[0];
   }
   struct lstm_cell_training_result *first = lstm_cell_train(cell, sequence->inputs, sequence->outputs, 4);
-  for (int index = 0; index < LSTM_CELL_PARAMS_BLOCK_COUNT; index++) {
-    double gradient = lstm_cell_trainable_params_block(cell->gradients, index).values[0];
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    double gradient = lstm_internal_parameters_list(cell->gradients, index).values[0];
     expected[index] = before[index] - (0.25 * gradient);
-    after[index] = lstm_cell_trainable_params_block(cell->params, index).values[0];
+    after[index] = lstm_internal_parameters_list(cell->params, index).values[0];
   }
-  int failures = unit_test_identical("a weight is the old one minus the gradient times the learning rate", after, expected, LSTM_CELL_PARAMS_BLOCK_COUNT);
+  int failures = unit_test_identical("a weight is the old one minus the gradient times the learning rate", after, expected, LSTM_LIST_COUNT);
 
   // Three random numbers are easy to learn by heart. The first step has no answer, and doesn't count.
   struct lstm_cell_training_result *last = NULL;
@@ -715,7 +715,7 @@ static int check_update_range(void) {
  *   The number of failed checks.
  */
 static int check_mean_of_answers(void) {
-  struct lstm_cell *cell = lstm_cell_create_zeros(1, 1, 1, 1, 0.0);
+  struct lstm_cell *cell = lstm_internal_cell_create_zeros(1, 1, 1, 1, 0.0);
   struct vector *input = vector_create(1);
   struct vector *yes = vector_create_with_value(1, 1.0);
   struct vector *no = vector_create(1);

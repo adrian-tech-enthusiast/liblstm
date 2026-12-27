@@ -1,5 +1,5 @@
-#ifndef LSTM_CELL_INTERNAL_H
-#define LSTM_CELL_INTERNAL_H
+#ifndef LSTM_CELL_H
+#define LSTM_CELL_H
 
 #include "../include/lstm.h"
 
@@ -20,7 +20,7 @@
  * @return struct lstm_cell*
  *   The cell, which lstm_cell_destroy() frees; otherwise NULL, as lstm_cell_create().
  */
-struct lstm_cell *lstm_cell_create_zeros(int units, int input_size, int output_size, int states_size, double learning_rate);
+struct lstm_cell *lstm_internal_cell_create_zeros(int units, int input_size, int output_size, int states_size, double learning_rate);
 
 /**
  * Tell whether all of some numbers are finite.
@@ -33,7 +33,7 @@ struct lstm_cell *lstm_cell_create_zeros(int units, int input_size, int output_s
  * @return int
  *   1 when they are; 0 when one is infinite or not a number.
  */
-int lstm_cell_are_finite(const double *values, int count);
+int lstm_internal_are_finite(const double *values, int count);
 
 /**
  * Make room for a sequence: create the steps that are missing.
@@ -46,7 +46,7 @@ int lstm_cell_are_finite(const double *values, int count);
  * @return int
  *   0 on success; otherwise 1, when the memory is missing. The cell keeps the steps that it has.
  */
-int lstm_cell_reserve_steps(struct lstm_cell *cell, int step_count);
+int lstm_internal_cell_reserve_steps(struct lstm_cell *cell, int step_count);
 
 /**
  * Run one step, after the one before it.
@@ -62,7 +62,7 @@ int lstm_cell_reserve_steps(struct lstm_cell *cell, int step_count);
  * @return int
  *   0 on success; otherwise 1, when the output isn't a finite number.
  */
-int lstm_cell_run_step(struct lstm_cell *cell, int index, const double *input);
+int lstm_internal_cell_run_step(struct lstm_cell *cell, int index, const double *input);
 
 /**
  * Compare a step's output with the expected one, and keep the error for the backward pass.
@@ -72,19 +72,19 @@ int lstm_cell_run_step(struct lstm_cell *cell, int index, const double *input);
  * @param int index
  *   The step, counted from 0.
  * @param const double *expected
- *   The expected output: output_size numbers that lstm_output_accepts() accepts. NULL when no answer is
+ *   The expected output: output_size numbers that lstm_internal_output_is_allowed() accepts. NULL when no answer is
  *   expected.
  *
  * @return double
  *   The step's loss, or 0 when no answer is expected.
  */
-double lstm_cell_compare_step(struct lstm_cell *cell, int index, const double *expected);
+double lstm_internal_cell_compare_step(struct lstm_cell *cell, int index, const double *expected);
 
 /**
  * Go back through the last sequence, and add the gradient of its loss to a sum.
  *
  * @param struct lstm_cell *cell
- *   The cell, whose step_count is set, after lstm_cell_compare_step() for each step.
+ *   The cell, whose step_count is set, after lstm_internal_cell_compare_step() for each step.
  * @param double scale
  *   What the loss is multiplied with. For the mean over the steps, it is 1 divided by the number of
  *   answers.
@@ -94,7 +94,7 @@ double lstm_cell_compare_step(struct lstm_cell *cell, int index, const double *e
  * @param struct lstm_cell_trainable_params *sum
  *   The sum.
  */
-void lstm_cell_add_gradients(struct lstm_cell *cell, double scale, const struct lstm_cell *next, struct lstm_cell_trainable_params *sum);
+void lstm_internal_cell_add_gradients(struct lstm_cell *cell, double scale, const struct lstm_cell *next, struct lstm_cell_trainable_params *sum);
 
 /**
  * Tell whether an update would give finite weights only.
@@ -107,6 +107,6 @@ void lstm_cell_add_gradients(struct lstm_cell *cell, double scale, const struct 
  * @return int
  *   1 when it would; otherwise 0.
  */
-int lstm_cell_is_update_finite(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients);
+int lstm_internal_cell_is_update_finite(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients);
 
-#endif // LSTM_CELL_INTERNAL_H
+#endif // LSTM_CELL_H

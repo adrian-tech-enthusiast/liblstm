@@ -20,7 +20,7 @@ static int has_null_vector(const struct lstm_cell_workspace *workspace) {
 }
 
 /** {@inheritdoc} */
-struct lstm_cell_workspace *lstm_cell_workspace_create(const struct lstm_cell *cell) {
+struct lstm_cell_workspace *lstm_internal_workspace_create(const struct lstm_cell *cell) {
   struct lstm_cell_workspace *workspace = allocator_allocate(1, sizeof *workspace);
   if (workspace == NULL) {
     return NULL;
@@ -33,14 +33,14 @@ struct lstm_cell_workspace *lstm_cell_workspace_create(const struct lstm_cell *c
   workspace->d_g = vector_create(cell->states_size);
   workspace->d_o = vector_create(cell->states_size);
   if (has_null_vector(workspace) != 0) {
-    lstm_cell_workspace_destroy(workspace);
+    lstm_internal_workspace_destroy(workspace);
     return NULL;
   }
   return workspace;
 }
 
 /** {@inheritdoc} */
-void lstm_cell_workspace_destroy(struct lstm_cell_workspace *workspace) {
+void lstm_internal_workspace_destroy(struct lstm_cell_workspace *workspace) {
   if (workspace == NULL) {
     return;
   }
@@ -85,7 +85,7 @@ static void compute_dense(const struct matrix *w, const struct vector *x, const 
 }
 
 /** {@inheritdoc} */
-void lstm_cell_compute_step(const struct lstm_cell *cell, struct lstm_cell_timestamp *step) {
+void lstm_internal_cell_compute_step(const struct lstm_cell *cell, struct lstm_cell_timestamp *step) {
   // The four gates read the same x.
   const struct lstm_cell_trainable_params *params = cell->params;
   compute_dense(params->w_f, step->cache_x, params->b_f, isigmoid, step->cache_f);
@@ -104,7 +104,7 @@ void lstm_cell_compute_step(const struct lstm_cell *cell, struct lstm_cell_times
 
   // The output: Wy * h + by, and what the kind of output makes of it.
   compute_dense(params->w_y, step->out_h, params->b_y, identity, step->raw_output);
-  lstm_output_show(cell->output_kind, step->raw_output, step->output);
+  lstm_internal_output_show(cell->output_kind, step->raw_output, step->output);
 }
 
 /**
@@ -189,7 +189,7 @@ static void compute_gate_gradients(const struct lstm_cell_timestamp *step, struc
 }
 
 /** {@inheritdoc} */
-void lstm_cell_compute_step_gradients(struct lstm_cell *cell, const struct lstm_cell_timestamp *step, double scale, struct lstm_cell_trainable_params *gradients) {
+void lstm_internal_cell_compute_step_gradients(struct lstm_cell *cell, const struct lstm_cell_timestamp *step, double scale, struct lstm_cell_trainable_params *gradients) {
   const struct lstm_cell_trainable_params *params = cell->params;
   struct lstm_cell_workspace *workspace = cell->workspace;
 
