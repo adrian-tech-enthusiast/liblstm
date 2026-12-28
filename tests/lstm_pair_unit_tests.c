@@ -5,9 +5,7 @@
 
 #include <float.h>
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
-#include <prng.h>
 #include <test.h>
 #include "../include/lstm.h"
 #include "../src/lstm_cell_parameters.h"
@@ -51,10 +49,11 @@
 #define TOLERANCE 1e-14
 
 /**
- * How far a weight is moved for a finite difference, and how far the result may be from the gradient.
+ * How far a weight is moved to measure the slope of the loss, and how far the slope may be from the
+ * gradient.
  */
-#define MOVE 1e-5
-#define DIFFERENCE_TOLERANCE 1e-9
+#define SLOPE_STEP 1e-4
+#define SLOPE_TOLERANCE 1e-9
 
 /**
  * What loss_out holds before a training that is refused.
@@ -65,11 +64,6 @@
  * More rounds than any job here has requests for memory.
  */
 #define MOST_ROUNDS 1000
-
-/**
- * Room for the name of a check.
- */
-#define NAME_SIZE 128
 
 /**
  * The weights and biases of the encoder, in the order of the struct.
@@ -392,7 +386,51 @@ static int check_known_values(void) {
 }
 
 /**
- * Check the gradient by every weight of both models against the finite difference of the loss.
+ * A pair with its questions, and the weights that move while the slopes of its loss are measured.
+ */
+struct slope_place {
+
+  /**
+   * The pair. Its learning rates are 0, so that a training changes no weight.
+   *
+   * @var const struct pair_scene *scene.
+   */
+  const struct pair_scene *scene;
+
+  /**
+   * The weights of both models, in one row.
+   *
+   * @var double weights[WEIGHT_COUNT].
+   */
+  double weights[WEIGHT_COUNT];
+};
+
+/**
+ * Give the pair the weights as they stand now, and calculate its loss.
+ *
+ * @param void *context
+ *   The struct slope_place.
+ *
+ * @return double
+ *   The loss, or NAN when the training is refused.
+ */
+static double calculate_loss(void *context) {
+  const struct slope_place *place = context;
+  const struct pair_scene *scene = place->scene;
+  for (size_t i = 0; i < WEIGHT_COUNT; i++) {
+    double *weight = find_weight(scene->pair->encoder->cell->params, scene->pair->decoder->cell->params, i);
+    if (weight == NULL) {
+      return NAN;
+    }
+    *weight = place->weights[i];
+  }
+  double loss = 0.0;
+  int status = lstm_pair_train(scene->pair, scene->inputs, scene->expected, QUESTION_COUNT, &loss);
+  return (status == 0) ? loss : (double)NAN;
+}
+
+/**
+ * Check the gradient by every weight of both models against the slope of the loss.
  *
  * @return int
  *   The number of failed checks.
@@ -406,25 +444,12 @@ static int check_gradient(void) {
   int status = lstm_pair_train(scene.pair, scene.inputs, scene.expected, QUESTION_COUNT, NULL);
   double gradient[WEIGHT_COUNT];
   copy_weights(scene.pair, 1, gradient);
-  double differences[WEIGHT_COUNT] = {0.0};
-  for (size_t i = 0; i < WEIGHT_COUNT; i++) {
-    double *weight = find_weight(scene.pair->encoder->cell->params, scene.pair->decoder->cell->params, i);
-    if (weight == NULL) {
-      status += 1;
-      continue;
-    }
-    double kept = *weight;
-    double higher = 0.0;
-    double lower = 0.0;
-    *weight = kept + MOVE;
-    status += lstm_pair_train(scene.pair, scene.inputs, scene.expected, QUESTION_COUNT, &higher);
-    *weight = kept - MOVE;
-    status += lstm_pair_train(scene.pair, scene.inputs, scene.expected, QUESTION_COUNT, &lower);
-    *weight = kept;
-    differences[i] = (higher - lower) / (2.0 * MOVE);
-  }
+  struct slope_place place = {.scene = &scene};
+  copy_weights(scene.pair, 0, place.weights);
+  double slopes[WEIGHT_COUNT] = {0.0};
+  status += unit_test_measure_slopes(place.weights, WEIGHT_COUNT, SLOPE_STEP, calculate_loss, &place, slopes);
   int failures = unit_test_report("the gradient of a pair", status == 0, "every training works");
-  failures += unit_test_array("the gradient of a pair, by finite differences", gradient, differences, WEIGHT_COUNT, DIFFERENCE_TOLERANCE);
+  failures += unit_test_array("the gradient of a pair, by finite differences", gradient, slopes, WEIGHT_COUNT, SLOPE_TOLERANCE);
 
   // The encoder learns too, but for its output, which nobody reads: its last three numbers.
   double largest = 0.0;
@@ -829,9 +854,15 @@ static int check_memory(void) {
   }
   struct allocator_counter *counter = allocator_counter_of_program();
   struct allocator_counter_report report = allocator_counter_fail_each(counter, train_new_pair, &scene, MOST_ROUNDS);
-  char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
-  int failures = unit_test_report("creating, asking and training a pair", report.failed_count > 0 && report.wrong_count == 0, name);
+  char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+  int is_right = allocator_counter_describe(&report, report.failed_count, text, sizeof(text));
+  int failures = unit_test_report("creating, asking and training a pair", report.failed_count > 0 && is_right != 0, text);
+
+  // The same, but no request after the failing one is granted.
+  size_t request_count = report.failed_count;
+  report = allocator_counter_fail_from_each(counter, train_new_pair, &scene, MOST_ROUNDS);
+  is_right = allocator_counter_describe(&report, request_count, text, sizeof(text));
+  failures += unit_test_report("creating, asking and training a pair, with no memory after that", is_right, text);
 
   failures += test_log_expect_each_time("a pair says that the memory is missing", use_pair, &scene);
 

@@ -6,6 +6,7 @@
 
 #include <math.h>
 #include <allocator.h>
+#include <num.h>
 #include "lstm_cell.h"
 #include "lstm_cell_backward.h"
 #include "lstm_cell_parameters.h"
@@ -27,7 +28,7 @@ static int check_options(const struct lstm_model_options *options) {
   if (options == NULL) {
     return lstm_internal_refuse("A new model needs its options.");
   }
-  if (!lstm_internal_is_finite_non_negative(options->gradient_limit)) {
+  if (!num_is_finite_non_negative(options->gradient_limit)) {
     return lstm_internal_refuse("A model's gradient limit must be a finite number that isn't negative.");
   }
   return 0;

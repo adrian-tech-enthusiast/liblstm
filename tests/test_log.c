@@ -5,128 +5,115 @@
 
 #include <stdio.h>
 #include <string.h>
-#include <logger.h>
+#include <logger_recorder.h>
+#include <strutils.h>
 #include <test.h>
 #include "test_log.h"
 
 /**
- * Room for the text of one message.
+ * What stands in front of the reason in each message of the library.
  */
-#define TEXT_SIZE 256
+#define MESSAGE_START "ERROR lstm: "
 
 /**
- * Room for the name of a check.
- */
-#define NAME_SIZE 128
-
-/**
- * More rounds than any job here has requests for memory.
+ * More rounds than any job here has requests.
  */
 #define MOST_ROUNDS 5000
 
 /**
- * What came since the last check.
+ * The messages. The recorder has to stay in its place while it runs.
  */
-struct kept_messages {
-
-  /**
-   * How many messages came.
-   *
-   * @var int count.
-   */
-  int count;
-
-  /**
-   * The text of the last one.
-   *
-   * @var char text[TEXT_SIZE].
-   */
-  char text[TEXT_SIZE];
-};
-
-/**
- * The messages of the running test.
- */
-static struct kept_messages kept;
-
-/**
- * Keep one message.
- *
- * @param const struct logger_message *message
- *   The message.
- * @param void *context
- *   Where it is kept.
- *
- * @return int
- *   Always 0.
- */
-static int keep_message(const struct logger_message *message, void *context) {
-  struct kept_messages *messages = context;
-  messages->count++;
-  (void)snprintf(messages->text, sizeof(messages->text), "%s", message->text);
-  return 0;
-}
-
-/**
- * The destination that keeps them.
- */
-static const struct logger_destination destination = {.write_message = keep_message, .context = &kept, .lowest_level = LOGGER_ERROR};
+static struct logger_recorder recorder;
 
 /** {@inheritdoc} */
 int test_log_start(void) {
-  kept.count = 0;
-  kept.text[0] = '\0';
-  return logger_add_destination(&destination);
+  return logger_recorder_start(&recorder);
+}
+
+/**
+ * Tell whether there is exactly one message.
+ *
+ * @param const char *messages
+ *   The messages, each one with its line feed.
+ *
+ * @return int
+ *   1 when there is one; otherwise 0.
+ */
+static int is_one_message(const char *messages) {
+  const char *line_end = strchr(messages, '\n');
+  return line_end != NULL && line_end[1] == '\0';
 }
 
 /** {@inheritdoc} */
 int test_log_expect(const char *name, int was_refused, const char *reason) {
-  size_t length = strlen(reason);
-  int is_same = strncmp(kept.text, reason, length) == 0;
-  int has_passed = was_refused == 1 && kept.count == 1 && is_same != 0;
+  const char *messages = logger_recorder_take(&recorder);
+  const char *text = st_text_after(messages, MESSAGE_START);
+  int has_reason = st_text_after(text, reason) != NULL;
+  int has_passed = was_refused == 1 && is_one_message(messages) && has_reason != 0;
   if (has_passed == 0) {
-    printf("  refused: %d; messages: %d; the last one: %s\n", was_refused, kept.count, kept.text);
+    printf("  refused: %d; the messages: %s\n", was_refused, messages);
   }
-  kept.count = 0;
-  kept.text[0] = '\0';
   return unit_test_report("it is refused, and says why", has_passed, name);
 }
 
 /** {@inheritdoc} */
-int test_log_take(void) {
-  int count = kept.count;
-  kept.count = 0;
-  kept.text[0] = '\0';
-  return count;
+int test_log_take_one(void) {
+  const char *messages = logger_recorder_take(&recorder);
+  return is_one_message(messages);
 }
 
 /** {@inheritdoc} */
 void test_log_stop(void) {
-  (void)logger_remove_destination(&destination);
+  (void)logger_recorder_stop(&recorder);  // It is refused only when the recorder doesn't run.
+}
+
+/**
+ * A job whose messages are looked at too.
+ */
+struct logged_job {
+
+  /**
+   * The job.
+   *
+   * @var allocator_job_function run.
+   */
+  allocator_job_function run;
+
+  /**
+   * What the job gets.
+   *
+   * @var void *context.
+   */
+  void *context;
+};
+
+/**
+ * Run a job, and look whether it logs one message when its memory is missing, and none when it works.
+ *
+ * @param void *context
+ *   The job, a struct logged_job.
+ *
+ * @return enum allocator_job_result
+ *   How the job ended; ALLOCATOR_JOB_WRONG when there were other messages.
+ */
+static enum allocator_job_result run_logged_job(void *context) {
+  const struct logged_job *job = context;
+  enum allocator_job_result result = job->run(job->context);
+  const char *messages = logger_recorder_take(&recorder);
+  int is_right = (result == ALLOCATOR_JOB_FAILED) ? is_one_message(messages) : messages[0] == '\0';
+  return (is_right != 0) ? result : ALLOCATOR_JOB_WRONG;
 }
 
 /** {@inheritdoc} */
 int test_log_expect_each_time(const char *name, allocator_job_function job, void *context) {
-  struct allocator_counter *counter = allocator_counter_of_program();
   if (test_log_start() != 0) {
     return unit_test_report(name, 0, "the messages can be kept");
   }
-
-  // One more request fails in each round, until the job doesn't reach it.
-  size_t failed_count = 0;
-  size_t wrong_count = 0;
-  enum allocator_job_result result = ALLOCATOR_JOB_FAILED;
-  while (result == ALLOCATOR_JOB_FAILED && failed_count < MOST_ROUNDS) {
-    allocator_counter_fail_once(counter, failed_count + 1);
-    result = job(context);
-    allocator_counter_fail_none(counter);
-    int message_count = test_log_take();
-    int expected_count = (result == ALLOCATOR_JOB_FAILED) ? 1 : 0;
-    wrong_count += (message_count == expected_count) ? 0 : 1;
-    failed_count += (result == ALLOCATOR_JOB_FAILED) ? 1 : 0;
-  }
+  struct allocator_counter *counter = allocator_counter_of_program();
+  struct logged_job logged = {.run = job, .context = context};
+  struct allocator_counter_report report = allocator_counter_fail_each(counter, run_logged_job, &logged, MOST_ROUNDS);
   test_log_stop();
-  char text[NAME_SIZE];
-  (void)snprintf(text, sizeof(text), "one message for each of %zu failed requests; wrong: %zu", failed_count, wrong_count);
-  return unit_test_report(name, result == ALLOCATOR_JOB_DONE && failed_count > 0 && wrong_count == 0, text);
+  char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+  int is_right = allocator_counter_describe(&report, report.failed_count, text, sizeof(text));
+  return unit_test_report(name, report.failed_count > 0 && is_right != 0, text);
 }

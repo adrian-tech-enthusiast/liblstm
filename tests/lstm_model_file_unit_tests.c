@@ -19,7 +19,6 @@
 #include <prng.h>
 #include <test.h>
 #include "../include/lstm.h"
-#include "../src/lstm_cell_parameters.h"
 #include "../src/lstm_model.h"
 #include "lstm_model_file_unit_tests.h"
 #include "test_log.h"
@@ -448,7 +447,7 @@ static int check_cut_files(void) {
     text[length] = '\0';
     struct lstm_model *model = open_text(text);
     opened_count += (model == NULL) ? 0 : 1;
-    silent_count += (test_log_take() == 1) ? 0 : 1;
+    silent_count += test_log_take_one() ? 0 : 1;
     lstm_model_destroy(model);
   }
   write_small_text(text, -1, NULL);

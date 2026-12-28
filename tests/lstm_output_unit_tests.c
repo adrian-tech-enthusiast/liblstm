@@ -189,7 +189,8 @@ static int check_loss(const struct loss_case *known) {
   // The perplexity belongs to classes only.
   if (result != NULL && known->kind == LSTM_OUTPUT_CLASS) {
     double expected_perplexity = exp(known->loss);
-    int is_right = result->perplexity == expected_perplexity || fabs((result->perplexity / expected_perplexity) - 1.0) < TOLERANCE;
+    double tolerance = (double)unit_test_tolerance(expected_perplexity, TOLERANCE);
+    int is_right = unit_test_is_close(result->perplexity, expected_perplexity, tolerance);
     failures += unit_test_report("the perplexity is exp(loss)", is_right, known->name);
   } else if (result != NULL) {
     int is_missing = isnan(result->perplexity);
@@ -209,19 +210,23 @@ static int check_loss(const struct loss_case *known) {
  * both would be lost.
  *
  * @param enum lstm_output kind
- *   The kind of output: a yes, or the first of two classes.
+ *   The kind of output: a yes, or one of two classes.
+ * @param int right_class
+ *   The class, 0 or 1; 0 for a yes.
  * @param const char *name
  *   What it is called.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_sure_answer(enum lstm_output kind, const char *name) {
+static int check_sure_answer(enum lstm_output kind, int right_class, const char *name) {
   double sure_loss = 4.2483542552915889863e-18;
   double sure_gradient = 4.2483542552915889773e-18;
   const double input[] = {0.5};
-  const double raw[] = {40.0, 0.0};
-  const double expected[] = {1.0, 0.0};
+  double raw[] = {0.0, 0.0};
+  double expected[] = {0.0, 0.0};
+  raw[right_class] = 40.0;
+  expected[right_class] = 1.0;
   int count = (kind == LSTM_OUTPUT_CLASS) ? 2 : 1;
   struct lstm_cell *cell = create_known_cell(kind, count, raw);
   struct test_sequence *sequence = (cell == NULL) ? NULL : test_sequence_from_tables(cell, 1, 0, input, expected);
@@ -231,10 +236,10 @@ static int check_sure_answer(enum lstm_output kind, const char *name) {
     failures += unit_test_report("a sure and right answer", 0, name);
   } else {
     double loss_share = result->loss / sure_loss;
-    double gradient_share = cell->steps[0]->error->items[0] / sure_gradient;
-    int is_right = fabs(loss_share - 1.0) < TOLERANCE;
+    double gradient_share = cell->steps[0]->error->items[right_class] / sure_gradient;
+    int is_right = unit_test_is_close(loss_share, 1.0, TOLERANCE);
     failures += unit_test_report("the loss of a sure and right answer", is_right, name);
-    is_right = fabs(gradient_share + 1.0) < TOLERANCE;
+    is_right = unit_test_is_close(gradient_share, -1.0, TOLERANCE);
     failures += unit_test_report("the gradient of a sure and right answer", is_right, name);
   }
   lstm_cell_training_result_destroy(result);
@@ -263,7 +268,7 @@ static int check_nearly_one_class(void) {
     struct test_sequence *sequence = (cell == NULL) ? NULL : test_sequence_from_tables(cell, 1, 0, input, expected[i]);
     struct lstm_cell_training_result *result = (sequence == NULL) ? NULL : lstm_cell_train(cell, sequence->inputs, sequence->outputs, 1);
     double loss_share = (result == NULL) ? 0.0 : result->loss / losses[i];
-    int is_right = fabs(loss_share - 1.0) < TOLERANCE;
+    int is_right = unit_test_is_close(loss_share, 1.0, TOLERANCE);
     failures += unit_test_report("the loss of an answer that is nearly one class", is_right, names[i]);
     lstm_cell_training_result_destroy(result);
     test_sequence_destroy(sequence);
@@ -296,8 +301,7 @@ static int check_class_sum(void) {
     }
 
     // A sum that isn't a number is wrong too.
-    double error = fabs(sum - 1.0);
-    wrong_count += (error <= TOLERANCE) ? 0 : 1;
+    wrong_count += unit_test_is_close(sum, 1.0, TOLERANCE) ? 0 : 1;
   }
   test_sequence_destroy(sequence);
   lstm_cell_destroy(cell);
@@ -312,8 +316,9 @@ int run_lstm_output_unit_tests(void) {
   for (size_t i = 0; i < case_count; i++) {
     failures += check_loss(&loss_cases[i]);
   }
-  failures += check_sure_answer(LSTM_OUTPUT_YES_NO, "a yes");
-  failures += check_sure_answer(LSTM_OUTPUT_CLASS, "the first of two classes");
+  failures += check_sure_answer(LSTM_OUTPUT_YES_NO, 0, "a yes");
+  failures += check_sure_answer(LSTM_OUTPUT_CLASS, 0, "the first of two classes");
+  failures += check_sure_answer(LSTM_OUTPUT_CLASS, 1, "the last of two classes");
   failures += check_nearly_one_class();
   failures += check_class_sum();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

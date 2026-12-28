@@ -5,6 +5,7 @@
  */
 
 #include <math.h>
+#include <num.h>
 #include "lstm_cell.h"
 #include "lstm_cell_parameters.h"
 #include "lstm_cell_update.h"
@@ -60,7 +61,7 @@ static int is_update_finite(const struct lstm_cell *cell, const struct lstm_cell
 
 /** {@inheritdoc} */
 int lstm_internal_cell_check_update(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
-  if (!lstm_internal_is_finite_non_negative(cell->learning_rate)) {
+  if (!num_is_finite_non_negative(cell->learning_rate)) {
     return lstm_internal_refuse(LSTM_LEARNING_RATE_REASON);
   }
   if (!is_update_finite(cell, gradients)) {
@@ -74,10 +75,7 @@ void lstm_internal_cell_subtract_gradients(struct lstm_cell *cell, const struct 
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
     struct lstm_number_list weights = lstm_internal_parameters_list(cell->params, index);
     struct lstm_number_list gradient = lstm_internal_parameters_list(gradients, index);
-    for (size_t i = 0; i < weights.count; i++) {
-      double change = cell->learning_rate * gradient.values[i];
-      weights.values[i] -= change;
-    }
+    num_add_multiple(-cell->learning_rate, gradient.values, weights.values, weights.count);
   }
 
   // The steps belong to the weights before, and the backward pass would mix the two.

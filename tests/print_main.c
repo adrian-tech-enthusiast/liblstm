@@ -3,7 +3,6 @@
  * @brief The program that prints a cell and a result, for the comparison with tests/expected/print.txt.
  */
 
-#include <stdio.h>
 #include <stdlib.h>
 #include "../include/lstm.h"
 

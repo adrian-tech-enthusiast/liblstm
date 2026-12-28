@@ -46,20 +46,21 @@ libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.1.0) or later | gives the memory, and lets your program replace where it comes from |
 | [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [2.0.1](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v2.0.1) or later | takes the reason when something is refused |
-| [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath#installation) | [4.0.1](https://github.com/adrian-tech-enthusiast/libmatrixmath/releases/tag/v4.0.1) or later | has the vectors and matrices, also the ones that your program gives and gets |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.1.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.1.1) or later | builds the texts of a file |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.1.2](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.1.2) or later | reads and writes files |
-| [libjson](https://github.com/adrian-tech-enthusiast/libjson#installation) | [5.0.1](https://github.com/adrian-tech-enthusiast/libjson/releases/tag/v5.0.1) or later | reads and writes JSON |
-| [libmatrixmath_serializer](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer/releases/tag/v4.0.0) or later | turns weights into JSON, and JSON into weights |
+| [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath#installation) | [4.0.2](https://github.com/adrian-tech-enthusiast/libmatrixmath/releases/tag/v4.0.2) or later | has the vectors and matrices, also the ones that your program gives and gets |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.2.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.2.1) or later | builds the texts of a file |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.2.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.2.0) or later | reads and writes files |
+| [libjson](https://github.com/adrian-tech-enthusiast/libjson#installation) | [5.0.2](https://github.com/adrian-tech-enthusiast/libjson/releases/tag/v5.0.2) or later | reads and writes JSON |
+| [libmatrixmath_serializer](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer#installation) | [4.0.1](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer/releases/tag/v4.0.1) or later | turns weights into JSON, and JSON into weights |
 
-The build also needs these two, which are only headers. A program that uses liblstm doesn't:
+The build also needs these three, which are only headers. A program that uses liblstm doesn't:
 
 | Library | Version | What it does here |
 |---|---|---|
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | answers small questions about numbers, and has the steps with arrays |
 | [libactivation](https://github.com/adrian-tech-enthusiast/libactivation#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libactivation/releases/tag/v2.0.0) or later | has the sigmoid, the `tanh()` and the softmax |
-| [libloss](https://github.com/adrian-tech-enthusiast/libloss#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libloss/releases/tag/v2.0.0) or later | has the loss of each kind of output, and its derivative |
+| [libloss](https://github.com/adrian-tech-enthusiast/libloss#installation) | [2.1.0](https://github.com/adrian-tech-enthusiast/libloss/releases/tag/v2.1.0) or later | has the loss of each kind of output, and its derivative |
 
 The examples and the tests draw their random numbers with
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and the tests use

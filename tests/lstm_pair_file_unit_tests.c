@@ -9,7 +9,6 @@
 #include <string.h>
 #include <allocator.h>
 #include <filehelper.h>
-#include <prng.h>
 #include <test.h>
 #include "../include/lstm.h"
 #include "../src/lstm_model.h"
@@ -325,7 +324,7 @@ static int check_cut_files(void) {
     text[length - 1] = '\0';
     struct lstm_pair *pair = open_text(text);
     opened_count += (pair == NULL) ? 0 : 1;
-    silent_count += (test_log_take() == 1) ? 0 : 1;
+    silent_count += test_log_take_one() ? 0 : 1;
     lstm_pair_destroy(pair);
   }
   char name[NAME_SIZE];

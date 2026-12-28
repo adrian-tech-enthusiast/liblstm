@@ -5,19 +5,14 @@
  */
 
 #include <limits.h>
-#include <math.h>
 #include <allocator.h>
+#include <num.h>
 #include "lstm_cell.h"
 #include "lstm_cell_parameters.h"
 #include "lstm_cell_step.h"
 #include "lstm_cell_workspace.h"
 #include "lstm_log.h"
 #include "lstm_output.h"
-
-/** {@inheritdoc} */
-int lstm_internal_is_finite_non_negative(double value) {
-  return (isfinite(value) && value >= 0.0) ? 1 : 0;
-}
 
 /** {@inheritdoc} */
 int lstm_internal_cell_is_missing(const struct lstm_cell *cell) {
@@ -62,7 +57,7 @@ static int check_options(const struct lstm_cell_options *options) {
   if (!lstm_internal_output_is_known(options->output)) {
     return lstm_internal_refuse(LSTM_UNKNOWN_OUTPUT_REASON);
   }
-  if (!lstm_internal_is_finite_non_negative(options->learning_rate)) {
+  if (!num_is_finite_non_negative(options->learning_rate)) {
     return lstm_internal_refuse(LSTM_LEARNING_RATE_REASON);
   }
   return 0;
@@ -194,9 +189,7 @@ int lstm_cell_reset(struct lstm_cell *cell) {
 
   // Every cell has at least one step.
   struct lstm_cell_step *first = cell->steps[0];
-  for (int j = 0; j < cell->states_size; j++) {
-    first->hidden_state_before->items[j] = 0.0;
-    first->cell_state_before->items[j] = 0.0;
-  }
+  num_fill(0.0, first->hidden_state_before->items, (size_t)cell->states_size);
+  num_fill(0.0, first->cell_state_before->items, (size_t)cell->states_size);
   return 0;
 }
