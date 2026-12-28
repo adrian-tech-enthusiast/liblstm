@@ -70,12 +70,12 @@ has the version of each.
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/liblstm/releases). After the libraries
-above, these commands install version 1.0.0:
+above, these commands install version 2.0.0:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v1.0.0
+   VERSION=v2.0.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liblstm/releases/download/$VERSION/liblstm.so -o /usr/local/lib/liblstm.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liblstm/$VERSION/include/lstm.h -o /usr/local/include/lstm.h
    ```
@@ -410,7 +410,7 @@ too, and
 [its README](https://github.com/adrian-tech-enthusiast/libmatrixmath#from-version-3-to-version-4)
 says what changes there.
 
-**The numbers aren't the same, bit for bit.** The sigmoid, the `tanh()` and the losses have more
+**The numbers aren't the same, bit for bit.** The `tanh()` and the losses have more
 right digits now, so an output, a loss or a gradient can differ in its last digits. After many
 updates these differences grow, so the same seed can give a model with other weights. When you
 compare saved numbers bit for bit, write them again.
