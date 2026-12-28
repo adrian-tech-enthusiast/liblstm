@@ -853,16 +853,10 @@ static int check_memory(void) {
     return 1;
   }
   struct allocator_counter *counter = allocator_counter_of_program();
-  struct allocator_counter_report report = allocator_counter_fail_each(counter, train_new_pair, &scene, MOST_ROUNDS);
+  const struct allocator_counter_job counted_job = {.run = train_new_pair, .context = &scene, .request_count = 0, .most_rounds = MOST_ROUNDS};
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-  int is_right = allocator_counter_describe(&report, report.failed_count, text, sizeof(text));
-  int failures = unit_test_report("creating, asking and training a pair", report.failed_count > 0 && is_right != 0, text);
-
-  // The same, but no request after the failing one is granted.
-  size_t request_count = report.failed_count;
-  report = allocator_counter_fail_from_each(counter, train_new_pair, &scene, MOST_ROUNDS);
-  is_right = allocator_counter_describe(&report, request_count, text, sizeof(text));
-  failures += unit_test_report("creating, asking and training a pair, with no memory after that", is_right, text);
+  int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
+  int failures = unit_test_report("creating, asking and training a pair", is_right, text);
 
   failures += test_log_expect_each_time("a pair says that the memory is missing", use_pair, &scene);
 
