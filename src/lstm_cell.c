@@ -8,9 +8,9 @@
 #include <math.h>
 #include <allocator.h>
 #include "lstm_cell.h"
-#include "lstm_cell_backward.h"
 #include "lstm_cell_parameters.h"
 #include "lstm_cell_step.h"
+#include "lstm_cell_workspace.h"
 #include "lstm_log.h"
 #include "lstm_output.h"
 

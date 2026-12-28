@@ -21,103 +21,12 @@
 
 #include <math.h>
 #include <activation.h>
-#include <allocator.h>
 #include "lstm_cell.h"
 #include "lstm_cell_backward.h"
 #include "lstm_cell_parameters.h"
+#include "lstm_cell_workspace.h"
 #include "lstm_log.h"
 #include "lstm_output.h"
-#include "lstm_vectors.h"
-
-/**
- * What the backward pass keeps from one step to the one before it. The names are those of the formulas
- * above.
- */
-struct lstm_cell_workspace {
-
-  /**
-   * The gradient of the loss by the hidden state.
-   *
-   * @var struct vector *d_h.
-   */
-  struct vector *d_h;
-
-  /**
-   * The gradient of the loss by the cell state.
-   *
-   * @var struct vector *d_c.
-   */
-  struct vector *d_c;
-
-  /**
-   * The gradient by the raw output.
-   *
-   * @var struct vector *d_y.
-   */
-  struct vector *d_y;
-
-  /**
-   * The gradient by the forget gate's sum, before its sigmoid.
-   *
-   * @var struct vector *d_f.
-   */
-  struct vector *d_f;
-
-  /**
-   * The gradient by the input gate's sum, before its sigmoid.
-   *
-   * @var struct vector *d_i.
-   */
-  struct vector *d_i;
-
-  /**
-   * The gradient by the candidate's sum, before its tanh.
-   *
-   * @var struct vector *d_g.
-   */
-  struct vector *d_g;
-
-  /**
-   * The gradient by the output gate's sum, before its sigmoid.
-   *
-   * @var struct vector *d_o.
-   */
-  struct vector *d_o;
-};
-
-/** {@inheritdoc} */
-struct lstm_cell_workspace *lstm_internal_workspace_create(const struct lstm_cell *cell) {
-  struct lstm_cell_workspace *workspace = allocator_allocate_zeroed(1, sizeof *workspace);
-  if (workspace == NULL) {
-    return NULL;
-  }
-  struct vector **const by_state[] = {&workspace->d_h, &workspace->d_c, &workspace->d_f, &workspace->d_i, &workspace->d_g, &workspace->d_o};
-  struct vector **const by_output[] = {&workspace->d_y};
-  int status = lstm_internal_create_vectors(by_state, sizeof(by_state) / sizeof(by_state[0]), cell->states_size);
-  status |= lstm_internal_create_vectors(by_output, 1, cell->output_size);
-  if (status != 0) {
-    lstm_internal_workspace_destroy(workspace);
-    return NULL;
-  }
-  return workspace;
-}
-
-/** {@inheritdoc} */
-void lstm_internal_workspace_destroy(struct lstm_cell_workspace *workspace) {
-  if (workspace == NULL) {
-    return;
-  }
-
-  // vector_destroy() does nothing for NULL.
-  vector_destroy(workspace->d_h);
-  vector_destroy(workspace->d_c);
-  vector_destroy(workspace->d_y);
-  vector_destroy(workspace->d_f);
-  vector_destroy(workspace->d_i);
-  vector_destroy(workspace->d_g);
-  vector_destroy(workspace->d_o);
-  allocator_free(workspace);
-}
 
 /**
  * Check the expected output of one step, and log the reason when it is refused.
