@@ -52,19 +52,42 @@ int lstm_internal_cell_check_inputs(const struct lstm_cell *cell, struct vector 
 int lstm_internal_cell_run(struct lstm_cell *cell, struct vector *const *inputs, int step_count);
 
 /**
- * Run one step, after the one before it.
+ * Copy the input of one step into the cell.
  *
  * @param struct lstm_cell *cell
  *   The cell, with room for the step.
  * @param int index
- *   The step, counted from 0. The first one starts from its own in_h and in_c, and each later one from
- *   what the step before it gave.
+ *   The step, counted from 0.
  * @param const double *input
  *   The step's input: input_size finite numbers.
+ */
+void lstm_internal_cell_take_input(struct lstm_cell *cell, int index, const double *input);
+
+/**
+ * Run one step, after the one before it.
+ *
+ * @param struct lstm_cell *cell
+ *   The cell, which has taken the step's input.
+ * @param int index
+ *   The step, counted from 0. The first one starts from its own states before the step, and each later
+ *   one from what the step before it gave.
  *
  * @return int
- *   0 on success; otherwise 1, when the output isn't a finite number.
+ *   0 on success; otherwise 1, when the output isn't a finite number, and the reason is logged.
  */
-int lstm_internal_cell_run_step(struct lstm_cell *cell, int index, const double *input);
+int lstm_internal_cell_run_step(struct lstm_cell *cell, int index);
+
+/**
+ * Run all steps of a sequence. When all of them work, the cell holds it.
+ *
+ * @param struct lstm_cell *cell
+ *   The cell, which has taken the input of each step.
+ * @param int step_count
+ *   How many steps there are.
+ *
+ * @return int
+ *   0 on success; otherwise 1, and the cell's step_count stays as it was.
+ */
+int lstm_internal_cell_run_steps(struct lstm_cell *cell, int step_count);
 
 #endif // LSTM_CELL_FORWARD_H

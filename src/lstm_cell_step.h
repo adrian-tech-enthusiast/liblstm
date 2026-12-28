@@ -13,18 +13,18 @@
  * @param const struct lstm_cell *cell
  *   The cell, whose sizes are set.
  *
- * @return struct lstm_cell_timestamp*
+ * @return struct lstm_cell_step*
  *   The step, which lstm_internal_cell_step_destroy() frees; otherwise NULL, when the memory is
  *   missing.
  */
-struct lstm_cell_timestamp *lstm_internal_cell_step_create(const struct lstm_cell *cell);
+struct lstm_cell_step *lstm_internal_cell_step_create(const struct lstm_cell *cell);
 
 /**
  * Free a step, also when only a part of it was created.
  *
- * @param struct lstm_cell_timestamp *step
+ * @param struct lstm_cell_step *step
  *   The step.
  */
-void lstm_internal_cell_step_destroy(struct lstm_cell_timestamp *step);
+void lstm_internal_cell_step_destroy(struct lstm_cell_step *step);
 
 #endif // LSTM_CELL_STEP_H

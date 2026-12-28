@@ -1,5 +1,4 @@
 LSTM Cell:
-- Units: [2]
 - Input Size: [4]
 - Output Size: [5]
 - States Size: [1]

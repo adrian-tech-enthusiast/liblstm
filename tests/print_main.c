@@ -29,11 +29,11 @@ static double give_quarters(void *state) {
  */
 int main(void) {
   int given_count = 0;
-  struct lstm_cell *cell = lstm_cell_create(2, 4, 5, 1, 0.125, give_quarters, &given_count);
+  const struct lstm_cell_options options = {.input_size = 4, .states_size = 1, .output_size = 5, .output = LSTM_OUTPUT_CLASS, .learning_rate = 0.125};
+  struct lstm_cell *cell = lstm_cell_create(&options, give_quarters, &given_count);
   if (cell == NULL) {
     return EXIT_FAILURE;
   }
-  cell->output_kind = LSTM_OUTPUT_CLASS;
   lstm_cell_print(cell);
   lstm_cell_destroy(cell);
   const struct lstm_cell_training_result result = {.loss = 0.5, .perplexity = 1.625, .accuracy = 0.75};

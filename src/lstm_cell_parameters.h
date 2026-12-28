@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell_parameters.h
- * @brief The weights and biases of a cell, or a gradient, as five layers or as ten lists of numbers.
- *   What works on every weight goes through these, and needs no line for each gate.
+ * @brief The weights and biases of a cell, or a gradient: their memory, their first values, and all of
+ *   their numbers as ten lists, for what works on every one of them.
  */
 #ifndef LSTM_CELL_PARAMETERS_H
 #define LSTM_CELL_PARAMETERS_H
@@ -10,41 +10,9 @@
 #include "../include/lstm.h"
 
 /**
- * How many layers a cell has: the forget gate, the input gate, the candidate, the output gate, and the
- * cell's output, in this order.
- */
-#define LSTM_LAYER_COUNT 5
-
-/**
- * Which of the layers is the cell's output, the last one. The others read the input and the hidden
- * state, and this one the hidden state only.
- */
-#define LSTM_OUTPUT_LAYER 4
-
-/**
  * How many lists of numbers the layers have: the weights and the bias of each.
  */
 #define LSTM_LIST_COUNT (2 * LSTM_LAYER_COUNT)
-
-/**
- * One layer: weights * what it reads + bias.
- */
-struct lstm_layer {
-
-  /**
-   * The weights: a row for each number that the layer gives, and a column for each that it reads.
-   *
-   * @var struct matrix *weights.
-   */
-  struct matrix *weights;
-
-  /**
-   * The bias, a number for each row.
-   *
-   * @var struct vector *bias.
-   */
-  struct vector *bias;
-};
 
 /**
  * The weights or the bias of one layer, as a plain list of numbers.
@@ -87,6 +55,17 @@ struct lstm_cell_trainable_params *lstm_internal_parameters_create(const struct 
 void lstm_internal_parameters_destroy(struct lstm_cell_trainable_params *parameters);
 
 /**
+ * Tell whether parameters are there with all of their layers. Those that are only set to zero aren't.
+ *
+ * @param const struct lstm_cell_trainable_params *parameters
+ *   The parameters, or NULL.
+ *
+ * @return int
+ *   1 when every layer has its weights and its bias; otherwise 0.
+ */
+int lstm_internal_parameters_are_complete(const struct lstm_cell_trainable_params *parameters);
+
+/**
  * Give the parameters the values that a new cell starts with, as lstm_cell_create() describes them.
  *
  * @param struct lstm_cell_trainable_params *parameters
@@ -95,21 +74,12 @@ void lstm_internal_parameters_destroy(struct lstm_cell_trainable_params *paramet
  *   The caller's generator, which isn't NULL.
  * @param void *state
  *   The caller's state for the generator.
- */
-void lstm_internal_parameters_draw(struct lstm_cell_trainable_params *parameters, vector_uniform_function uniform, void *state);
-
-/**
- * Give one layer of the parameters. Its weights and its bias stay theirs.
  *
- * @param const struct lstm_cell_trainable_params *parameters
- *   The parameters.
- * @param int index
- *   Which one, from 0 to LSTM_LAYER_COUNT - 1.
- *
- * @return struct lstm_layer
- *   The layer.
+ * @return int
+ *   0 on success; otherwise 1, when the generator gives a number outside of [0, 1), and the reason is
+ *   logged.
  */
-struct lstm_layer lstm_internal_parameters_layer(const struct lstm_cell_trainable_params *parameters, int index);
+int lstm_internal_parameters_draw(struct lstm_cell_trainable_params *parameters, vector_uniform_function uniform, void *state);
 
 /**
  * Give one list of the parameters' numbers.
@@ -124,6 +94,17 @@ struct lstm_layer lstm_internal_parameters_layer(const struct lstm_cell_trainabl
  *   The list.
  */
 struct lstm_number_list lstm_internal_parameters_list(const struct lstm_cell_trainable_params *parameters, int index);
+
+/**
+ * Tell whether every number is finite.
+ *
+ * @param const struct lstm_cell_trainable_params *parameters
+ *   The parameters.
+ *
+ * @return int
+ *   1 when it is; 0 when one is infinite or not a number.
+ */
+int lstm_internal_parameters_are_finite(const struct lstm_cell_trainable_params *parameters);
 
 /**
  * Set every number to zero.

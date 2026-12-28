@@ -24,7 +24,7 @@ int lstm_internal_output_is_known(enum lstm_output kind);
  * @param enum lstm_output kind
  *   The kind of output, a known one.
  * @param const struct vector *raw_output
- *   The raw output.
+ *   The raw output, all of it finite.
  * @param struct vector *output
  *   Where the output is written, as many numbers.
  */
@@ -62,7 +62,7 @@ int lstm_internal_output_is_allowed(enum lstm_output kind, const double *expecte
  *   Where the gradient is written, as many numbers.
  *
  * @return double
- *   The loss.
+ *   The loss. NaN when the classes have no gradient, because the expected output is the error itself.
  */
 double lstm_internal_output_loss(enum lstm_output kind, const struct vector *raw_output, const double *expected, struct vector *error);
 

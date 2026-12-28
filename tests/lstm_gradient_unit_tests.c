@@ -217,7 +217,7 @@ static int check_known_results(struct lstm_cell *cell, const struct test_sequenc
   int failures = 0;
   for (int i = 0; i < STEP_COUNT; i++) {
     (void)snprintf(name, sizeof(name), "%s: the output of step %d", known->name, i + 1);
-    failures += unit_test_array(name, cell->timestamps[i]->output->items, &known->outputs[i * OUTPUT_SIZE], OUTPUT_SIZE, TOLERANCE);
+    failures += unit_test_array(name, cell->steps[i]->output->items, &known->outputs[i * OUTPUT_SIZE], OUTPUT_SIZE, TOLERANCE);
   }
 
   // The gradient by each matrix and each bias.
@@ -248,7 +248,8 @@ static int check_known_results(struct lstm_cell *cell, const struct test_sequenc
  */
 static int check_known_cases(void) {
   struct prng *prng = prng_create(1);
-  struct lstm_cell *cell = lstm_cell_create(STEP_COUNT, INPUT_SIZE, OUTPUT_SIZE, STATES_SIZE, 0.0, test_uniform, prng);
+  const struct lstm_cell_options options = {.input_size = INPUT_SIZE, .states_size = STATES_SIZE, .output_size = OUTPUT_SIZE, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.0};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
   prng_destroy(prng);
   if (cell == NULL) {
     return unit_test_report("the second program", 0, "the cell can be created");
@@ -413,10 +414,10 @@ static int check_differences(const struct difference_case *sizes, enum lstm_outp
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "kind %d, %d outputs, %d steps, the first answer at step %d", (int)kind, sizes->output_size, sizes->step_count, sizes->first_answer + 1);
   struct prng *prng = prng_create(7);
-  struct lstm_cell *cell = lstm_cell_create(1, 2, sizes->output_size, 3, 0.0, test_uniform, prng);
+  const struct lstm_cell_options options = {.input_size = 2, .states_size = 3, .output_size = sizes->output_size, .output = kind, .learning_rate = 0.0};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
   int wrong_count = -1;
   if (cell != NULL) {
-    cell->output_kind = kind;
     struct test_sequence *sequence = test_sequence_create(cell, sizes->step_count, sizes->first_answer, prng);
     wrong_count = (sequence == NULL) ? -1 : count_wrong_gradients(cell, sequence);
     test_sequence_destroy(sequence);
@@ -489,10 +490,10 @@ static const struct limit_case limit_cases[] = {
  *   The number of failed checks.
  */
 static int check_limits(void) {
-  struct prng prng;
-  prng_seed(&prng, 8);
-  struct lstm_cell *cell = lstm_cell_create(1, 2, 1, 2, 0.0, test_uniform, &prng);
-  struct lstm_cell *other = lstm_cell_create(1, 2, 1, 2, 0.0, test_uniform, &prng);
+  struct test_generator generator = {.seed = 8, .given_count = 0};
+  const struct lstm_cell_options options = {.input_size = 2, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.0};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_generator_next, &generator);
+  struct lstm_cell *other = lstm_cell_create(&options, test_generator_next, &generator);
   if (cell == NULL || other == NULL) {
     lstm_cell_destroy(cell);
     lstm_cell_destroy(other);
@@ -505,8 +506,8 @@ static int check_limits(void) {
     for (size_t part_count = 1; part_count <= 2; part_count++) {
       lstm_internal_parameters_clear(cell->gradients);
       lstm_internal_parameters_clear(other->gradients);
-      double *first = cell->gradients->w_f->items;
-      double *last = (part_count == 1) ? &first[2] : &other->gradients->b_y->items[0];
+      double *first = cell->gradients->layers[LSTM_FORGET_GATE].weights->items;
+      double *last = (part_count == 1) ? &first[2] : &other->gradients->layers[LSTM_CELL_OUTPUT].bias->items[0];
       first[0] = limited->before[0];
       first[1] = limited->before[1];
       *last = limited->before[2];

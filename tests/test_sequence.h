@@ -1,6 +1,7 @@
 #ifndef TEST_SEQUENCE_H
 #define TEST_SEQUENCE_H
 
+#include <stdint.h>
 #include <prng.h>
 #include "../include/lstm.h"
 
@@ -101,6 +102,38 @@ void test_sequence_destroy(struct test_sequence *sequence);
  *   A number in [0, 1).
  */
 double test_uniform(void *state);
+
+/**
+ * A generator that needs no memory, for a test that counts what the library asks for. It also knows how
+ * many numbers it gave.
+ */
+struct test_generator {
+
+  /**
+   * What decides the numbers.
+   *
+   * @var uint64_t seed.
+   */
+  uint64_t seed;
+
+  /**
+   * How many numbers it gave.
+   *
+   * @var uint64_t given_count.
+   */
+  uint64_t given_count;
+};
+
+/**
+ * Draw a number for lstm_cell_create() from a struct test_generator.
+ *
+ * @param void *state
+ *   The generator.
+ *
+ * @return double
+ *   A number in [0, 1).
+ */
+double test_generator_next(void *state);
 
 /**
  * Compare the weights and biases of two cells of the same sizes, bit for bit.

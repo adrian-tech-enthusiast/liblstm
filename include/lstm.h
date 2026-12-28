@@ -11,9 +11,14 @@
  * hidden state into the output of each step. It trains with the gradient of the whole sequence, sent
  * back through every step, and plain gradient descent.
  *
- * Every refusal is logged with `logger_log(LOGGER_ERROR, "lstm", ...)`. The logger stays silent until
- * a program adds a destination. The library draws no random number of its own and reads no clock, so
- * the same input gives the same result bit for bit.
+ * - **Refusals:** a function that refuses its arguments returns 1 or NULL, changes no weight, and draws no
+ *   random number. A struct that is only set to zero is refused like a missing one. The reason is logged
+ *   with `logger_log(LOGGER_ERROR, "lstm", ...)`, and the logger stays silent until a program adds a
+ *   destination.
+ * - **The same again:** the library draws no random number of its own and reads no clock, so the same
+ *   input gives the same result bit for bit.
+ * - **Threads:** two threads must not use the same cell, model or pair at the same time, not even to
+ *   predict, because it works in its own memory. Two different ones share nothing.
  *
  * @see https://doi.org/10.1162/neco.1997.9.8.1735
  *   Hochreiter, S. and Schmidhuber, J. (1997). Long Short-Term Memory. Neural Computation 9(8).
@@ -45,44 +50,165 @@ enum lstm_output {
 
   /**
    * The outputs are the probabilities of the classes and add up to 1: a softmax, with the
-   * cross-entropy as the loss.
+   * cross-entropy as the loss. A single class always has the probability 1, so there is nothing to
+   * learn: a yes or no needs one output of the kind above, or two classes.
    */
   LSTM_OUTPUT_CLASS = 2
 };
 
 /**
- * One step of a sequence: what went into the cell, what came out, and what the backward pass needs of
- * it. The cell makes its steps and owns them.
+ * One layer: its weights times the numbers that it reads, plus its bias.
  */
-struct lstm_cell_timestamp {
+struct lstm_layer {
+
+  /**
+   * The weights: a row for each number that the layer gives, and a column for each one that it reads.
+   *
+   * @var struct matrix *weights.
+   */
+  struct matrix *weights;
+
+  /**
+   * The bias, a number for each row.
+   *
+   * @var struct vector *bias.
+   */
+  struct vector *bias;
+};
+
+/**
+ * The layers of a cell, in the order in which a step needs them. The forget gate is the first one,
+ * because a step begins with what it keeps of its memory. The output is the last one, because it reads
+ * the hidden state, which the four gates make.
+ *
+ * This order never changes: a new cell draws its weights in it, so the same generator gives the same
+ * cell, and the file of a model has its members in it.
+ */
+enum lstm_layer_index {
+
+  /**
+   * The forget gate: how much of the cell state stays.
+   */
+  LSTM_FORGET_GATE = 0,
+
+  /**
+   * The input gate: how much of the candidate goes into the cell state.
+   */
+  LSTM_INPUT_GATE = 1,
+
+  /**
+   * The candidate: what can go into the cell state.
+   */
+  LSTM_CANDIDATE = 2,
+
+  /**
+   * The output gate: how much of the cell state the hidden state shows.
+   */
+  LSTM_OUTPUT_GATE = 3,
+
+  /**
+   * The cell's output, which turns the hidden state into the raw output.
+   */
+  LSTM_CELL_OUTPUT = 4
+};
+
+/**
+ * How many layers a cell has.
+ */
+#define LSTM_LAYER_COUNT 5
+
+/**
+ * The weights and biases of a cell, or a gradient, which has one value for each of them.
+ */
+struct lstm_cell_trainable_params {
+
+  /**
+   * The layers, each at its place of enum lstm_layer_index, such as layers[LSTM_FORGET_GATE].weights.
+   *
+   * The weights of the first four have states_size rows, and input_size + states_size columns: first the
+   * input's, then those of the hidden state before the step. Those of the output have output_size rows
+   * and states_size columns.
+   *
+   * @var struct lstm_layer layers[LSTM_LAYER_COUNT].
+   */
+  struct lstm_layer layers[LSTM_LAYER_COUNT];
+};
+
+/**
+ * One step of a sequence, in the order in which it is computed: what the cell remembered, what its gates
+ * said, what it remembers now, and what it gave. The cell makes its steps and owns them.
+ */
+struct lstm_cell_step {
 
   /**
    * The hidden state before the step, states_size values.
    *
-   * @var struct vector *in_h.
+   * @var struct vector *hidden_state_before.
    */
-  struct vector *in_h;
+  struct vector *hidden_state_before;
 
   /**
    * The cell state before the step, states_size values.
    *
-   * @var struct vector *in_c.
+   * @var struct vector *cell_state_before.
    */
-  struct vector *in_c;
+  struct vector *cell_state_before;
 
   /**
-   * The hidden state after the step, states_size values.
+   * What the four gates read: the step's input, followed by the hidden state before the step.
    *
-   * @var struct vector *out_h.
+   * @var struct vector *gate_input.
    */
-  struct vector *out_h;
+  struct vector *gate_input;
+
+  /**
+   * What the forget gate gave, states_size values from 0 to 1.
+   *
+   * @var struct vector *forget_gate.
+   */
+  struct vector *forget_gate;
+
+  /**
+   * What the input gate gave, states_size values from 0 to 1.
+   *
+   * @var struct vector *input_gate.
+   */
+  struct vector *input_gate;
+
+  /**
+   * The candidate for the cell state, states_size values from -1 to 1.
+   *
+   * @var struct vector *candidate.
+   */
+  struct vector *candidate;
+
+  /**
+   * What the output gate gave, states_size values from 0 to 1.
+   *
+   * @var struct vector *output_gate.
+   */
+  struct vector *output_gate;
 
   /**
    * The cell state after the step, states_size values.
    *
-   * @var struct vector *out_c.
+   * @var struct vector *cell_state_after.
    */
-  struct vector *out_c;
+  struct vector *cell_state_after;
+
+  /**
+   * The hidden state after the step, states_size values.
+   *
+   * @var struct vector *hidden_state_after.
+   */
+  struct vector *hidden_state_after;
+
+  /**
+   * The output before its sigmoid or its softmax. For numbers, it is the output itself.
+   *
+   * @var struct vector *raw_output.
+   */
+  struct vector *raw_output;
 
   /**
    * The output of the step, output_size values: numbers or probabilities, by the cell's kind of
@@ -93,20 +219,6 @@ struct lstm_cell_timestamp {
   struct vector *output;
 
   /**
-   * The output before its sigmoid or its softmax. For numbers, it is the output itself.
-   *
-   * @var struct vector *raw_output.
-   */
-  struct vector *raw_output;
-
-  /**
-   * The gradient of the step's own loss by raw_output. It counts only when has_answer is 1.
-   *
-   * @var struct vector *error.
-   */
-  struct vector *error;
-
-  /**
    * 1 when an answer was expected at this step; otherwise 0, and the step adds nothing to the loss.
    *
    * @var int has_answer.
@@ -114,118 +226,11 @@ struct lstm_cell_timestamp {
   int has_answer;
 
   /**
-   * The forget gate.
+   * The gradient of the step's own loss by raw_output. It counts only when has_answer is 1.
    *
-   * @var struct vector *cache_f.
+   * @var struct vector *error.
    */
-  struct vector *cache_f;
-
-  /**
-   * The input gate.
-   *
-   * @var struct vector *cache_i.
-   */
-  struct vector *cache_i;
-
-  /**
-   * The candidate for the cell state, after its tanh.
-   *
-   * @var struct vector *cache_c.
-   */
-  struct vector *cache_c;
-
-  /**
-   * The output gate.
-   *
-   * @var struct vector *cache_o.
-   */
-  struct vector *cache_o;
-
-  /**
-   * What the gates read: the step's input, followed by the hidden state before the step.
-   *
-   * @var struct vector *cache_x.
-   */
-  struct vector *cache_x;
-};
-
-/**
- * The weights and biases of a cell, or a gradient, which has one value for each of them.
- *
- * A gate's weights have states_size rows, and input_size + states_size columns: first the input's,
- * then those of the hidden state before the step.
- */
-struct lstm_cell_trainable_params {
-
-  /**
-   * The weights for the forget gate.
-   *
-   * @var struct matrix *w_f.
-   */
-  struct matrix *w_f;
-
-  /**
-   * The bias for the forget gate.
-   *
-   * @var struct vector *b_f.
-   */
-  struct vector *b_f;
-
-  /**
-   * The weights for the input gate.
-   *
-   * @var struct matrix *w_i.
-   */
-  struct matrix *w_i;
-
-  /**
-   * The bias for the input gate.
-   *
-   * @var struct vector *b_i.
-   */
-  struct vector *b_i;
-
-  /**
-   * The weights for the candidate gate.
-   *
-   * @var struct matrix *w_c.
-   */
-  struct matrix *w_c;
-
-  /**
-   * The bias for the candidate gate.
-   *
-   * @var struct vector *b_c.
-   */
-  struct vector *b_c;
-
-  /**
-   * The weights for the output gate.
-   *
-   * @var struct matrix *w_o.
-   */
-  struct matrix *w_o;
-
-  /**
-   * The bias for the output gate.
-   *
-   * @var struct vector *b_o.
-   */
-  struct vector *b_o;
-
-  /**
-   * The weights for the cell output: output_size rows and states_size columns.
-   *
-   * @var struct matrix *w_y.
-   */
-  struct matrix *w_y;
-
-  /**
-   * The bias for the cell output.
-   *
-   * @var struct vector *b_y.
-   */
-  struct vector *b_y;
+  struct vector *error;
 };
 
 /**
@@ -234,25 +239,52 @@ struct lstm_cell_trainable_params {
 struct lstm_cell_workspace;
 
 /**
+ * What a new cell is like.
+ */
+struct lstm_cell_options {
+
+  /**
+   * How many numbers one step of a sequence reads, at least 1.
+   *
+   * @var int input_size.
+   */
+  int input_size;
+
+  /**
+   * How many numbers the hidden state has, and the cell state too, at least 1. Together with input_size,
+   * it must fit into an int.
+   *
+   * @var int states_size.
+   */
+  int states_size;
+
+  /**
+   * How many numbers one step gives, at least 1. For classes, it is the number of classes.
+   *
+   * @var int output_size.
+   */
+  int output_size;
+
+  /**
+   * What the output is, which also decides the loss.
+   *
+   * @var enum lstm_output output.
+   */
+  enum lstm_output output;
+
+  /**
+   * How far one update follows the gradient, finite and not negative.
+   *
+   * @var double learning_rate.
+   */
+  double learning_rate;
+};
+
+/**
  * An LSTM cell: its sizes, its weights, and the steps of the last sequence. It owns everything that it
  * points to.
  */
 struct lstm_cell {
-
-  /**
-   * How many steps the cell has memory for. A longer sequence adds the steps that are missing, and
-   * each later sequence uses them again.
-   *
-   * @var int units.
-   */
-  int units;
-
-  /**
-   * How many steps the last sequence had, or 0 before the first one.
-   *
-   * @var int step_count.
-   */
-  int step_count;
 
   /**
    * How many numbers one step reads.
@@ -262,13 +294,6 @@ struct lstm_cell {
   int input_size;
 
   /**
-   * How many numbers one step gives.
-   *
-   * @var int output_size.
-   */
-  int output_size;
-
-  /**
    * How many numbers the hidden state has, and the cell state too.
    *
    * @var int states_size.
@@ -276,8 +301,14 @@ struct lstm_cell {
   int states_size;
 
   /**
-   * What the output is. lstm_cell_create() sets LSTM_OUTPUT_NUMBER; a program that wants another kind
-   * sets it before the first sequence.
+   * How many numbers one step gives.
+   *
+   * @var int output_size.
+   */
+  int output_size;
+
+  /**
+   * What the output is. A program may change it between two sequences.
    *
    * @var enum lstm_output output_kind.
    */
@@ -298,18 +329,36 @@ struct lstm_cell {
   struct lstm_cell_trainable_params *params;
 
   /**
-   * The gradient that the last lstm_cell_backward() found.
+   * The gradient that the last lstm_cell_backward() gave. After a call that failed, its numbers have no
+   * meaning.
    *
    * @var struct lstm_cell_trainable_params *gradients.
    */
   struct lstm_cell_trainable_params *gradients;
 
   /**
-   * The steps, units of them. The first step_count hold the last sequence.
+   * How many steps the sequence in the cell has. It is 0 when there is none: in a new cell, after a
+   * sequence that was refused or failed, and after an update, because the steps were computed with the
+   * weights before it.
    *
-   * @var struct lstm_cell_timestamp **timestamps.
+   * @var int step_count.
    */
-  struct lstm_cell_timestamp **timestamps;
+  int step_count;
+
+  /**
+   * How many steps the cell has memory for, at least 1. A longer sequence adds the steps that are
+   * missing, and each later sequence uses them again.
+   *
+   * @var int step_capacity.
+   */
+  int step_capacity;
+
+  /**
+   * The steps, step_capacity of them. The first step_count hold the sequence.
+   *
+   * @var struct lstm_cell_step **steps.
+   */
+  struct lstm_cell_step **steps;
 
   /**
    * The memory that the backward pass works in.
@@ -352,31 +401,24 @@ struct lstm_cell_training_result {
 };
 
 /**
- * Create a new LSTM cell, whose output is a number.
+ * Create a new LSTM cell.
  *
  * The weights are drawn evenly between -r and r, with r = sqrt(6 / (inputs + outputs)) of their
  * matrix. The forget gate's bias starts at 1, so that the memory lasts from the start; the other
  * biases start at 0.
  *
- * @param int units
- *   For how many steps the cell makes room now, at least 1. A longer sequence is allowed.
- * @param int input_size
- *   How many numbers one step reads, at least 1.
- * @param int output_size
- *   How many numbers one step gives, at least 1.
- * @param int states_size
- *   How many numbers the hidden state and the cell state have each, at least 1. Together with
- *   input_size, it must fit into an int.
- * @param double learning_rate
- *   The learning rate, finite and not negative.
+ * @param const struct lstm_cell_options *options
+ *   What it is like. The cell keeps a copy.
  * @param vector_uniform_function uniform
- *   The caller's generator for the starting weights: it returns a value in [0, 1), and keeps its state in the state argument.
+ *   The caller's generator for the first weights: it returns a value in [0, 1), and keeps its state in
+ *   the state argument. It is called only when everything else has worked.
  * @param void *state
  *   The caller's state for the generator. The library never frees it.
  *
  * @return struct lstm_cell*
- *   The cell, which lstm_cell_destroy() frees; otherwise NULL, when an argument is refused or the
- *   memory is missing.
+ *   The cell, which lstm_cell_destroy() frees; otherwise NULL, when a pointer but the state is NULL, an
+ *   option isn't what its comment asks for, the memory is missing, or the generator gives a number
+ *   outside of [0, 1).
  *
  * @see https://proceedings.mlr.press/v9/glorot10a.html
  *   Glorot, X. and Bengio, Y. (2010). Understanding the difficulty of training deep feedforward neural
@@ -385,7 +427,7 @@ struct lstm_cell_training_result {
  *   Jozefowicz, R., Zaremba, W. and Sutskever, I. (2015). An Empirical Exploration of Recurrent Network
  *   Architectures. The forget gate's bias of 1.
  */
-struct lstm_cell *lstm_cell_create(int units, int input_size, int output_size, int states_size, double learning_rate, vector_uniform_function uniform, void *state);
+struct lstm_cell *lstm_cell_create(const struct lstm_cell_options *options, vector_uniform_function uniform, void *state);
 
 /**
  * Free a cell and everything in it.
@@ -399,7 +441,7 @@ void lstm_cell_destroy(struct lstm_cell *cell);
  * Set the two states before the first step to zero, so that the next sequence starts without a memory.
  *
  * A new cell has these zeros already, and no function of the library changes them. Only a program that
- * has written its own values into the first step's in_h and in_c needs it.
+ * has written its own values into the first step's hidden_state_before and cell_state_before needs it.
  *
  * @param struct lstm_cell *cell
  *   The cell. NULL is refused.
@@ -410,29 +452,32 @@ void lstm_cell_destroy(struct lstm_cell *cell);
 int lstm_cell_reset(struct lstm_cell *cell);
 
 /**
- * Run a sequence through the cell. Each step's output is then in cell->timestamps[step]->output.
+ * Run a sequence through the cell. Each step's output is then in cell->steps[step]->output.
  *
  * With x = [input, h], the input followed by the hidden state before the step, one step computes:
  *
  *   f = sigmoid(Wf * x + bf)        i = sigmoid(Wi * x + bi)
- *   g = tanh(Wc * x + bc)           o = sigmoid(Wo * x + bo)
+ *   g = tanh(Wg * x + bg)           o = sigmoid(Wo * x + bo)
  *   c = f * (the c before) + i * g  h = o * tanh(c)
  *   raw output = Wy * h + by
  *
- * and the output is the raw output, its sigmoid or its softmax, by the cell's kind of output.
+ * where f, i and o are the forget, the input and the output gate, g is the candidate, and c is the cell
+ * state. The output is the raw output, its sigmoid or its softmax, by the cell's kind of output.
  *
  * @param struct lstm_cell *cell
  *   The cell. It starts from the states before its first step, which are zero unless the program sets
  *   others.
  * @param struct vector *const *inputs
- *   One vector for each step, with input_size finite numbers.
+ *   One vector for each step, with input_size finite numbers. All of them are copied before the first
+ *   step runs, so one can be a vector of the cell itself, such as the output of an earlier step.
  * @param int step_count
  *   How many steps the sequence has, at least 1. A sequence that is longer than all before it takes
  *   memory for the new steps.
  *
  * @return int
- *   0 on success; otherwise 1, when an argument is refused, the memory is missing, or a step's output
- *   isn't a finite number. The cell then holds no sequence, and its weights are as they were.
+ *   0 on success; otherwise 1, when an argument is refused, the cell's output_kind isn't one of enum
+ *   lstm_output, the memory is missing, or a step's output isn't a finite number. The cell then holds no
+ *   sequence, and its weights are as they were.
  */
 int lstm_cell_forward(struct lstm_cell *cell, struct vector *const *inputs, int step_count);
 
@@ -444,21 +489,25 @@ int lstm_cell_forward(struct lstm_cell *cell, struct vector *const *inputs, int 
  * from each step to the one before it. The derivation is in docs/, as a PDF and as a picture.
  *
  * @param struct lstm_cell *cell
- *   The cell, after a forward pass. It has kept what it needs of the inputs.
+ *   The cell, after a forward pass. It has kept what it needs of the inputs. After an update it holds no
+ *   sequence, and needs a new forward pass first.
  * @param struct vector *const *outputs
  *   The expected output of each step, a vector with output_size finite numbers, or NULL where no answer
- *   is expected. At least one step needs an answer. For a yes or no, each number is from 0 to 1, and for
- *   classes, they are probabilities that add up to 1.
+ *   is expected. At least one step needs an answer. For a yes or no, each number is from 0 to 1. For
+ *   classes, they are probabilities whose sum is 1, with an error of at most 1e-9: that is enough for
+ *   what a program has computed in double, but not in float. None of them may be the error of one of the
+ *   cell's steps, which this call writes.
  *
  * @return struct lstm_cell_trainable_params*
- *   The gradient. It belongs to the cell, which overwrites it in the next call and frees it. NULL when
- *   an argument is refused or no sequence went through the cell.
+ *   The gradient, all of it finite. It belongs to the cell, which overwrites it in the next call and
+ *   frees it. NULL when an argument is refused, the cell holds no sequence, its output_kind isn't one of
+ *   enum lstm_output, or the gradient isn't finite, such as for an answer of 1e308.
  */
 struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector *const *outputs);
 
 /**
  * Take one step of gradient descent: subtract the gradient times the learning rate from every weight
- * and bias.
+ * and bias. The cell holds no sequence then, because its steps were computed with the old weights.
  *
  * @param struct lstm_cell *cell
  *   The cell.
@@ -466,8 +515,9 @@ struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, st
  *   The gradient, as lstm_cell_backward() gives it, for a cell of the same sizes.
  *
  * @return int
- *   0 on success; otherwise 1, when a pointer is NULL, the gradient comes from a cell of other sizes, or
- *   a new weight wouldn't be a finite number. Every weight is then as it was.
+ *   0 on success; otherwise 1, when a pointer is NULL, the gradient comes from a cell of other sizes, the
+ *   cell's learning_rate is negative or not finite, or a new weight wouldn't be a finite number. Every
+ *   weight is then as it was, and so is the sequence in the cell.
  */
 int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients);
 
@@ -480,13 +530,15 @@ int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_
  * @param struct vector *const *inputs
  *   The input of each step, as for lstm_cell_forward().
  * @param struct vector *const *outputs
- *   The expected output of each step, as for lstm_cell_backward().
+ *   The expected output of each step, as for lstm_cell_backward(). None of them may be a vector of the
+ *   cell itself: the sequence runs first, and writes its steps.
  * @param int step_count
  *   How many steps the sequence has, at least 1.
  *
  * @return struct lstm_cell_training_result*
  *   How well the cell did before the update, which lstm_cell_training_result_destroy() frees. NULL when
- *   one of the three functions refuses, or the memory is missing. Every weight is then as it was.
+ *   one of the three functions refuses, or the memory is missing. Every weight is then as it was. The
+ *   cell holds no sequence after the call, but the numbers of its steps are still there to be read.
  */
 struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs, int step_count);
 
@@ -566,7 +618,7 @@ struct lstm_model_options {
 
 /**
  * A model that learns from sequences: an LSTM cell, and the settings of its training. Only the library
- * reads its fields. Two threads must not use the same model at the same time, not even to predict.
+ * reads its fields.
  */
 struct lstm_model;
 
@@ -577,14 +629,14 @@ struct lstm_model;
  *   What it is like. The model keeps a copy.
  * @param vector_uniform_function uniform
  *   The caller's generator for the first weights: it returns a value in [0, 1), and keeps its state in
- *   the state argument.
+ *   the state argument. It is called only when everything else has worked.
  * @param void *state
  *   The caller's state for the generator. The library never frees it.
  *
  * @return struct lstm_model*
  *   The model, which lstm_model_destroy() frees; otherwise NULL, when a pointer but the state is NULL,
- *   an option isn't what its comment asks for, input_size + states_size doesn't fit into an int, or the
- *   memory is missing.
+ *   an option isn't what its comment asks for, input_size + states_size doesn't fit into an int, the
+ *   memory is missing, or the generator gives a number outside of [0, 1).
  */
 struct lstm_model *lstm_model_create(const struct lstm_model_options *options, vector_uniform_function uniform, void *state);
 
@@ -604,8 +656,8 @@ struct lstm_model *lstm_model_create(const struct lstm_model_options *options, v
  * @param struct matrix *const *expected
  *   The expected output of each sequence: a matrix with output_size columns, and from one row to as many
  *   as the input has. The rows belong to the sequence's last steps, and what the model says at the steps
- *   before them doesn't count. For a yes or no, each number is from 0 to 1, and for classes, a row holds
- *   probabilities that add up to 1.
+ *   before them doesn't count. For a yes or no, each number is from 0 to 1. For classes, a row holds
+ *   probabilities whose sum is 1, with an error of at most 1e-9.
  * @param size_t sequence_count
  *   How many sequences there are, at least 1.
  * @param double *loss_out
@@ -680,8 +732,7 @@ struct lstm_model *lstm_model_open(const char *filepath);
 
 /**
  * Two models that turn one sequence into another, which may have another length: the encoder reads the
- * question, and the decoder writes the answer. Only the library reads its fields. Two threads must not use
- * the same pair at the same time.
+ * question, and the decoder writes the answer. Only the library reads its fields.
  *
  * The decoder starts from the two states that the encoder has after the question, and nothing else goes
  * from one to the other. At each step it gives the probabilities of the next class, and it reads the class
@@ -695,23 +746,24 @@ struct lstm_pair;
 /**
  * Create a new pair. The first weights are those of lstm_cell_create(), the encoder's before the decoder's.
  *
- * @param const struct lstm_model_options *encoder
+ * @param const struct lstm_model_options *encoder_options
  *   What the encoder is like. Its outputs aren't used, so its output_size can be 1.
- * @param const struct lstm_model_options *decoder
+ * @param const struct lstm_model_options *decoder_options
  *   What the decoder is like. It gives classes, so its output is LSTM_OUTPUT_CLASS, and it reads them
  *   again, so its input_size is its output_size. Its states_size and its gradient_limit are the
  *   encoder's. The limit holds for the gradient of both models together.
  * @param vector_uniform_function uniform
  *   The caller's generator for the first weights: it returns a value in [0, 1), and keeps its state in
- *   the state argument.
+ *   the state argument. It is called only when everything else has worked.
  * @param void *state
  *   The caller's state for the generator. The library never frees it.
  *
  * @return struct lstm_pair*
  *   The pair, which lstm_pair_destroy() frees; otherwise NULL, when lstm_model_create() refuses one of the
- *   models, the options don't fit each other, or the memory is missing.
+ *   models, the options don't fit each other, the memory is missing, or the generator gives a number
+ *   outside of [0, 1).
  */
-struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder, vector_uniform_function uniform, void *state);
+struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder_options, const struct lstm_model_options *decoder_options, vector_uniform_function uniform, void *state);
 
 /**
  * Take one step of gradient descent with some questions and their answers, as lstm_model_train() does.
@@ -726,9 +778,9 @@ struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder, con
  *   them finite numbers.
  * @param struct matrix *const *expected
  *   The answers: a matrix for each, with a row for each step and the decoder's output_size columns. A row
- *   holds probabilities that add up to 1, such as a 1 for the right class and zeros. An answer can be
- *   longer or shorter than its question. A decoder that shall say where the answer ends needs a class for
- *   the end.
+ *   holds probabilities whose sum is 1, with an error of at most 1e-9, such as a 1 for the right class
+ *   and zeros. An answer can be longer or shorter than its question. A decoder that shall say where the
+ *   answer ends needs a class for the end.
  * @param size_t sequence_count
  *   How many there are, at least 1.
  * @param double *loss_out

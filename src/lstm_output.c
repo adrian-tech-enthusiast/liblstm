@@ -38,12 +38,12 @@ int lstm_internal_output_is_known(enum lstm_output kind) {
 void lstm_internal_output_show(enum lstm_output kind, const struct vector *raw_output, struct vector *output) {
   // The softmax looks at all classes at once.
   if (kind == LSTM_OUTPUT_CLASS) {
-    (void)isoftmax(raw_output->items, output->items, raw_output->capacity); // It gives its output back.
+    (void)activation_softmax(raw_output->items, output->items, raw_output->count); // It refuses only numbers that aren't finite.
     return;
   }
-  for (int i = 0; i < raw_output->capacity; i++) {
+  for (int i = 0; i < raw_output->count; i++) {
     double raw = raw_output->items[i];
-    output->items[i] = (kind == LSTM_OUTPUT_YES_NO) ? isigmoid(raw) : raw;
+    output->items[i] = (kind == LSTM_OUTPUT_YES_NO) ? activation_sigmoid(raw) : raw;
   }
 }
 
@@ -81,8 +81,8 @@ int lstm_internal_output_is_allowed(enum lstm_output kind, const double *expecte
  *   The squared error.
  */
 static double compare_number(double raw, double expected, double *gradient_out) {
-  *gradient_out = 2.0 * iquadratic_loss_derivative(expected, raw);
-  return 2.0 * iquadratic_loss(expected, raw);
+  *gradient_out = 2.0 * loss_quadratic_derivative(raw, expected);
+  return 2.0 * loss_quadratic(raw, expected);
 }
 
 /**
@@ -99,17 +99,66 @@ static double compare_number(double raw, double expected, double *gradient_out) 
  *   The binary cross-entropy.
  */
 static double compare_yes_no(double raw, double expected, double *gradient_out) {
-  *gradient_out = ibinary_cross_entropy_derivative(expected, raw);
-  return ibinary_cross_entropy(expected, raw);
+  *gradient_out = loss_binary_cross_entropy_derivative(raw, expected);
+  return loss_binary_cross_entropy(raw, expected);
+}
+
+/**
+ * Find the right class when only one class is expected.
+ *
+ * @param const double *expected
+ *   The expected probabilities of the classes.
+ * @param int count
+ *   How many there are.
+ *
+ * @return int
+ *   The index of the class with the probability 1. It is -1 when several classes have a share.
+ */
+static int find_only_class(const double *expected, int count) {
+  int likeliest = lstm_internal_output_find_largest(expected, count);
+  if (expected[likeliest] != 1.0) {
+    return -1;
+  }
+  for (int i = 0; i < count; i++) {
+    if (i != likeliest && expected[i] != 0.0) {
+      return -1;
+    }
+  }
+  return likeliest;
+}
+
+/**
+ * Compare the classes of a step with the expected ones.
+ *
+ * @param const struct vector *raw_output
+ *   The raw outputs, whose softmax are the probabilities.
+ * @param const double *expected
+ *   The expected probabilities.
+ * @param struct vector *error
+ *   Where the gradient by the raw outputs is written.
+ *
+ * @return double
+ *   The cross-entropy. NaN when the expected output is the error itself, and there is no gradient.
+ */
+static double compare_classes(const struct vector *raw_output, const double *expected, struct vector *error) {
+  const double *raw = raw_output->items;
+  int count = raw_output->count;
+
+  // A single right class has a function of its own, whose gradient keeps the digits of a sure answer.
+  int right_class = find_only_class(expected, count);
+  if (right_class >= 0) {
+    (void)loss_softmax_cross_entropy_derivative(raw, count, right_class, error->items); // It refuses only numbers that aren't finite.
+    return loss_softmax_cross_entropy(raw, count, right_class);
+  }
+  const double *gradient = loss_softmax_cross_entropy_distribution_derivative(raw, expected, count, error->items);
+  return (gradient == NULL) ? (double)NAN : loss_softmax_cross_entropy_distribution(raw, expected, count);
 }
 
 /** {@inheritdoc} */
 double lstm_internal_output_loss(enum lstm_output kind, const struct vector *raw_output, const double *expected, struct vector *error) {
-  int count = raw_output->capacity;
+  int count = raw_output->count;
   if (kind == LSTM_OUTPUT_CLASS) {
-    // It gives its output back, and refuses only targets that aren't probabilities.
-    (void)isoftmax_cross_entropy_distribution_derivative(raw_output->items, expected, count, error->items);
-    return isoftmax_cross_entropy_distribution(raw_output->items, expected, count);
+    return compare_classes(raw_output, expected, error);
   }
 
   // The mean over the outputs.
@@ -156,7 +205,7 @@ static int is_answer_right(enum lstm_output kind, double given, double expected)
 
 /** {@inheritdoc} */
 double lstm_internal_output_accuracy(enum lstm_output kind, const struct vector *output, const double *expected) {
-  int count = output->capacity;
+  int count = output->count;
 
   // Classes are one answer together: the likeliest one.
   if (kind == LSTM_OUTPUT_CLASS) {

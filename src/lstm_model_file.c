@@ -11,7 +11,6 @@
 #include "lstm_log.h"
 #include "lstm_model.h"
 #include "lstm_model_file.h"
-#include "lstm_pair_file.h"
 
 /**
  * The format of the files that this version writes and reads. A change that an older version can't read
@@ -20,11 +19,9 @@
 #define FILE_FORMAT 1
 
 /**
- * Where the layers begin among the members of the file, behind the format and the six options, and how
- * many members there are.
+ * How many members the object of a model has: the format, the six options and the layers.
  */
-#define FIRST_LAYER 7
-#define MEMBER_COUNT (FIRST_LAYER + LSTM_LIST_COUNT)
+#define MEMBER_COUNT (7 + LSTM_LIST_COUNT)
 
 /**
  * What the members of one layer are called.
@@ -47,38 +44,73 @@ struct layer_names {
 };
 
 /**
- * The names in the file, in the order of lstm_internal_parameters_layer().
+ * The names in the file, each at its place of enum lstm_layer_index. The candidate is called c there.
  */
 static const struct layer_names layer_names[LSTM_LAYER_COUNT] = {
-  {.weights = "w_f", .bias = "b_f"},
-  {.weights = "w_i", .bias = "b_i"},
-  {.weights = "w_c", .bias = "b_c"},
-  {.weights = "w_o", .bias = "b_o"},
-  {.weights = "w_y", .bias = "b_y"},
+  [LSTM_FORGET_GATE] = {.weights = "w_f", .bias = "b_f"},
+  [LSTM_INPUT_GATE] = {.weights = "w_i", .bias = "b_i"},
+  [LSTM_CANDIDATE] = {.weights = "w_c", .bias = "b_c"},
+  [LSTM_OUTPUT_GATE] = {.weights = "w_o", .bias = "b_o"},
+  [LSTM_CELL_OUTPUT] = {.weights = "w_y", .bias = "b_y"},
 };
+
+/**
+ * Add the format and the options of a model to its object.
+ *
+ * @param struct json *object
+ *   The object, or NULL when its memory was missing.
+ * @param const struct lstm_model *model
+ *   The model.
+ *
+ * @return int
+ *   How many of them couldn't be added, because the memory is missing or a number isn't finite.
+ */
+static int add_options(struct json *object, const struct lstm_model *model) {
+  const struct lstm_cell *cell = model->cell;
+  int failure_count = lstm_internal_file_add_number(object, "format", FILE_FORMAT);
+  failure_count += lstm_internal_file_add_number(object, "input_size", cell->input_size);
+  failure_count += lstm_internal_file_add_number(object, "states_size", cell->states_size);
+  failure_count += lstm_internal_file_add_number(object, "output_size", cell->output_size);
+  failure_count += lstm_internal_file_add_number(object, "output", (double)cell->output_kind);
+  failure_count += lstm_internal_file_add_number(object, "learning_rate", cell->learning_rate);
+  failure_count += lstm_internal_file_add_number(object, "gradient_limit", model->gradient_limit);
+  return failure_count;
+}
+
+/**
+ * Add the weights and the bias of each layer. Each number gets as many digits as it needs to be read back
+ * exactly.
+ *
+ * @param struct json *object
+ *   The object, or NULL when its memory was missing.
+ * @param const struct lstm_cell_trainable_params *parameters
+ *   The weights and biases.
+ *
+ * @return int
+ *   How many of them couldn't be added, because the memory is missing or a number isn't finite.
+ */
+static int add_layers(struct json *object, const struct lstm_cell_trainable_params *parameters) {
+  int failure_count = 0;
+  for (int i = 0; i < LSTM_LAYER_COUNT; i++) {
+    struct json *weights = matrix_to_json(parameters->layers[i].weights);
+    failure_count += json_object_add(object, layer_names[i].weights, weights);
+    struct json *bias = vector_to_json(parameters->layers[i].bias);
+    failure_count += json_object_add(object, layer_names[i].bias, bias);
+  }
+  return failure_count;
+}
 
 /** {@inheritdoc} */
 struct json *lstm_internal_model_file_create_object(const struct lstm_model *model) {
-  // The format comes first, then the options.
-  const struct lstm_cell *cell = model->cell;
-  struct json *members[MEMBER_COUNT] = {
-    json_object_number("format", FILE_FORMAT),
-    json_object_number("input_size", cell->input_size),
-    json_object_number("states_size", cell->states_size),
-    json_object_number("output_size", cell->output_size),
-    json_object_number("output", (double)cell->output_kind),
-    json_object_number("learning_rate", cell->learning_rate),
-    json_object_number("gradient_limit", model->gradient_limit),
-  };
-
-  // Then the layers. Each number gets as many digits as it needs to be read back exactly.
-  for (int i = 0; i < LSTM_LAYER_COUNT; i++) {
-    struct lstm_layer layer = lstm_internal_parameters_layer(cell->params, i);
-    int position = FIRST_LAYER + (2 * i);
-    members[position] = matrix_serialize_to_json_object(layer_names[i].weights, layer.weights);
-    members[position + 1] = vector_serialize_to_json_object(layer_names[i].bias, layer.bias);
+  // A part that is missing counts as a failure when it is added, and so does the object itself.
+  struct json *object = json_object();
+  int failure_count = add_options(object, model);
+  failure_count += add_layers(object, model->cell->params);
+  if (failure_count != 0) {
+    json_destroy(object);
+    return NULL;
   }
-  return lstm_internal_file_create_object(members, MEMBER_COUNT);
+  return object;
 }
 
 /**
@@ -123,8 +155,8 @@ static int read_options(const struct lstm_file_part *part, struct lstm_model_opt
  */
 static int has_right_shape(const struct matrix *weights, const struct lstm_model_options *options, int index) {
   // A gate reads the input and the hidden state, and the output the hidden state only.
-  int rows = (index == LSTM_OUTPUT_LAYER) ? options->output_size : options->states_size;
-  int input_columns = (index == LSTM_OUTPUT_LAYER) ? 0 : options->input_size;
+  int rows = (index == LSTM_CELL_OUTPUT) ? options->output_size : options->states_size;
+  int input_columns = (index == LSTM_CELL_OUTPUT) ? 0 : options->input_size;
 
   // input_size + states_size may not fit into an int, so the states are subtracted.
   return weights->rows == rows && weights->columns - options->states_size == input_columns;
@@ -147,13 +179,15 @@ static int has_right_shape(const struct matrix *weights, const struct lstm_model
  */
 static int read_layer(const struct lstm_file_part *part, const struct lstm_model_options *options, int index, struct lstm_layer *layer) {
   struct layer_names names = layer_names[index];
-  layer->weights = matrix_get_and_unserialize_from_json_object(names.weights, part->object);
+  const struct json *rows = json_find_node(part->object, names.weights, '\0');
+  layer->weights = matrix_from_json(rows);
   if (layer->weights == NULL || !has_right_shape(layer->weights, options, index)) {
     lstm_internal_file_log_member(part, "The file of a model needs a matrix that fits its sizes, with this name", names.weights);
     return 1;
   }
-  layer->bias = vector_get_and_unserialize_from_json_object(names.bias, part->object);
-  if (layer->bias == NULL || layer->bias->capacity != layer->weights->rows) {
+  const struct json *numbers = json_find_node(part->object, names.bias, '\0');
+  layer->bias = vector_from_json(numbers);
+  if (layer->bias == NULL || layer->bias->count != layer->weights->rows) {
     lstm_internal_file_log_member(part, "The file of a model needs a list of numbers that fits its sizes, with this name", names.bias);
     return 1;
   }
@@ -218,7 +252,7 @@ static struct lstm_model *create_model(const struct lstm_model_options *options,
     return NULL;
   }
   for (int i = 0; i < LSTM_LAYER_COUNT; i++) {
-    struct lstm_layer place = lstm_internal_parameters_layer(model->cell->params, i);
+    struct lstm_layer place = model->cell->params->layers[i];
 
     // Both refuse only another shape, and these are compared already.
     (void)matrix_copy(layers[i].weights, place.weights);

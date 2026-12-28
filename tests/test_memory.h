@@ -38,7 +38,7 @@ size_t test_memory_blocks(const void *context);
  *
  * @param const char *name
  *   What the job does, for the pass or fail line.
- * @param allocator_job job
+ * @param allocator_job_function job
  *   The job. It stops at the first failure, and every request is one of the library.
  * @param void *context
  *   What the job gets.
@@ -46,6 +46,6 @@ size_t test_memory_blocks(const void *context);
  * @return int
  *   0 when each failure has its message; otherwise 1.
  */
-int test_memory_messages(const char *name, allocator_job job, void *context);
+int test_memory_messages(const char *name, allocator_job_function job, void *context);
 
 #endif // TEST_MEMORY_H

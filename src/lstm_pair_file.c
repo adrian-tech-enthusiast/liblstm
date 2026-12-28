@@ -4,19 +4,12 @@
  *   it.
  */
 
-#include <string.h>
 #include <json.h>
 #include "lstm_file.h"
 #include "lstm_log.h"
 #include "lstm_model_file.h"
 #include "lstm_model.h"
 #include "lstm_pair.h"
-#include "lstm_pair_file.h"
-
-/**
- * What the file of an encoder-decoder says about itself.
- */
-#define FILE_KIND "encoder-decoder"
 
 /**
  * The format of the files that this version writes and reads. A change that an older version can't read
@@ -30,49 +23,24 @@
 #define MEMBER_COUNT 4
 
 /** {@inheritdoc} */
-int lstm_internal_file_is_pair(struct json *file) {
-  const struct json *kind = json_find_node(file, "kind", '.');
-  if (kind == NULL || kind->type != JSON_STRING) {
-    return 0;
-  }
-  return (strcmp(kind->value, FILE_KIND) == 0) ? 1 : 0;
-}
-
-/**
- * Make a member of a model.
- *
- * @param const char *name
- *   The member's name.
- * @param const struct lstm_model *model
- *   The model.
- *
- * @return struct json*
- *   The member; otherwise NULL, when the memory is missing or a number isn't finite.
- */
-static struct json *create_model_member(const char *name, const struct lstm_model *model) {
-  struct json *object = lstm_internal_model_file_create_object(model);
-  if (object == NULL) {
-    return NULL;
-  }
-  struct json *member = json_object(name, object);
-  if (member == NULL) {
-    json_destroy(object);
-  }
-  return member;
-}
-
-/** {@inheritdoc} */
 int lstm_pair_save(const struct lstm_pair *pair, const char *filepath) {
   if (pair == NULL || filepath == NULL) {
     return lstm_internal_refuse("Saving a pair needs the pair and the path of a file.");
   }
-  struct json *members[MEMBER_COUNT] = {
-    json_object_string("kind", FILE_KIND),
-    json_object_number("format", FILE_FORMAT),
-    create_model_member("encoder", pair->encoder),
-    create_model_member("decoder", pair->decoder),
-  };
-  struct json *object = lstm_internal_file_create_object(members, MEMBER_COUNT);
+
+  // A part that is missing counts as a failure when it is added, and so does the object itself.
+  struct json *object = json_object();
+  struct json *kind = json_string(LSTM_PAIR_FILE_KIND);
+  int failure_count = json_object_add(object, "kind", kind);
+  failure_count += lstm_internal_file_add_number(object, "format", FILE_FORMAT);
+  struct json *encoder = lstm_internal_model_file_create_object(pair->encoder);
+  failure_count += json_object_add(object, "encoder", encoder);
+  struct json *decoder = lstm_internal_model_file_create_object(pair->decoder);
+  failure_count += json_object_add(object, "decoder", decoder);
+  if (failure_count != 0) {
+    json_destroy(object);
+    object = NULL;
+  }
   return lstm_internal_file_save(object, filepath);
 }
 
@@ -112,13 +80,13 @@ static struct lstm_pair *read_models(const struct lstm_file_part *encoder_part, 
 /**
  * Make a pair of what is in a file.
  *
- * @param struct json *file
+ * @param const struct json *file
  *   What is in the file.
  *
  * @return struct lstm_pair*
  *   The pair; otherwise NULL, and the reason is logged.
  */
-static struct lstm_pair *read_pair(struct json *file) {
+static struct lstm_pair *read_pair(const struct json *file) {
   if (!lstm_internal_file_is_pair(file)) {
     lstm_internal_log_refusal("The file doesn't hold an encoder-decoder. If it holds one model, lstm_model_open() opens it.");
     return NULL;

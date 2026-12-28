@@ -115,6 +115,7 @@ struct wrong_text {
 #define COUNT_REASON "The file of a pair has a member"
 #define DECODER_REASON "The decoder of a pair gives classes"
 #define NUMBER_REASON "The file of a model needs a number with this name"
+#define WHOLE_REASON "The file of a model needs a whole number with this name"
 #define MATRIX_REASON "The file of a model needs a matrix that fits its sizes, with this name"
 #define LIST_REASON "The file of a model needs a list of numbers that fits its sizes, with this name"
 
@@ -132,7 +133,7 @@ static const struct wrong_text wrong_texts[] = {
   {"a kind that is true", "\"encoder-decoder\"", "true", KIND_REASON},
   {"a kind that is a list", "\"encoder-decoder\"", "[\"encoder-decoder\"]", KIND_REASON},
   {"a kind that is an object", "\"encoder-decoder\"", "{\"a\":1}", KIND_REASON},
-  {"no format", "\"format\":1,\"encoder\"", "\"encoder\"", NUMBER_REASON ": format"},
+  {"no format", "\"format\":1,\"encoder\"", "\"encoder\"", WHOLE_REASON ": format"},
   {"a later format", "\"format\":1,\"encoder\"", "\"format\":2,\"encoder\"", FORMAT_REASON},
   {"an earlier format", "\"format\":1,\"encoder\"", "\"format\":0,\"encoder\"", FORMAT_REASON},
   {"no encoder", "\"encoder\":{", "\"question\":{", MODELS_REASON},
@@ -161,7 +162,7 @@ static const struct wrong_text wrong_texts[] = {
  *   What lstm_pair_open() gives.
  */
 static struct lstm_pair *open_text(const char *text) {
-  if (file_put_contents(TEST_PATH, text) != WRITE_SUCCESS) {
+  if (file_put_contents(TEST_PATH, text) != 0) {
     (void)unit_test_report("the file of a pair", 0, "the test can write it");
     return NULL;
   }
@@ -246,11 +247,10 @@ static int check_round_trip(void) {
   static const double answers[] = {0.0, 1.0, 0.0, 1.0, 0.0, 0.0};
   const struct lstm_model_options encoder = {.input_size = 2, .states_size = 4, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1, .gradient_limit = 0.7};
   const struct lstm_model_options decoder = {.input_size = 3, .states_size = 4, .output_size = 3, .output = LSTM_OUTPUT_CLASS, .learning_rate = 0.3, .gradient_limit = 0.7};
-  struct prng prng;
-  prng_seed(&prng, 91);
+  struct test_generator generator = {.seed = 91, .given_count = 0};
   struct matrix *input = matrix_from_array(questions, 3, 2);
   struct matrix *expected = matrix_from_array(answers, 2, 3);
-  struct lstm_pair *pair = lstm_pair_create(&encoder, &decoder, test_uniform, &prng);
+  struct lstm_pair *pair = lstm_pair_create(&encoder, &decoder, test_generator_next, &generator);
 
   // A few trainings give the weights all their digits.
   int status = (pair == NULL || input == NULL || expected == NULL) ? 1 : 0;
@@ -307,7 +307,7 @@ static int check_wrong_texts(void) {
   }
 
   // A pair isn't one model.
-  int is_written = file_put_contents(TEST_PATH, small_pair) == WRITE_SUCCESS;
+  int is_written = file_put_contents(TEST_PATH, small_pair) == 0;
   struct lstm_model *model = lstm_model_open(TEST_PATH);
   failures += test_log_expect("a pair opened as one model", is_written != 0 && model == NULL, "The file holds an encoder-decoder");
   lstm_model_destroy(model);
@@ -356,7 +356,7 @@ static int check_refused_files(void) {
   failures += test_log_expect("saving a pair in a folder that isn't there", status, "The file of a model can't be written");
 
   // A number that JSON can't write, in either model.
-  double *const weights[] = {pair->encoder->cell->params->b_y->items, pair->decoder->cell->params->b_y->items};
+  double *const weights[] = {pair->encoder->cell->params->layers[LSTM_CELL_OUTPUT].bias->items, pair->decoder->cell->params->layers[LSTM_CELL_OUTPUT].bias->items};
   for (int i = 0; i < 2; i++) {
     double kept = weights[i][0];
     weights[i][0] = (double)NAN;
@@ -406,7 +406,7 @@ static enum allocator_job_result open_and_save(void *context) {
  *   The number of failed checks.
  */
 static int check_missing_memory(void) {
-  if (file_put_contents(TEST_PATH, small_pair) != WRITE_SUCCESS) {
+  if (file_put_contents(TEST_PATH, small_pair) != 0) {
     return unit_test_report("a pair's file without enough memory", 0, "the test can write the file");
   }
   struct allocator_counter *counter = test_memory_counter();

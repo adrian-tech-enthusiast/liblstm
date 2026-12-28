@@ -258,6 +258,11 @@ static void set_known_weights(struct lstm_pair *pair) {
 }
 
 /**
+ * How many pairs were refused after their generator had given a number.
+ */
+static int failed_draw_count = 0;
+
+/**
  * Create a pair with weights from a fixed seed.
  *
  * @param const struct lstm_model_options *encoder
@@ -270,9 +275,13 @@ static void set_known_weights(struct lstm_pair *pair) {
  */
 static struct lstm_pair *create_pair(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder) {
   // The generator needs no memory, so every request is the library's.
-  struct prng prng;
-  prng_seed(&prng, PAIR_SEED);
-  return lstm_pair_create(encoder, decoder, test_uniform, &prng);
+  struct test_generator generator = {.seed = PAIR_SEED, .given_count = 0};
+  struct lstm_pair *pair = lstm_pair_create(encoder, decoder, test_generator_next, &generator);
+  if (pair == NULL && generator.given_count != 0) {
+    (void)unit_test_report("a refused pair", 0, "it draws no number, so that the program's next ones stay the same");
+    failed_draw_count++;
+  }
+  return pair;
 }
 
 /**
@@ -474,40 +483,38 @@ static int check_update(double gradient_limit, int is_limited, const char *name)
 }
 
 /**
- * Check that the first weights are drawn for the encoder first: they are those of a model with the same
- * seed.
+ * Check that the first weights are drawn for the encoder first and then for the decoder: they are those of
+ * two models that are created one after the other with the same generator.
  *
  * @return int
  *   The number of failed checks.
  */
 static int check_first_weights(void) {
-  const struct lstm_model_options encoder = get_encoder_options();
-  const struct lstm_model_options decoder = get_decoder_options();
-  struct lstm_pair *pair = create_pair(&encoder, &decoder);
-  struct prng *prng = prng_create(PAIR_SEED);
-  struct lstm_model *model = (prng == NULL) ? NULL : lstm_model_create(&encoder, test_uniform, prng);
-  int failures = 1;
-  if (pair != NULL && model != NULL) {
-    failures = 0;
-    for (int index = 0; index < LSTM_LIST_COUNT; index++) {
-      struct lstm_number_list drawn = lstm_internal_parameters_list(pair->encoder->cell->params, index);
-      struct lstm_number_list expected = lstm_internal_parameters_list(model->cell->params, index);
-      failures += unit_test_identical("the first weights of the encoder", drawn.values, expected.values, expected.count);
-    }
-  }
+  const struct lstm_model_options encoder_options = get_encoder_options();
+  const struct lstm_model_options decoder_options = get_decoder_options();
+  struct lstm_pair *pair = create_pair(&encoder_options, &decoder_options);
+  struct test_generator generator = {.seed = PAIR_SEED, .given_count = 0};
+  struct lstm_model *encoder = lstm_model_create(&encoder_options, test_generator_next, &generator);
+  struct lstm_model *decoder = lstm_model_create(&decoder_options, test_generator_next, &generator);
+  int is_created = pair != NULL && encoder != NULL && decoder != NULL;
+  int is_encoder_same = is_created != 0 && test_params_are_same(pair->encoder->cell->params, encoder->cell->params) != 0;
+  int is_decoder_same = is_created != 0 && test_params_are_same(pair->decoder->cell->params, decoder->cell->params) != 0;
+  int failures = unit_test_report("the first weights of the encoder", is_encoder_same, "they are drawn first");
+  failures += unit_test_report("the first weights of the decoder", is_decoder_same, "they are drawn after the encoder's");
   lstm_pair_destroy(pair);
-  lstm_model_destroy(model);
-  prng_destroy(prng);
+  lstm_model_destroy(encoder);
+  lstm_model_destroy(decoder);
   return failures;
 }
 
 /**
- * Check that options are refused with their reason.
+ * Check that options are refused with their reason when one of them is missing, or when the two models
+ * don't fit each other.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_refused_options(void) {
+static int check_unfit_options(void) {
   const struct lstm_model_options encoder = get_encoder_options();
   const struct lstm_model_options decoder = get_decoder_options();
   struct lstm_pair *pair = create_pair(NULL, &decoder);
@@ -517,7 +524,7 @@ static int check_refused_options(void) {
   failures += test_log_expect("a pair without a decoder", pair == NULL, "A new pair needs the options of both models");
   lstm_pair_destroy(pair);
   pair = lstm_pair_create(&encoder, &decoder, NULL, NULL);
-  failures += test_log_expect("a pair without a generator", pair == NULL, "A new model needs a generator");
+  failures += test_log_expect("a pair without a generator", pair == NULL, "A new pair needs a generator");
   lstm_pair_destroy(pair);
 
   // Options that don't fit each other, in both directions.
@@ -548,17 +555,36 @@ static int check_refused_options(void) {
   pair = create_pair(&encoder, &other);
   failures += test_log_expect("a decoder that says yes or no", pair == NULL, "The decoder of a pair gives classes");
   lstm_pair_destroy(pair);
+  return failures;
+}
 
-  // Options that a model refuses by itself.
-  other = get_encoder_options();
+/**
+ * Check that a pair is refused with the reason when one of its models refuses its options, or when the
+ * generator gives a wrong number. No refused options have drawn a number.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_refused_models(void) {
+  const struct lstm_model_options encoder = get_encoder_options();
+  const struct lstm_model_options decoder = get_decoder_options();
+  struct lstm_model_options other = get_encoder_options();
   other.input_size = 0;
-  pair = create_pair(&other, &decoder);
-  failures += test_log_expect("an encoder without an input", pair == NULL, "A cell's sizes must be at least 1");
+  struct lstm_pair *pair = create_pair(&other, &decoder);
+  int failures = test_log_expect("an encoder without an input", pair == NULL, "A cell's sizes must be at least 1");
   lstm_pair_destroy(pair);
   other = get_decoder_options();
   other.learning_rate = -1.0;
   pair = create_pair(&encoder, &other);
   failures += test_log_expect("a decoder with a negative learning rate", pair == NULL, "A cell's learning rate must be");
+  lstm_pair_destroy(pair);
+  failures += unit_test_report("the refused pairs", failed_draw_count == 0, "the generator gave no number for them");
+
+  // The first number that is wrong is one of the encoder's, and then one of the decoder's.
+  const double numbers[] = {0.5, 0.25, -0.5};
+  struct unit_test_planned_numbers wrong = {.numbers = numbers, .count = 3, .given_count = 0};
+  pair = lstm_pair_create(&encoder, &decoder, unit_test_next_number, &wrong);
+  failures += test_log_expect("a pair whose generator gives a negative number", pair == NULL && wrong.given_count == 3, "The generator for the first weights");
   lstm_pair_destroy(pair);
   return failures;
 }
@@ -674,7 +700,7 @@ static int check_infinite_results(struct pair_scene *scene) {
   const char *const output_reason = "The output of a step isn't a finite number";
   struct lstm_cell *encoder = scene->pair->encoder->cell;
   struct lstm_cell *decoder = scene->pair->decoder->cell;
-  double *const biases[] = {encoder->params->b_y->items, decoder->params->b_y->items};
+  double *const biases[] = {encoder->params->layers[LSTM_CELL_OUTPUT].bias->items, decoder->params->layers[LSTM_CELL_OUTPUT].bias->items};
   static const char *const names[] = {"an infinite output of the encoder", "an infinite output of the decoder"};
   int failures = 0;
   for (int i = 0; i < 2; i++) {
@@ -690,19 +716,19 @@ static int check_infinite_results(struct pair_scene *scene) {
   double kept = biases[1][0];
   biases[1][0] = DBL_MAX;
   biases[1][1] = -DBL_MAX;
-  failures += expect_refused_training(scene, "an infinite loss of a pair", "The loss of a training or a new weight");
+  failures += expect_refused_training(scene, "an infinite loss of a pair", "The loss of a training isn't a finite number");
   biases[1][0] = kept;
   biases[1][1] = kept;
 
   // A learning rate that makes the weights of one model infinite. The other one doesn't change either.
   // Steep output weights make both gradients larger than 1.
-  struct matrix *output_weights = decoder->params->w_y;
+  struct matrix *output_weights = decoder->params->layers[LSTM_CELL_OUTPUT].weights;
   for (int i = 0; i < output_weights->rows * output_weights->columns; i++) {
     output_weights->items[i] *= 1000.0;
   }
   double *const rates[] = {&encoder->learning_rate, &decoder->learning_rate};
   static const char *const cases[] = {"an infinite weight of the encoder", "an infinite weight of the decoder"};
-  static const char *const reasons[] = {"An update would make a weight that isn't a finite number", "The loss of a training or a new weight"};
+  static const char *const reasons[] = {"An update would make a weight that isn't a finite number", "An update would make a weight that isn't a finite number"};
   for (int i = 0; i < 2; i++) {
     double kept_rate = *rates[i];
     *rates[i] = DBL_MAX;
@@ -719,7 +745,8 @@ static int check_infinite_results(struct pair_scene *scene) {
  *   The number of failed checks.
  */
 static int check_refusals(void) {
-  int failures = check_refused_options();
+  int failures = check_unfit_options();
+  failures += check_refused_models();
   struct pair_scene scene;
   int status = create_scene(&scene, 0.5, 0.5, 0.0);
   failures += (status == 0) ? check_refused_arguments(&scene) : 1;

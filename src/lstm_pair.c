@@ -56,23 +56,56 @@ struct lstm_pair *lstm_internal_pair_join(struct lstm_model *encoder, struct lst
   return pair;
 }
 
+/**
+ * Draw the first weights of both models, the encoder's before the decoder's.
+ *
+ * @param struct lstm_pair *pair
+ *   The pair, whose weights are zero.
+ * @param vector_uniform_function uniform
+ *   The caller's generator, which isn't NULL.
+ * @param void *state
+ *   The caller's state for the generator.
+ *
+ * @return int
+ *   0 on success; otherwise 1, when the generator gives a number outside of [0, 1), and the reason is
+ *   logged.
+ */
+static int draw_models(struct lstm_pair *pair, vector_uniform_function uniform, void *state) {
+  if (lstm_internal_parameters_draw(pair->encoder->cell->params, uniform, state) != 0) {
+    return 1;
+  }
+  return lstm_internal_parameters_draw(pair->decoder->cell->params, uniform, state);
+}
+
 /** {@inheritdoc} */
-struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder, vector_uniform_function uniform, void *state) {
-  if (lstm_internal_pair_check_options(encoder, decoder) != 0) {
+struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder_options, const struct lstm_model_options *decoder_options, vector_uniform_function uniform, void *state) {
+  if (uniform == NULL) {
+    lstm_internal_log_refusal("A new pair needs a generator for its weights.");
+    return NULL;
+  }
+  if (lstm_internal_pair_check_options(encoder_options, decoder_options) != 0) {
     return NULL;
   }
 
-  // A model that isn't created has said why.
-  struct lstm_model *first = lstm_model_create(encoder, uniform, state);
-  if (first == NULL) {
+  // Both models are there before the generator draws the first number. One that isn't has said why.
+  struct lstm_model *encoder = lstm_internal_model_create_zeros(encoder_options);
+  if (encoder == NULL) {
     return NULL;
   }
-  struct lstm_model *second = lstm_model_create(decoder, uniform, state);
-  if (second == NULL) {
-    lstm_model_destroy(first);
+  struct lstm_model *decoder = lstm_internal_model_create_zeros(decoder_options);
+  if (decoder == NULL) {
+    lstm_model_destroy(encoder);
     return NULL;
   }
-  return lstm_internal_pair_join(first, second);
+  struct lstm_pair *pair = lstm_internal_pair_join(encoder, decoder);
+  if (pair == NULL) {
+    return NULL;
+  }
+  if (draw_models(pair, uniform, state) != 0) {
+    lstm_pair_destroy(pair);
+    return NULL;
+  }
+  return pair;
 }
 
 /** {@inheritdoc} */
@@ -95,7 +128,7 @@ void lstm_pair_destroy(struct lstm_pair *pair) {
  *   The pair.
  */
 static void clear_class_input(struct lstm_pair *pair) {
-  for (int i = 0; i < pair->class_input->capacity; i++) {
+  for (int i = 0; i < pair->class_input->count; i++) {
     pair->class_input->items[i] = 0.0;
   }
 }
@@ -116,11 +149,11 @@ static int read_question(struct lstm_pair *pair, const struct matrix *input) {
   if (lstm_internal_sequence_run(pair->encoder->cell, input) != 0) {
     return 1;
   }
-  const struct lstm_cell_timestamp *last = encoder->timestamps[input->rows - 1];
-  struct lstm_cell_timestamp *first = pair->decoder->cell->timestamps[0];
+  const struct lstm_cell_step *last = encoder->steps[input->rows - 1];
+  struct lstm_cell_step *first = pair->decoder->cell->steps[0];
   for (int j = 0; j < encoder->states_size; j++) {
-    first->in_h->items[j] = last->out_h->items[j];
-    first->in_c->items[j] = last->out_c->items[j];
+    first->hidden_state_before->items[j] = last->hidden_state_after->items[j];
+    first->cell_state_before->items[j] = last->cell_state_after->items[j];
   }
   clear_class_input(pair);
   return 0;
@@ -147,7 +180,8 @@ static int write_right_answer(struct lstm_pair *pair, const struct matrix *expec
   // The decoder reads the right class of the step before, whatever it has said itself.
   const double *read = pair->class_input->items;
   for (int step = 0; step < expected->rows; step++) {
-    if (lstm_internal_cell_run_step(decoder, step, read) != 0) {
+    lstm_internal_cell_take_input(decoder, step, read);
+    if (lstm_internal_cell_run_step(decoder, step) != 0) {
       return 1;
     }
     read = lstm_internal_sequence_row(expected, step);
@@ -255,7 +289,7 @@ static int learn_batch(struct lstm_pair *pair, const struct lstm_batch *batch, d
   }
   double mean_loss = loss_sum * share;
   if (!isfinite(mean_loss)) {
-    return lstm_internal_refuse("The loss of a training or a new weight isn't a finite number. The learning rate may be too high.");
+    return lstm_internal_refuse("The loss of a training isn't a finite number.");
   }
   *loss_out = mean_loss;
   return 0;
@@ -276,14 +310,12 @@ static int update_models(struct lstm_pair *pair) {
   struct lstm_cell_trainable_params *const parts[] = {encoder->gradients, decoder->gradients};
   lstm_internal_gradient_limit(parts, 2, pair->encoder->gradient_limit);
 
-  // The encoder's update looks at its own weights first.
-  if (!lstm_internal_cell_is_update_finite(decoder, decoder->gradients)) {
-    return lstm_internal_refuse("The loss of a training or a new weight isn't a finite number. The learning rate may be too high.");
-  }
-  if (lstm_cell_update_trainable_params(encoder, encoder->gradients) != 0) {
+  // Both are checked before the first one changes.
+  if (lstm_internal_cell_check_update(encoder, encoder->gradients) != 0 || lstm_internal_cell_check_update(decoder, decoder->gradients) != 0) {
     return 1;
   }
-  (void)lstm_cell_update_trainable_params(decoder, decoder->gradients); // It is checked above.
+  lstm_internal_cell_subtract_gradients(encoder, encoder->gradients);
+  lstm_internal_cell_subtract_gradients(decoder, decoder->gradients);
   return 0;
 }
 
@@ -324,12 +356,13 @@ int lstm_pair_train(struct lstm_pair *pair, struct matrix *const *inputs, struct
  */
 static int write_step(struct lstm_pair *pair, int step, struct matrix *answer) {
   struct lstm_cell *decoder = pair->decoder->cell;
-  if (lstm_internal_cell_run_step(decoder, step, pair->class_input->items) != 0) {
+  lstm_internal_cell_take_input(decoder, step, pair->class_input->items);
+  if (lstm_internal_cell_run_step(decoder, step) != 0) {
     return 1;
   }
-  const struct vector *probabilities = decoder->timestamps[step]->output;
+  const struct vector *probabilities = decoder->steps[step]->output;
   lstm_internal_sequence_write_row(answer, step, probabilities);
-  int likeliest = lstm_internal_output_find_largest(probabilities->items, probabilities->capacity);
+  int likeliest = lstm_internal_output_find_largest(probabilities->items, probabilities->count);
   clear_class_input(pair);
   pair->class_input->items[likeliest] = 1.0;
   return 0;

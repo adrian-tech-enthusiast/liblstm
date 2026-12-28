@@ -36,7 +36,7 @@ size_t test_memory_blocks(const void *context) {
 }
 
 /** {@inheritdoc} */
-int test_memory_messages(const char *name, allocator_job job, void *context) {
+int test_memory_messages(const char *name, allocator_job_function job, void *context) {
   struct allocator_counter *counter = test_memory_counter();
   if (test_log_start() != 0) {
     return unit_test_report(name, 0, "the messages can be kept");
