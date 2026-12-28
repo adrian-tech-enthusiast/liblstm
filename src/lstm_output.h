@@ -2,6 +2,7 @@
  * @file lstm_output.h
  * @brief What the three kinds of output mean. Only this part asks which kind it is.
  */
+
 #ifndef LSTM_OUTPUT_H
 #define LSTM_OUTPUT_H
 

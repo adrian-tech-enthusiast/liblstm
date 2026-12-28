@@ -2,6 +2,7 @@
  * @file lstm_learning_unit_tests.h
  * @brief The tests of what a model can learn: two tasks that nobody can solve without a memory.
  */
+
 #ifndef LSTM_LEARNING_UNIT_TESTS_H
 #define LSTM_LEARNING_UNIT_TESTS_H
 

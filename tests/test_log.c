@@ -48,7 +48,7 @@ static int is_one_message(const char *messages) {
 int test_log_expect(const char *name, int was_refused, const char *reason) {
   const char *messages = logger_recorder_take(&recorder);
   const char *text = st_text_after(messages, MESSAGE_START);
-  int has_reason = st_text_after(text, reason) != NULL;
+  int has_reason = (st_text_after(text, reason) != NULL);
   int has_passed = was_refused == 1 && is_one_message(messages) && has_reason != 0;
   if (has_passed == 0) {
     printf("  refused: %d; the messages: %s\n", was_refused, messages);
@@ -64,7 +64,7 @@ int test_log_take_one(void) {
 
 /** {@inheritdoc} */
 void test_log_stop(void) {
-  (void)logger_recorder_stop(&recorder);  // It is refused only when the recorder doesn't run.
+  (void)logger_recorder_stop(&recorder); // It is refused only when the recorder doesn't run.
 }
 
 /**

@@ -90,6 +90,7 @@ int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_
   if (!have_same_sizes(cell->params, gradients)) {
     return lstm_internal_refuse("The gradient comes from a cell of other sizes.");
   }
+
   // All new weights are looked at first, so that a refusal leaves no weight changed.
   if (lstm_internal_cell_check_update(cell, gradients) != 0) {
     return 1;

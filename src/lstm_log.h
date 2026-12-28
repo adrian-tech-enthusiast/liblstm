@@ -2,6 +2,7 @@
  * @file lstm_log.h
  * @brief The refusals: every file logs through these functions why a call is refused or failed.
  */
+
 #ifndef LSTM_LOG_H
 #define LSTM_LOG_H
 

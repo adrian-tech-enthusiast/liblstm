@@ -302,7 +302,7 @@ static int check_wrong_texts(void) {
   }
 
   // A pair isn't one model.
-  int is_written = file_put_contents(TEST_PATH, small_pair) == 0;
+  int is_written = (file_put_contents(TEST_PATH, small_pair) == 0);
   struct lstm_model *model = lstm_model_open(TEST_PATH);
   failures += test_log_expect("a pair opened as one model", is_written != 0 && model == NULL, "The file holds an encoder-decoder");
   lstm_model_destroy(model);

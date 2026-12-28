@@ -47,7 +47,7 @@ struct lstm_cell_training_result* lstm_cell_train(struct lstm_cell *cell, struct
   }
 
   // The result comes first: when its memory is missing, no weight has changed.
-  struct lstm_cell_training_result *result = allocator_allocate_zeroed(1, sizeof *result);
+  struct lstm_cell_training_result *result = allocator_allocate_zeroed(1, sizeof(*result));
   if (result == NULL) {
     lstm_internal_log_refusal("There is no memory for a training result.");
     return NULL;

@@ -3,6 +3,7 @@
  * @brief What the file of a model and the file of an encoder-decoder have in common: named numbers, and
  *   an object that is written or read as a whole.
  */
+
 #ifndef LSTM_FILE_H
 #define LSTM_FILE_H
 

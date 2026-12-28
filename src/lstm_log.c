@@ -21,6 +21,7 @@ void lstm_internal_log_refusal(const char *reason) {
 /** {@inheritdoc} */
 void lstm_internal_log_detail(const char *beginning, const char *detail) {
   char message[MESSAGE_SIZE];
+
   // A message without its end still says what is wrong.
   (void)snprintf(message, sizeof(message), "%s: %s", beginning, detail);
   lstm_internal_log_refusal(message);

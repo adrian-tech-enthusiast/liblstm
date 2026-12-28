@@ -2,6 +2,7 @@
  * @file lstm_vectors.h
  * @brief Several vectors that are created together: those of a step, and those of the backward pass.
  */
+
 #ifndef LSTM_VECTORS_H
 #define LSTM_VECTORS_H
 

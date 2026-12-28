@@ -39,7 +39,7 @@ struct lstm_model* lstm_internal_model_create_zeros(const struct lstm_model_opti
   if (check_options(options) != 0) {
     return NULL;
   }
-  struct lstm_model *model = allocator_allocate(1, sizeof *model);
+  struct lstm_model *model = allocator_allocate(1, sizeof(*model));
   if (model == NULL) {
     lstm_internal_log_refusal("There is no memory for a model.");
     return NULL;

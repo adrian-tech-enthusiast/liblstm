@@ -3,6 +3,7 @@
  * @brief What several test files need: cells, sequences and weights that are easy to compare.
  */
 
+#include <stdint.h>
 #include <string.h>
 #include <allocator.h>
 #include "../src/lstm_cell_parameters.h"
@@ -36,13 +37,13 @@ void test_sequence_destroy(struct test_sequence *sequence) {
  *   The sequence; otherwise NULL.
  */
 static struct test_sequence* create_zeros(const struct lstm_cell *cell, int step_count, int first_answer) {
-  struct test_sequence *sequence = allocator_allocate(1, sizeof *sequence);
+  struct test_sequence *sequence = allocator_allocate(1, sizeof(*sequence));
   if (sequence == NULL) {
     return NULL;
   }
   sequence->step_count = 0;
-  sequence->inputs = allocator_allocate((size_t)step_count, sizeof *sequence->inputs);
-  sequence->outputs = allocator_allocate((size_t)step_count, sizeof *sequence->outputs);
+  sequence->inputs = allocator_allocate((size_t)step_count, sizeof(*sequence->inputs));
+  sequence->outputs = allocator_allocate((size_t)step_count, sizeof(*sequence->outputs));
   if (sequence->inputs == NULL || sequence->outputs == NULL) {
     test_sequence_destroy(sequence);
     return NULL;

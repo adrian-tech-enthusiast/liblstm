@@ -2,6 +2,7 @@
  * @file lstm_sequence.h
  * @brief A matrix as a sequence, with a row for each step: what both models check, run and write.
  */
+
 #ifndef LSTM_SEQUENCE_H
 #define LSTM_SEQUENCE_H
 

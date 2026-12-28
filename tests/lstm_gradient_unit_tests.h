@@ -3,6 +3,7 @@
  * @brief The tests of the gradient: against numbers that are known, against small differences of the loss, and
  *   at its limit.
  */
+
 #ifndef LSTM_GRADIENT_UNIT_TESTS_H
 #define LSTM_GRADIENT_UNIT_TESTS_H
 

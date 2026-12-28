@@ -5,6 +5,7 @@
 
 #include <limits.h>
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
@@ -356,7 +357,7 @@ enum sequence_fault {
   FAULT_CLASS_SUM,
   FAULT_WEIGHT_TOO_LARGE,
   FAULT_LOSS_TOO_LARGE,
-  FAULT_RATE_TOO_LARGE
+  FAULT_RATE_TOO_LARGE,
 };
 
 /**
@@ -1039,7 +1040,7 @@ static int check_first_states(void) {
   set_first_states(cell);
   struct lstm_cell_training_result *result = lstm_cell_train(cell, sequence->inputs, sequence->outputs, 2);
   double in_training = cell->steps[1]->output->items[0];
-  int is_trained = result != NULL;
+  int is_trained = (result != NULL);
   lstm_cell_training_result_destroy(result);
   test_sequence_destroy(sequence);
   lstm_cell_destroy(cell);

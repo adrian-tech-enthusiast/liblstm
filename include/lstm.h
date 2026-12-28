@@ -53,7 +53,7 @@ enum lstm_output {
    * cross-entropy as the loss. A single class always has the probability 1, so there is nothing to
    * learn: a yes or no needs one output of the kind above, or two classes.
    */
-  LSTM_OUTPUT_CLASS = 2
+  LSTM_OUTPUT_CLASS = 2,
 };
 
 /**
@@ -109,7 +109,7 @@ enum lstm_layer_index {
   /**
    * The cell's output, which turns the hidden state into the raw output.
    */
-  LSTM_CELL_OUTPUT = 4
+  LSTM_CELL_OUTPUT = 4,
 };
 
 /**

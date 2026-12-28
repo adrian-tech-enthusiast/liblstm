@@ -32,7 +32,7 @@ int lstm_internal_parameters_are_complete(const struct lstm_cell_trainable_param
 
 /** {@inheritdoc} */
 struct lstm_cell_trainable_params* lstm_internal_parameters_create(const struct lstm_cell *cell) {
-  struct lstm_cell_trainable_params *parameters = allocator_allocate(1, sizeof *parameters);
+  struct lstm_cell_trainable_params *parameters = allocator_allocate(1, sizeof(*parameters));
   if (parameters == NULL) {
     return NULL;
   }

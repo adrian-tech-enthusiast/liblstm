@@ -3,6 +3,7 @@
  * @brief The two halves of an update: the check and the change. A pair checks both of its cells before
  *   the first one changes.
  */
+
 #ifndef LSTM_CELL_UPDATE_H
 #define LSTM_CELL_UPDATE_H
 

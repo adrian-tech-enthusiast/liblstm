@@ -89,7 +89,7 @@ struct lstm_cell* lstm_internal_cell_create_zeros(const struct lstm_cell_options
   if (check_options(options) != 0) {
     return NULL;
   }
-  struct lstm_cell *cell = allocator_allocate_zeroed(1, sizeof *cell);
+  struct lstm_cell *cell = allocator_allocate_zeroed(1, sizeof(*cell));
   if (cell == NULL) {
     lstm_internal_log_refusal("There is no memory for a cell.");
     return NULL;
@@ -168,7 +168,7 @@ int lstm_internal_cell_reserve_steps(struct lstm_cell *cell, int step_count) {
   }
 
   // When the list can't grow, the old one is still there.
-  struct lstm_cell_step **steps = allocator_resize(cell->steps, (size_t)step_count, sizeof *steps);
+  struct lstm_cell_step **steps = allocator_resize(cell->steps, (size_t)step_count, sizeof(*steps));
   if (steps == NULL) {
     return lstm_internal_refuse("There is no memory for the steps of a sequence.");
   }

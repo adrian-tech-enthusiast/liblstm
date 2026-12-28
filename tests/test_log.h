@@ -2,6 +2,7 @@
  * @file test_log.h
  * @brief The messages of the library, kept for a test: a refusal has to log one, with the right reason.
  */
+
 #ifndef TEST_LOG_H
 #define TEST_LOG_H
 
