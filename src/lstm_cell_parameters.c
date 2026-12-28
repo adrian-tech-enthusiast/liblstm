@@ -82,8 +82,8 @@ void lstm_internal_parameters_destroy(struct lstm_cell_trainable_params *paramet
  *   0 on success; otherwise 1, when the generator gives a number outside of [0, 1).
  */
 static int draw_weights(struct matrix *weights, vector_uniform_function uniform, void *state) {
-  double neighbour_count = (double)weights->columns + (double)weights->rows;
-  double limit = sqrt(6.0 / neighbour_count);
+  double neighbor_count = (double)weights->columns + (double)weights->rows;
+  double limit = sqrt(6.0 / neighbor_count);
   const struct random_fill fill = {.minimum = -limit, .maximum = limit, .uniform = uniform, .state = state};
   return matrix_fill_random(weights, &fill);
 }
