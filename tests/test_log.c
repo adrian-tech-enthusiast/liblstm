@@ -111,9 +111,9 @@ int test_log_expect_each_time(const char *name, allocator_job_function job, void
   }
   struct allocator_counter *counter = allocator_counter_of_program();
   struct logged_job logged = {.run = job, .context = context};
-  struct allocator_counter_report report = allocator_counter_fail_each(counter, run_logged_job, &logged, MOST_ROUNDS);
-  test_log_stop();
+  const struct allocator_counter_job counted_job = {.run = run_logged_job, .context = &logged, .request_count = 0, .most_rounds = MOST_ROUNDS};
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-  int is_right = allocator_counter_describe(&report, report.failed_count, text, sizeof(text));
-  return unit_test_report(name, report.failed_count > 0 && is_right != 0, text);
+  int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
+  test_log_stop();
+  return unit_test_report(name, is_right, text);
 }

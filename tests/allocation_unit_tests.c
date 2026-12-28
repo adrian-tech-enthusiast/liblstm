@@ -91,16 +91,10 @@ static enum allocator_job_result train_new_cell(void *context) {
  */
 static int check_each_request(struct training_job *job) {
   struct allocator_counter *counter = allocator_counter_of_program();
-  struct allocator_counter_report report = allocator_counter_fail_each(counter, train_new_cell, job, MOST_ROUNDS);
+  const struct allocator_counter_job counted_job = {.run = train_new_cell, .context = job, .request_count = 0, .most_rounds = MOST_ROUNDS};
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-  int is_right = allocator_counter_describe(&report, report.failed_count, text, sizeof(text));
-  int failures = unit_test_report("creating and training a cell", report.failed_count > 0 && is_right != 0, text);
-
-  // The same, but no request after the failing one is granted.
-  size_t request_count = report.failed_count;
-  report = allocator_counter_fail_from_each(counter, train_new_cell, job, MOST_ROUNDS);
-  is_right = allocator_counter_describe(&report, request_count, text, sizeof(text));
-  return failures + unit_test_report("creating and training a cell, with no memory after that", is_right, text);
+  int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
+  return unit_test_report("creating and training a cell", is_right, text);
 }
 
 /**
@@ -355,16 +349,10 @@ static int check_model(const struct training_job *job) {
     failures += unit_test_report("a model without enough memory", 0, "the matrices can be created");
   } else {
     struct allocator_counter *counter = allocator_counter_of_program();
-    struct allocator_counter_report report = allocator_counter_fail_each(counter, train_new_model, &model_job, MOST_ROUNDS);
+    const struct allocator_counter_job counted_job = {.run = train_new_model, .context = &model_job, .request_count = 0, .most_rounds = MOST_ROUNDS};
     char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-    int is_right = allocator_counter_describe(&report, report.failed_count, text, sizeof(text));
-    failures += unit_test_report("creating, training and asking a model", report.failed_count > 0 && is_right != 0, text);
-
-    // The same, but no request after the failing one is granted.
-    size_t request_count = report.failed_count;
-    report = allocator_counter_fail_from_each(counter, train_new_model, &model_job, MOST_ROUNDS);
-    is_right = allocator_counter_describe(&report, request_count, text, sizeof(text));
-    failures += unit_test_report("creating, training and asking a model, with no memory after that", is_right, text);
+    int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
+    failures += unit_test_report("creating, training and asking a model", is_right, text);
     failures += test_log_expect_each_time("a model says that the memory is missing", use_model, &model_job);
     failures += check_failed_model_training(&model_job);
     failures += check_no_model_requests(&model_job);

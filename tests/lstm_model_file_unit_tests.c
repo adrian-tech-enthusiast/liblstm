@@ -690,10 +690,10 @@ static int check_missing_memory(void) {
     return unit_test_report("opening and saving without enough memory", 0, "the test can write the file");
   }
   struct allocator_counter *counter = allocator_counter_of_program();
-  struct allocator_counter_report report = allocator_counter_fail_each(counter, open_and_save, NULL, MOST_ROUNDS);
-  char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
-  return unit_test_report("opening and saving a model", report.failed_count > 0 && report.wrong_count == 0, name);
+  const struct allocator_counter_job job = {.run = open_and_save, .request_count = 0, .most_rounds = MOST_ROUNDS};
+  char report_text[ALLOCATOR_COUNTER_TEXT_SIZE];
+  int is_right = allocator_counter_fail_both_ways(counter, &job, report_text, sizeof(report_text));
+  return unit_test_report("opening and saving a model", is_right, report_text);
 }
 
 /** {@inheritdoc} */
