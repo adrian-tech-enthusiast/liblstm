@@ -739,7 +739,7 @@ struct lstm_model* lstm_model_open(const char *filepath);
  * from one to the other. At each step it gives the probabilities of the next class, and it reads the class
  * of the step before.
  *
- * @see https://proceedings.neurips.cc/paper_files/paper/2014/file/a14ac55a4f27472c5d894ec1c3c743d2-Paper.pdf
+ * @see https://arxiv.org/abs/1409.3215
  *   Sutskever, I., Vinyals, O. and Le, Q. V. (2014). Sequence to Sequence Learning with Neural Networks.
  */
 struct lstm_pair;
