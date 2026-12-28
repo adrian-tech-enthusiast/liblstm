@@ -2,6 +2,7 @@
  * @file lstm_cell_workspace.h
  * @brief The memory of the backward pass, whose fields only that pass reads and writes.
  */
+
 #ifndef LSTM_CELL_WORKSPACE_H
 #define LSTM_CELL_WORKSPACE_H
 

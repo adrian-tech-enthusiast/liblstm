@@ -3,6 +3,7 @@
  * @brief The backward pass: a whole sequence for lstm_cell_train(), and its two halves for the models,
  *   which add up the gradients of several sequences.
  */
+
 #ifndef LSTM_CELL_BACKWARD_H
 #define LSTM_CELL_BACKWARD_H
 

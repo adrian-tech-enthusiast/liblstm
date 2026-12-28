@@ -25,6 +25,7 @@
 /** {@inheritdoc} */
 void lstm_internal_file_log_member(const struct lstm_file_part *part, const char *reason, const char *name) {
   char member[MEMBER_NAME_SIZE];
+
   // Every name fits, with the object before it.
   (void)snprintf(member, sizeof(member), "%s%s", part->path, name);
   lstm_internal_log_detail(reason, member);

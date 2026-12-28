@@ -517,7 +517,7 @@ static int check_wrong_values(void) {
 
   // Each matrix and each bias with another shape.
   for (int i = 7; i < MEMBER_COUNT; i++) {
-    int is_matrix = small_members[i].name[0] == 'w';
+    int is_matrix = (small_members[i].name[0] == 'w');
     const char *shape = (is_matrix != 0) ? "[[0,0,0]]" : "[0,0]";
     const char *reason = (is_matrix != 0) ? MATRIX_REASON : LIST_REASON;
     write_small_text(text, i, shape);
@@ -532,7 +532,7 @@ static int check_wrong_values(void) {
     if (member[0] != 'w') {
       continue;
     }
-    int is_gate = strcmp(member, "w_y") != 0;
+    int is_gate = (strcmp(member, "w_y") != 0);
     write_small_text(text, i, (is_gate != 0) ? "[[0,0],[0,0]]" : "[[2],[2]]");
     (void)snprintf(name, sizeof(name), "%s with one row too many", member);
     failures += expect_refused_text(name, text, MATRIX_REASON);

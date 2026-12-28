@@ -87,7 +87,7 @@ void lstm_internal_gradient_limit(struct lstm_cell_trainable_params *const *part
 
   // The length is NaN for a gradient that isn't finite, and then it isn't above the limit either.
   double length = compute_relative_length(parts, list_count, largest);
-  int is_too_long = largest * length > limit;
+  int is_too_long = (largest * length > limit);
   if (is_too_long == 0) {
     return;
   }

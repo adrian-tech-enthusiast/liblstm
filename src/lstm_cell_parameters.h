@@ -3,6 +3,7 @@
  * @brief The weights and biases of a cell, or a gradient: their memory, their first values, and all of
  *   their numbers as ten lists, for what works on every one of them.
  */
+
 #ifndef LSTM_CELL_PARAMETERS_H
 #define LSTM_CELL_PARAMETERS_H
 

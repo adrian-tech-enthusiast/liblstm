@@ -2,6 +2,7 @@
  * @file test_sequence.h
  * @brief What several test files need: cells, sequences and weights that are easy to compare.
  */
+
 #ifndef TEST_SEQUENCE_H
 #define TEST_SEQUENCE_H
 

@@ -3,6 +3,7 @@
  * @brief What the models ask of a cell's life beyond the public header: a cell without weights, and room
  *   for a sequence.
  */
+
 #ifndef LSTM_CELL_H
 #define LSTM_CELL_H
 

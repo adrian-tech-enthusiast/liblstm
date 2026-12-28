@@ -2,6 +2,7 @@
  * @file lstm_model_unit_tests.h
  * @brief The tests of the model: its update, its limit, its predictions, and what it refuses.
  */
+
 #ifndef LSTM_MODEL_UNIT_TESTS_H
 #define LSTM_MODEL_UNIT_TESTS_H
 

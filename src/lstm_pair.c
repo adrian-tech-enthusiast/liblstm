@@ -38,7 +38,7 @@ int lstm_internal_pair_check_options(const struct lstm_model_options *encoder, c
 
 /** {@inheritdoc} */
 struct lstm_pair* lstm_internal_pair_join(struct lstm_model *encoder, struct lstm_model *decoder) {
-  struct lstm_pair *pair = allocator_allocate(1, sizeof *pair);
+  struct lstm_pair *pair = allocator_allocate(1, sizeof(*pair));
   if (pair == NULL) {
     lstm_internal_log_refusal("There is no memory for a pair.");
     lstm_model_destroy(encoder);

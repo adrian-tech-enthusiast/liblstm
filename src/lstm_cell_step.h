@@ -2,6 +2,7 @@
  * @file lstm_cell_step.h
  * @brief The memory of one step of a sequence. A cell makes its steps here, and frees them.
  */
+
 #ifndef LSTM_CELL_STEP_H
 #define LSTM_CELL_STEP_H
 
