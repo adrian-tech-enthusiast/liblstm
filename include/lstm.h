@@ -496,7 +496,7 @@ int lstm_cell_forward(struct lstm_cell *cell, struct vector *const *inputs, int 
  *   is expected. At least one step needs an answer. For a yes or no, each number is from 0 to 1. For
  *   classes, they are probabilities whose sum is 1, with an error of at most 1e-9: that is enough for
  *   what a program has computed in double, but not in float. None of them may be the error of one of the
- *   cell's steps, which this call writes.
+ *   cell's steps: this call writes it, and may give a wrong gradient without a message.
  *
  * @return struct lstm_cell_trainable_params*
  *   The gradient, all of it finite. It belongs to the cell, which overwrites it in the next call and
@@ -531,7 +531,8 @@ int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_
  *   The input of each step, as for lstm_cell_forward().
  * @param struct vector *const *outputs
  *   The expected output of each step, as for lstm_cell_backward(). None of them may be a vector of the
- *   cell itself: the sequence runs first, and writes its steps.
+ *   cell itself, such as the output of a step. The sequence runs first and writes there, and the cell would
+ *   learn the wrong numbers without a message. Give a copy.
  * @param int step_count
  *   How many steps the sequence has, at least 1.
  *
