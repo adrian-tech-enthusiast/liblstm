@@ -427,7 +427,7 @@ struct lstm_cell_training_result {
  *   Jozefowicz, R., Zaremba, W. and Sutskever, I. (2015). An Empirical Exploration of Recurrent Network
  *   Architectures. The forget gate's bias of 1.
  */
-struct lstm_cell *lstm_cell_create(const struct lstm_cell_options *options, vector_uniform_function uniform, void *state);
+struct lstm_cell* lstm_cell_create(const struct lstm_cell_options *options, vector_uniform_function uniform, void *state);
 
 /**
  * Free a cell and everything in it.
@@ -496,14 +496,14 @@ int lstm_cell_forward(struct lstm_cell *cell, struct vector *const *inputs, int 
  *   is expected. At least one step needs an answer. For a yes or no, each number is from 0 to 1. For
  *   classes, they are probabilities whose sum is 1, with an error of at most 1e-9: that is enough for
  *   what a program has computed in double, but not in float. None of them may be the error of one of the
- *   cell's steps, which this call writes.
+ *   cell's steps: this call writes it, and may give a wrong gradient without a message.
  *
  * @return struct lstm_cell_trainable_params*
  *   The gradient, all of it finite. It belongs to the cell, which overwrites it in the next call and
  *   frees it. NULL when an argument is refused, the cell holds no sequence, its output_kind isn't one of
  *   enum lstm_output, or the gradient isn't finite, such as for an answer of 1e308.
  */
-struct lstm_cell_trainable_params *lstm_cell_backward(struct lstm_cell *cell, struct vector *const *outputs);
+struct lstm_cell_trainable_params* lstm_cell_backward(struct lstm_cell *cell, struct vector *const *outputs);
 
 /**
  * Take one step of gradient descent: subtract the gradient times the learning rate from every weight
@@ -531,7 +531,8 @@ int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_
  *   The input of each step, as for lstm_cell_forward().
  * @param struct vector *const *outputs
  *   The expected output of each step, as for lstm_cell_backward(). None of them may be a vector of the
- *   cell itself: the sequence runs first, and writes its steps.
+ *   cell itself, such as the output of a step. The sequence runs first and writes there, and the cell would
+ *   learn the wrong numbers without a message. Give a copy.
  * @param int step_count
  *   How many steps the sequence has, at least 1.
  *
@@ -540,7 +541,7 @@ int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_
  *   one of the three functions refuses, or the memory is missing. Every weight is then as it was. The
  *   cell holds no sequence after the call, but the numbers of its steps are still there to be read.
  */
-struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs, int step_count);
+struct lstm_cell_training_result* lstm_cell_train(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs, int step_count);
 
 /**
  * Free a training result.
@@ -638,7 +639,7 @@ struct lstm_model;
  *   an option isn't what its comment asks for, input_size + states_size doesn't fit into an int, the
  *   memory is missing, or the generator gives a number outside of [0, 1).
  */
-struct lstm_model *lstm_model_create(const struct lstm_model_options *options, vector_uniform_function uniform, void *state);
+struct lstm_model* lstm_model_create(const struct lstm_model_options *options, vector_uniform_function uniform, void *state);
 
 /**
  * Take one step of gradient descent with some sequences: against the gradient of the mean of their
@@ -688,7 +689,7 @@ int lstm_model_train(struct lstm_model *model, struct matrix *const *inputs, str
  *   probabilities of the classes. matrix_destroy() frees it. NULL when an argument is refused, the memory
  *   is missing, or an output isn't a finite number.
  */
-struct matrix *lstm_model_predict(struct lstm_model *model, const struct matrix *input);
+struct matrix* lstm_model_predict(struct lstm_model *model, const struct matrix *input);
 
 /**
  * Free a model and everything in it.
@@ -728,7 +729,7 @@ int lstm_model_save(const struct lstm_model *model, const char *filepath);
  *   memory is missing, or the file isn't a whole model: when it is cut short, has another format, misses
  *   something or has something unknown, or when its sizes don't fit its numbers.
  */
-struct lstm_model *lstm_model_open(const char *filepath);
+struct lstm_model* lstm_model_open(const char *filepath);
 
 /**
  * Two models that turn one sequence into another, which may have another length: the encoder reads the
@@ -763,7 +764,7 @@ struct lstm_pair;
  *   models, the options don't fit each other, the memory is missing, or the generator gives a number
  *   outside of [0, 1).
  */
-struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder_options, const struct lstm_model_options *decoder_options, vector_uniform_function uniform, void *state);
+struct lstm_pair* lstm_pair_create(const struct lstm_model_options *encoder_options, const struct lstm_model_options *decoder_options, vector_uniform_function uniform, void *state);
 
 /**
  * Take one step of gradient descent with some questions and their answers, as lstm_model_train() does.
@@ -810,7 +811,7 @@ int lstm_pair_train(struct lstm_pair *pair, struct matrix *const *inputs, struct
  *   The answer, a row with the probabilities of the classes for each step. matrix_destroy() frees it. NULL
  *   when an argument is refused, the memory is missing, or an output isn't a finite number.
  */
-struct matrix *lstm_pair_predict(struct lstm_pair *pair, const struct matrix *input, int step_count);
+struct matrix* lstm_pair_predict(struct lstm_pair *pair, const struct matrix *input, int step_count);
 
 /**
  * Save a pair into a file, as lstm_model_save() does. lstm_pair_open() makes the same pair of it again.
@@ -838,7 +839,7 @@ int lstm_pair_save(const struct lstm_pair *pair, const char *filepath);
  *   read, isn't a whole pair or is the file of one model, when its two models break a rule of
  *   lstm_pair_create(), or when the memory is missing.
  */
-struct lstm_pair *lstm_pair_open(const char *filepath);
+struct lstm_pair* lstm_pair_open(const char *filepath);
 
 /**
  * Free a pair and both of its models.

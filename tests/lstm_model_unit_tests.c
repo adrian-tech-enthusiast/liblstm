@@ -1,5 +1,11 @@
+/**
+ * @file lstm_model_unit_tests.c
+ * @brief The tests of the model: its update, its limit, its predictions, and what it refuses.
+ */
+
 #include <float.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <prng.h>
 #include <test.h>
@@ -9,6 +15,11 @@
 #include "lstm_model_unit_tests.h"
 #include "test_log.h"
 #include "test_sequence.h"
+
+/**
+ * Room for the name of a check.
+ */
+#define NAME_SIZE 128
 
 /**
  * The sizes of the models here.
@@ -151,7 +162,7 @@ static struct lstm_model_options get_options(void) {
  * @return struct lstm_model*
  *   The model; otherwise NULL.
  */
-static struct lstm_model *create_model(const struct lstm_model_options *options) {
+static struct lstm_model* create_model(const struct lstm_model_options *options) {
   struct prng *prng = prng_create(WEIGHT_SEED);
   if (prng == NULL) {
     return NULL;
@@ -170,7 +181,7 @@ static struct lstm_model *create_model(const struct lstm_model_options *options)
  * @return struct lstm_cell*
  *   The cell; otherwise NULL.
  */
-static struct lstm_cell *create_cell(enum lstm_output output) {
+static struct lstm_cell* create_cell(enum lstm_output output) {
   struct prng *prng = prng_create(WEIGHT_SEED);
   if (prng == NULL) {
     return NULL;
@@ -324,8 +335,11 @@ static int check_update(const struct update_case *test) {
   // The case is what its name says, and the update is right.
   int is_limited = test->gradient_limit > 0.0 && update.length > test->gradient_limit;
   int failures = unit_test_report("one update", status == 0 && is_limited == test->is_limited, test->name);
-  failures += unit_test_value("its loss", loss, update.loss, TOLERANCE);
-  failures += unit_test_array("its new weights", weights, update.weights, WEIGHT_COUNT, TOLERANCE);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "%s: its loss", test->name);
+  failures += unit_test_value(name, loss, update.loss, TOLERANCE);
+  (void)snprintf(name, sizeof(name), "%s: its new weights", test->name);
+  failures += unit_test_array(name, weights, update.weights, WEIGHT_COUNT, TOLERANCE);
   free_batch(&batch);
   lstm_cell_destroy(cell);
   lstm_model_destroy(model);
@@ -435,7 +449,9 @@ static int check_prediction(enum lstm_output output, const char *name) {
       break;
     }
     for (int step = 0; step < prediction->rows; step++) {
-      failures += unit_test_identical(name, &prediction->items[(size_t)step * OUTPUT_SIZE], cell->steps[step]->output->items, OUTPUT_SIZE);
+      char step_name[NAME_SIZE];
+      (void)snprintf(step_name, sizeof(step_name), "%s: round %d, step %d", name, round + 1, step + 1);
+      failures += unit_test_identical(step_name, &prediction->items[(size_t)step * OUTPUT_SIZE], cell->steps[step]->output->items, OUTPUT_SIZE);
     }
     matrix_destroy(prediction);
   }
@@ -471,7 +487,7 @@ static int check_refused_options(void) {
   cases[6].gradient_limit = (double)NAN;
   cases[7].gradient_limit = (double)INFINITY;
   cases[8].output = (enum lstm_output)3;
-  const char *const names[] = {"no input", "no states", "a negative number of outputs", "a negative learning rate", "a learning rate that isn't a number", "a negative limit", "a limit that isn't a number", "an infinite limit", "an unknown kind of output"};
+  const char *const names[] = {"a model without an input", "a model without states", "a model with a negative number of outputs", "a model with a negative learning rate", "a model with a learning rate that isn't a number", "a negative limit", "a limit that isn't a number", "an infinite limit", "a model with an unknown kind of output"};
   const char *const reasons[] = {sizes_reason, sizes_reason, sizes_reason, rate_reason, rate_reason, limit_reason, limit_reason, limit_reason, "The cell's kind of output isn't one of"};
   int failures = 0;
   for (size_t i = 0; i < case_count; i++) {

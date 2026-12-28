@@ -60,6 +60,6 @@ int lstm_internal_pair_check_options(const struct lstm_model_options *encoder, c
  * @return struct lstm_pair*
  *   The pair, which lstm_pair_destroy() frees; otherwise NULL, when the memory is missing.
  */
-struct lstm_pair *lstm_internal_pair_join(struct lstm_model *encoder, struct lstm_model *decoder);
+struct lstm_pair* lstm_internal_pair_join(struct lstm_model *encoder, struct lstm_model *decoder);
 
 #endif // LSTM_PAIR_H

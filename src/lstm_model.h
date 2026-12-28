@@ -36,7 +36,7 @@ struct lstm_model {
  * @return struct lstm_model*
  *   The model, which lstm_model_destroy() frees; otherwise NULL, as lstm_model_create().
  */
-struct lstm_model *lstm_internal_model_create_zeros(const struct lstm_model_options *options);
+struct lstm_model* lstm_internal_model_create_zeros(const struct lstm_model_options *options);
 
 /**
  * Give the options of a model.

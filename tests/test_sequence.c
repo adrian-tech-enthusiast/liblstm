@@ -1,3 +1,8 @@
+/**
+ * @file test_sequence.c
+ * @brief What several test files need: cells, sequences and weights that are easy to compare.
+ */
+
 #include <string.h>
 #include <allocator.h>
 #include "../src/lstm_cell_parameters.h"
@@ -30,7 +35,7 @@ void test_sequence_destroy(struct test_sequence *sequence) {
  * @return struct test_sequence*
  *   The sequence; otherwise NULL.
  */
-static struct test_sequence *create_zeros(const struct lstm_cell *cell, int step_count, int first_answer) {
+static struct test_sequence* create_zeros(const struct lstm_cell *cell, int step_count, int first_answer) {
   struct test_sequence *sequence = allocator_allocate(1, sizeof *sequence);
   if (sequence == NULL) {
     return NULL;
@@ -87,7 +92,7 @@ static void draw_output(enum lstm_output kind, struct vector *output, struct prn
 }
 
 /** {@inheritdoc} */
-struct test_sequence *test_sequence_create(const struct lstm_cell *cell, int step_count, int first_answer, struct prng *prng) {
+struct test_sequence* test_sequence_create(const struct lstm_cell *cell, int step_count, int first_answer, struct prng *prng) {
   struct test_sequence *sequence = create_zeros(cell, step_count, first_answer);
   if (sequence == NULL) {
     return NULL;
@@ -105,7 +110,7 @@ struct test_sequence *test_sequence_create(const struct lstm_cell *cell, int ste
 }
 
 /** {@inheritdoc} */
-struct test_sequence *test_sequence_from_tables(const struct lstm_cell *cell, int step_count, int first_answer, const double *inputs, const double *outputs) {
+struct test_sequence* test_sequence_from_tables(const struct lstm_cell *cell, int step_count, int first_answer, const double *inputs, const double *outputs) {
   struct test_sequence *sequence = create_zeros(cell, step_count, first_answer);
   if (sequence == NULL) {
     return NULL;
@@ -122,7 +127,7 @@ struct test_sequence *test_sequence_from_tables(const struct lstm_cell *cell, in
 }
 
 /** {@inheritdoc} */
-struct matrix *test_matrix_from_vectors(struct vector *const *rows, int first, int end) {
+struct matrix* test_matrix_from_vectors(struct vector *const *rows, int first, int end) {
   int columns = rows[first]->count;
   struct matrix *matrix = matrix_create(end - first, columns);
   if (matrix == NULL) {

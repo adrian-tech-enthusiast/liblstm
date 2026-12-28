@@ -9,21 +9,21 @@ keeps a memory of it, and learns from its mistakes.
 
 ## Features
 
-- **A model** that you create, train and ask with three functions. A sequence is a matrix with a row for
-  each step. Sequences may have different lengths, and an answer may come at every step or only at the
-  end.
-- **Training:** the error of each step goes back through all steps before it, so the model learns what to
-  remember. One update is one step of gradient descent with as many sequences as you like, and a limit for
-  the length of its gradient.
+- **A model** that you create, train and ask with three functions. A sequence is a matrix with a row
+  for each step. Sequences may have different lengths, and an answer may come at every step or only
+  at the end.
+- **Training:** the error of each step goes back through all steps before it, so the model learns
+  what to remember. One update is one step of gradient descent with as many sequences as you like,
+  and a limit for the length of its gradient.
 - **Three kinds of output:** numbers with the mean squared error, yes or no with the binary
   cross-entropy, and classes with the cross-entropy.
 - **No memory while it trains:** after the longest sequence, an update asks for none.
-- **The cell** below the model, with its forget, input, candidate and output gates, for a program that
-  wants to see each step.
+- **The cell** below the model, with its forget, input, candidate and output gates, for a program
+  that wants to see each step.
 - **An encoder-decoder:** two models that turn a sequence into another one, which may have another
   length, such as the question `12+30` into its answer `42`.
-- **Saving:** a model or an encoder-decoder goes into a JSON file and comes back bit for bit, so that its
-  training can go on.
+- **Saving:** a model or an encoder-decoder goes into a JSON file and comes back bit for bit, so
+  that its training can go on.
 
 ## Standards and papers
 
@@ -36,29 +36,41 @@ keeps a memory of it, and learns from its mistakes.
 | Razvan Pascanu, Tomas Mikolov and Yoshua Bengio, [On the difficulty of training recurrent neural networks](https://proceedings.mlr.press/v28/pascanu13.html) (2013), algorithm 1 | the limit for the length of the gradient | `lstm_model_train()` |
 | Ilya Sutskever, Oriol Vinyals and Quoc V. Le, [Sequence to Sequence Learning with Neural Networks](https://proceedings.neurips.cc/paper_files/paper/2014/file/a14ac55a4f27472c5d894ec1c3c743d2-Paper.pdf) (2014) | the encoder-decoder: one model reads, and another one writes from its last states | `struct lstm_pair` |
 
-What is different from the paper of 1997: the gradient goes back through every step and every gate. The
-paper cuts it off at the gates.
+What is different from the paper of 1997: the gradient goes back through every step and every gate.
+The paper cuts it off at the gates.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`, and these libraries. They are all from the same author,
-and [`.github/deps.txt`](.github/deps.txt) has the version of each:
+You need a C compiler, such as `gcc` or `clang`, and the math library that comes with it. These
+libraries come first:
 
-| Library | What liblstm uses it for |
-|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator) | memory |
-| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger) | the reason when something is refused |
-| [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath) | vectors and matrices, also the ones that your program gives and gets |
-| [libactivation](https://github.com/adrian-tech-enthusiast/libactivation), [libloss](https://github.com/adrian-tech-enthusiast/libloss) | the activation and loss functions; a header each, needed for the build only |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr), [libfile](https://github.com/adrian-tech-enthusiast/libfile), [libjson](https://github.com/adrian-tech-enthusiast/libjson), [libmatrixmath_serializer](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer) | the file of a model |
+| Library | Version | What it does here |
+|---|---|---|
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [2.0.1](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v2.0.1) or later | takes the reason when something is refused |
+| [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath#installation) | [4.0.1](https://github.com/adrian-tech-enthusiast/libmatrixmath/releases/tag/v4.0.1) or later | has the vectors and matrices, also the ones that your program gives and gets |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.1.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.1.1) or later | builds the texts of a file |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.1.2](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.1.2) or later | reads and writes files |
+| [libjson](https://github.com/adrian-tech-enthusiast/libjson#installation) | [5.0.1](https://github.com/adrian-tech-enthusiast/libjson/releases/tag/v5.0.1) or later | reads and writes JSON |
+| [libmatrixmath_serializer](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer/releases/tag/v4.0.0) or later | turns weights into JSON, and JSON into weights |
 
-The examples and the tests also use [libprng](https://github.com/adrian-tech-enthusiast/libprng) for their
-random numbers, and the tests use [libtest](https://github.com/adrian-tech-enthusiast/libtest).
+The build also needs these two, which are only headers. A program that uses liblstm doesn't:
+
+| Library | Version | What it does here |
+|---|---|---|
+| [libactivation](https://github.com/adrian-tech-enthusiast/libactivation#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libactivation/releases/tag/v2.0.0) or later | has the sigmoid, the `tanh()` and the softmax |
+| [libloss](https://github.com/adrian-tech-enthusiast/libloss#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libloss/releases/tag/v2.0.0) or later | has the loss of each kind of output, and its derivative |
+
+The examples and the tests draw their random numbers with
+[libprng](https://github.com/adrian-tech-enthusiast/libprng), and the tests use
+[libtest](https://github.com/adrian-tech-enthusiast/libtest). [`.github/deps.txt`](.github/deps.txt)
+has the version of each.
 
 ## Installation
 
-The newest version is on the [releases page](https://github.com/adrian-tech-enthusiast/liblstm/releases).
-After the libraries above, these commands install version 1.0.0:
+The newest version is on the
+[releases page](https://github.com/adrian-tech-enthusiast/liblstm/releases). After the libraries
+above, these commands install version 1.0.0:
 
 1. Download the library and its header:
 
@@ -75,14 +87,13 @@ After the libraries above, these commands install version 1.0.0:
    ldconfig -p | grep liblstm.so
    ```
 
-To put the library into your program instead, link `liblstm.a` from the same release, and after it
-`libmatrixmath_serializer.a`, `libjson.a`, `libfile.a`, `libstr.a`, `libmatrixmath.a`, `liblogger.a` and
-`liballocator.a`, in this order, and then `-lm`.
+To put the library into your program instead, take `liblstm.a` from the same release;
+[Compiling](#compiling) has the command.
 
 ### Building it yourself
 
-This is the shorter way when you have none of the libraries yet. Clone the repository, then build the
-library and run its tests:
+This is the shorter way when you have none of the libraries yet. Clone the repository, then build
+the library and run its tests:
 
 ```bash
 git clone https://github.com/adrian-tech-enthusiast/liblstm
@@ -90,8 +101,8 @@ cd liblstm
 .github/build.sh
 ```
 
-The build downloads the libraries above by itself, and puts liblstm into `bin/`. To install liblstm with
-its header, and then the libraries that it needs, run:
+The build downloads the libraries above by itself, and puts liblstm into `bin/`. To install liblstm
+with its header, and then the libraries that it needs, run:
 
 ```bash
 sudo .github/build.sh install
@@ -100,15 +111,16 @@ sudo cp build/deps/unit-tests/include/*.h /usr/local/include/
 sudo ldconfig
 ```
 
-For another folder than `/usr/local`, set `PREFIX` for the first command, and copy to the same place.
+For another folder than `/usr/local`, set `PREFIX` for the first command, and copy to the same
+place.
 
 ## Usage
 
 ### Example
 
-This program learns to add. It reads two numbers of 8 bits, one bit of each at a time, the lowest first,
-and gives a bit of their sum at each step. It sees only sums and their answers, and has to find out by
-itself that it must remember the carry. The random numbers come from
+This program learns to add. It reads two numbers of 8 bits, one bit of each at a time, the lowest
+first, and gives a bit of their sum at each step. It sees only sums and their answers, and has to
+find out by itself that it must remember the carry. The random numbers come from
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), which liblstm itself doesn't need.
 
 ```c
@@ -144,7 +156,8 @@ static void draw_numbers(struct prng *prng, int *a, int *b) {
 // Write a number as a column, one bit in each row, the lowest first.
 static void write_bits(struct matrix *matrix, int column, int number) {
   for (int step = 0; step < STEPS; step++) {
-    (void)matrix_set(matrix, step, column, (number >> step) & 1); // It refuses only a place outside of the matrix.
+    // It refuses only a place outside of the matrix.
+    (void)matrix_set(matrix, step, column, (number >> step) & 1);
   }
 }
 
@@ -232,14 +245,14 @@ update 500: loss 0.0026
 199 + 248 = 447
 ```
 
-The seed is fixed, so it prints the same every time. On another machine the last digits of the loss can
-differ. It takes 0.2 seconds on one core of an AMD Ryzen AI Max+ 395.
+The seed is fixed, so it prints the same every time. On another machine the last digits of the loss
+can differ. It takes 0.2 seconds on one core of an AMD Ryzen AI Max+ 395.
 
 ### A question and an answer of another length
 
-A model gives its output while it reads. For `12+30` and the answer ` 42` that is too early: it has to
-read the whole question first. A pair does that. Its encoder reads the question, and its decoder starts
-from the encoder's last states and writes the answer, one character at a time:
+A model gives its output while it reads. For `12+30` and the answer ` 42` that is too early: it has
+to read the whole question first. A pair does that. Its encoder reads the question, and its decoder
+starts from the encoder's last states and writes the answer, one character at a time:
 
 ```c
 struct lstm_pair *pair = lstm_pair_create(&encoder, &decoder, draw, prng);
@@ -248,8 +261,9 @@ struct matrix *answer = lstm_pair_predict(pair, question, ANSWER_LENGTH);
 lstm_pair_destroy(pair);
 ```
 
-[`examples/add_text.c`](examples/add_text.c) is the whole program. It learns from 9,000 of the 10,000
-sums of two numbers from 0 to 99, and then answers the other 1,000. With the seed 1 it ends with:
+[`examples/add_text.c`](examples/add_text.c) is the whole program. It learns from 9,000 of the
+10,000 sums of two numbers from 0 to 99, and then answers the other 1,000. With the seed 1 it ends
+with:
 
 ```text
 2+71 =  73
@@ -260,18 +274,26 @@ sums of two numbers from 0 to 99, and then answers the other 1,000. With the see
 988 of 1000 sums that it has never seen are right.
 ```
 
-Another seed gives other first weights: `./add_text 2` gets 975 right. Each of the seeds 1 to 10 gets
-from 975 to 996. A run takes about 20 seconds on one core of the same processor.
+Another seed gives other first weights: `./add_text 2` gets 975 right. Each of the seeds 1 to 10
+gets from 975 to 996. A run takes about 20 seconds on one core of the same processor.
 
 ### Compiling
 
-Save an example as `my_program.c`, and link it with the library:
+Save an example as `my_program.c`, and link it with the libraries:
 
 ```bash
-gcc -o my_program my_program.c -llstm -lmatrixmath_serializer -ljson -lfile -lstr -lmatrixmath -llogger -lallocator -lm
+gcc -o my_program my_program.c -llstm -lmatrixmath_serializer -ljson -lfile -lstr -lmatrixmath -llogger -lprng -lallocator -lm
 ```
 
-Both examples also need `-lprng`.
+With the static libraries, the program needs none of them when it runs. Each one comes before those
+that it calls:
+
+```bash
+gcc -o my_program my_program.c liblstm.a libmatrixmath_serializer.a libjson.a libfile.a libstr.a libmatrixmath.a liblogger.a libprng.a liballocator.a -lm
+```
+
+Only the examples need libprng. A program that draws its random numbers in another way leaves out
+`-lprng` or `libprng.a`.
 
 ## API
 
@@ -293,8 +315,8 @@ Each function is described in [`include/lstm.h`](include/lstm.h):
 | `lstm_cell_train()`, `lstm_cell_training_result_print()`, `lstm_cell_training_result_destroy()` | do one training step, and print and free its result |
 | `lstm_cell_print()` | prints a cell |
 
-The options of a model or a cell say what its output is: `LSTM_OUTPUT_NUMBER`, `LSTM_OUTPUT_YES_NO` or
-`LSTM_OUTPUT_CLASS`.
+The options of a model or a cell say what its output is: `LSTM_OUTPUT_NUMBER`, `LSTM_OUTPUT_YES_NO`
+or `LSTM_OUTPUT_CLASS`.
 
 ### The file of a model
 
@@ -308,8 +330,8 @@ It is one JSON object with these members, and no others:
 | `w_f`, `w_i`, `w_c`, `w_o`, `w_y` | the weights of the forget, input, candidate and output gates, and of the output: lists of rows |
 | `b_f`, `b_i`, `b_c`, `b_o`, `b_y` | their biases |
 
-A gate's row has a weight for each input, and then one for each state. Every number has as many digits as
-it needs to be read back exactly. A file that isn't a whole model is refused.
+A gate's row has a weight for each input, and then one for each state. Every number has as many
+digits as it needs to be read back exactly. A file that isn't a whole model is refused.
 
 ### The file of an encoder-decoder
 
@@ -321,15 +343,134 @@ It is one JSON object too, with both models in it:
 | `format` | the format's number, now 1 |
 | `encoder`, `decoder` | the two models, each with the members of a model's file |
 
-A file whose two models don't fit each other is refused, with the rule that they break. The two kinds of
-file don't mix: `lstm_model_open()` refuses the file of an encoder-decoder, `lstm_pair_open()` that of one
-model, and the message names the function that opens it.
+A file whose two models don't fit each other is refused, with the rule that they break. The two
+kinds of file don't mix: `lstm_model_open()` refuses the file of an encoder-decoder,
+`lstm_pair_open()` that of one model, and the message names the function that opens it.
 
 ### Refusals
 
 A function that refuses its arguments returns 1 or `NULL`, and changes no weight. It logs the reason
-through [liblogger](https://github.com/adrian-tech-enthusiast/liblogger), which stays silent until your
-program says where the messages go.
+through [liblogger](https://github.com/adrian-tech-enthusiast/liblogger), which stays silent until
+your program says where the messages go.
+
+## How it is built
+
+Each file of `src/` is one part, and each one calls only those above it:
+
+| File | What it does |
+|---|---|
+| `lstm_log.c` | hands the reason of a refusal to liblogger |
+| `lstm_vectors.c` | creates several vectors together |
+| `lstm_output.c` | knows the three kinds of output: how each is shown, what may be expected of it, its loss and its accuracy |
+| `lstm_cell_parameters.c` | has the weights and biases of a cell, and its gradient, which has a number for each of them |
+| `lstm_cell_step.c` | has the memory of one step: its states, its gates and its output |
+| `lstm_cell_workspace.c` | has the memory of the backward pass |
+| `lstm_cell.c` | creates a cell of these parts, makes room for the steps of a sequence, and frees it |
+| `lstm_cell_forward.c` | does the forward pass: a sequence goes through the cell, from the first step to the last one |
+| `lstm_cell_backward.c` | does the backward pass: the error goes back through the steps, from the last one to the first, and gives the gradient |
+| `lstm_gradient_limit.c` | makes a gradient shorter that is longer than its limit |
+| `lstm_cell_update.c` | moves every weight and bias against its gradient |
+| `lstm_cell_train.c` | does one training step of a cell with one sequence |
+| `lstm_cell_print.c` | prints a cell |
+| `lstm_sequence.c` | reads a matrix as a sequence, with a row for each step: checks it, and runs it through a cell |
+| `lstm_model.c` | has the model: a cell that learns from many sequences at once, and predicts |
+| `lstm_pair.c` | has the encoder-decoder: two models that learn together |
+| `lstm_file.c` | reads the members of a JSON file, and writes a file so that the earlier one stays until the new one is complete |
+| `lstm_model_file.c` | saves and opens a model |
+| `lstm_pair_file.c` | saves and opens an encoder-decoder |
+
+So a call of `lstm_model_train()` in `lstm_model.c` first lets `lstm_sequence.c` check all sequences
+and their expected outputs, and `lstm_cell.c` make room for the longest one. Then, for each
+sequence:
+
+1. `lstm_sequence.c` puts the rows of the matrix into the steps of the cell, and
+   `lstm_cell_forward.c` runs them: four gates, two states and an output for each step.
+2. `lstm_output.c` compares the outputs with the expected ones. That gives the loss, and the error
+   of each step.
+3. `lstm_cell_backward.c` takes the errors back through the steps, and adds their part to the
+   gradient.
+
+At the end there is one gradient for all sequences. `lstm_gradient_limit.c` makes it shorter when it
+is too long, and `lstm_cell_update.c` does the step: it changes all weights, or none when one of
+them wouldn't be finite.
+
+The formulas of the forward pass stand in the header at `lstm_cell_forward()`, and those of the
+backward pass at the top of `lstm_cell_backward.c`.
+[The derivation](docs/LSTM-Backpropagation-Through-Time.pdf) shows for one step where they come
+from, also [as a picture](docs/LSTM-Backpropagation-Through-Time.svg). It takes half of the squared
+error as the loss. The library takes the mean of the squared errors, so its gradient has the factor
+2 / `output_size` in addition.
+
+## From version 1 to version 2
+
+A program that uses only the functions of a model or of an encoder-decoder, `lstm_model_...()` and
+`lstm_pair_...()`, changes nothing for liblstm itself, and version 2 opens every file of version 1.
+But the header takes the vectors and matrices of libmatrixmath 4, so your program needs that version
+too, and
+[its README](https://github.com/adrian-tech-enthusiast/libmatrixmath#from-version-3-to-version-4)
+says what changes there.
+
+**The numbers aren't the same, bit for bit.** The sigmoid, the `tanh()` and the losses have more
+right digits now, so an output, a loss or a gradient can differ in its last digits. After many
+updates these differences grow, so the same seed can give a model with other weights. When you
+compare saved numbers bit for bit, write them again.
+
+A program that works with a cell changes three things, and the compiler finds each place.
+
+**A cell gets its options in a struct,** as a model does. It takes the room for its steps itself, so
+`units` is gone:
+
+```c
+// Version 1
+struct lstm_cell *cell = lstm_cell_create(10, 3, 2, 16, 0.1, draw, prng);
+cell->output_kind = LSTM_OUTPUT_CLASS;
+
+// Version 2
+const struct lstm_cell_options options = {
+  .input_size = 3,
+  .states_size = 16,
+  .output_size = 2,
+  .output = LSTM_OUTPUT_CLASS,
+  .learning_rate = 0.1,
+};
+struct lstm_cell *cell = lstm_cell_create(&options, draw, prng);
+```
+
+**The weights and biases, and their gradients, are a list of layers:**
+
+| Version 1 | Version 2 |
+|---|---|
+| `params->w_f`, `params->b_f` | `params->layers[LSTM_FORGET_GATE].weights` and `.bias` |
+| `params->w_i`, `params->b_i` | `params->layers[LSTM_INPUT_GATE].weights` and `.bias` |
+| `params->w_c`, `params->b_c` | `params->layers[LSTM_CANDIDATE].weights` and `.bias` |
+| `params->w_o`, `params->b_o` | `params->layers[LSTM_OUTPUT_GATE].weights` and `.bias` |
+| `params->w_y`, `params->b_y` | `params->layers[LSTM_CELL_OUTPUT].weights` and `.bias` |
+
+**The fields of a step say what they hold.** `struct lstm_cell_timestamp` is `struct lstm_cell_step`
+now:
+
+| Version 1 | Version 2 |
+|---|---|
+| `cell->timestamps`, `cell->units` | `cell->steps`, `cell->step_capacity` |
+| `in_h`, `in_c` | `hidden_state_before`, `cell_state_before` |
+| `out_h`, `out_c` | `hidden_state_after`, `cell_state_after` |
+| `cache_x` | `gate_input` |
+| `cache_f`, `cache_i`, `cache_c`, `cache_o` | `forget_gate`, `input_gate`, `candidate`, `output_gate` |
+
+The library also refuses some calls that it took before, and the compiler finds none of them:
+
+- **`lstm_cell_backward()` needs a forward pass after each update,** and after a refused
+  `lstm_cell_forward()`. Version 1 mixed the steps of the old weights with the new ones.
+- **`lstm_cell_backward()` gives `NULL` when the gradient isn't finite,** such as for an expected
+  output of 1e308. Version 1 gave infinities.
+- **`lstm_cell_update_trainable_params()` refuses a learning rate that is negative,** or that isn't
+  a finite number.
+- **A new cell, model or encoder-decoder refuses a generator** that gives a number outside of
+  `[0, 1)`.
+- **A cell or a gradient that is only set to zero is refused,** like a missing one. Version 1
+  crashed.
+
+`lstm_cell_print()` has no line for the units any more, because a cell has none.
 
 ## References
 

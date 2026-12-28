@@ -27,7 +27,7 @@ int lstm_internal_sequence_find_most_rows(struct matrix *const *matrices, size_t
 }
 
 /** {@inheritdoc} */
-const double *lstm_internal_sequence_row(const struct matrix *matrix, int row) {
+const double* lstm_internal_sequence_row(const struct matrix *matrix, int row) {
   return &matrix->items[(size_t)row * (size_t)matrix->columns];
 }
 

@@ -37,7 +37,7 @@ int lstm_internal_pair_check_options(const struct lstm_model_options *encoder, c
 }
 
 /** {@inheritdoc} */
-struct lstm_pair *lstm_internal_pair_join(struct lstm_model *encoder, struct lstm_model *decoder) {
+struct lstm_pair* lstm_internal_pair_join(struct lstm_model *encoder, struct lstm_model *decoder) {
   struct lstm_pair *pair = allocator_allocate(1, sizeof *pair);
   if (pair == NULL) {
     lstm_internal_log_refusal("There is no memory for a pair.");
@@ -78,7 +78,7 @@ static int draw_models(struct lstm_pair *pair, vector_uniform_function uniform, 
 }
 
 /** {@inheritdoc} */
-struct lstm_pair *lstm_pair_create(const struct lstm_model_options *encoder_options, const struct lstm_model_options *decoder_options, vector_uniform_function uniform, void *state) {
+struct lstm_pair* lstm_pair_create(const struct lstm_model_options *encoder_options, const struct lstm_model_options *decoder_options, vector_uniform_function uniform, void *state) {
   if (uniform == NULL) {
     lstm_internal_log_refusal("A new pair needs a generator for its weights.");
     return NULL;
@@ -394,7 +394,7 @@ static int answer_question(struct lstm_pair *pair, const struct matrix *input, s
 }
 
 /** {@inheritdoc} */
-struct matrix *lstm_pair_predict(struct lstm_pair *pair, const struct matrix *input, int step_count) {
+struct matrix* lstm_pair_predict(struct lstm_pair *pair, const struct matrix *input, int step_count) {
   if (pair == NULL || step_count < 1) {
     lstm_internal_log_refusal("A prediction needs a pair, and at least one step for the answer.");
     return NULL;

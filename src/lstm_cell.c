@@ -8,9 +8,9 @@
 #include <math.h>
 #include <allocator.h>
 #include "lstm_cell.h"
-#include "lstm_cell_backward.h"
 #include "lstm_cell_parameters.h"
 #include "lstm_cell_step.h"
+#include "lstm_cell_workspace.h"
 #include "lstm_log.h"
 #include "lstm_output.h"
 
@@ -90,7 +90,7 @@ static int create_parts(struct lstm_cell *cell) {
 }
 
 /** {@inheritdoc} */
-struct lstm_cell *lstm_internal_cell_create_zeros(const struct lstm_cell_options *options) {
+struct lstm_cell* lstm_internal_cell_create_zeros(const struct lstm_cell_options *options) {
   if (check_options(options) != 0) {
     return NULL;
   }
@@ -116,7 +116,7 @@ struct lstm_cell *lstm_internal_cell_create_zeros(const struct lstm_cell_options
 }
 
 /** {@inheritdoc} */
-struct lstm_cell *lstm_cell_create(const struct lstm_cell_options *options, vector_uniform_function uniform, void *state) {
+struct lstm_cell* lstm_cell_create(const struct lstm_cell_options *options, vector_uniform_function uniform, void *state) {
   if (uniform == NULL) {
     lstm_internal_log_refusal("A new cell needs a generator for its weights.");
     return NULL;

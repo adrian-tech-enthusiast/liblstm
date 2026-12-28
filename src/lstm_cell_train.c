@@ -34,7 +34,7 @@ static int learn_sequence(struct lstm_cell *cell, struct vector *const *outputs,
 }
 
 /** {@inheritdoc} */
-struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs, int step_count) {
+struct lstm_cell_training_result* lstm_cell_train(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs, int step_count) {
   if (lstm_internal_cell_is_missing(cell)) {
     lstm_internal_log_refusal("There is no cell to train.");
     return NULL;

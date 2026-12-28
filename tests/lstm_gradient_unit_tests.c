@@ -1,3 +1,9 @@
+/**
+ * @file lstm_gradient_unit_tests.c
+ * @brief The tests of the gradient: against numbers that are known, against small differences of the loss, and
+ *   at its limit.
+ */
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -178,12 +184,12 @@ static const struct known_case known_cases[] = {
 /**
  * Copy numbers into every weight and bias.
  *
- * @param struct lstm_cell_trainable_params *params
- *   The weights and biases.
+ * @param const struct lstm_cell_trainable_params *params
+ *   The weights and biases. The struct itself stays as it is, and only the numbers of its layers are written.
  * @param const double *values
  *   The numbers, in the order of the struct.
  */
-static void set_params(struct lstm_cell_trainable_params *params, const double *values) {
+static void set_params(const struct lstm_cell_trainable_params *params, const double *values) {
   size_t first = 0;
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
     struct lstm_number_list block = lstm_internal_parameters_list(params, index);
@@ -208,7 +214,7 @@ static void set_params(struct lstm_cell_trainable_params *params, const double *
 static int check_known_results(struct lstm_cell *cell, const struct test_sequence *sequence, const struct known_case *known) {
   char name[NAME_SIZE];
   int forward_status = lstm_cell_forward(cell, sequence->inputs, STEP_COUNT);
-  struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, sequence->outputs);
+  const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, sequence->outputs);
   if (forward_status != 0 || gradient == NULL) {
     return unit_test_report("the second program", 0, known->name);
   }
@@ -336,7 +342,7 @@ static double compute_difference(struct lstm_cell *cell, const struct test_seque
  */
 static int count_wrong_gradients(struct lstm_cell *cell, const struct test_sequence *sequence) {
   int forward_status = lstm_cell_forward(cell, sequence->inputs, sequence->step_count);
-  struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, sequence->outputs);
+  const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, sequence->outputs);
   if (forward_status != 0 || gradient == NULL) {
     return -1;
   }
@@ -518,7 +524,9 @@ static int check_limits(void) {
       double scale = (size > 0.0) ? size : 1.0;
       const double given[] = {first[0] / scale, first[1] / scale, *last / scale};
       const double expected[] = {limited->after[0] / scale, limited->after[1] / scale, limited->after[2] / scale};
-      failures += unit_test_array(limited->name, given, expected, LIMITED_COUNT, 1e-15);
+      char name[NAME_SIZE];
+      (void)snprintf(name, sizeof(name), "%s, in %s", limited->name, (part_count == 1) ? "one part" : "two parts");
+      failures += unit_test_array(name, given, expected, LIMITED_COUNT, 1e-15);
     }
   }
   lstm_cell_destroy(cell);

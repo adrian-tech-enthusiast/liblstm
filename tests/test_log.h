@@ -1,5 +1,11 @@
+/**
+ * @file test_log.h
+ * @brief The messages of the library, kept for a test: a refusal has to log one, with the right reason.
+ */
 #ifndef TEST_LOG_H
 #define TEST_LOG_H
+
+#include <allocator_counter.h>
 
 /**
  * Start to keep the messages that the library logs.
@@ -37,5 +43,21 @@ int test_log_take(void);
  * Stop to keep the messages.
  */
 void test_log_stop(void);
+
+/**
+ * Let each request for memory of a job fail in turn, and check that the library logs one message each
+ * time, no more and no less. It starts to keep the messages, and stops it.
+ *
+ * @param const char *name
+ *   What the job does, for the pass or fail line.
+ * @param allocator_job_function job
+ *   The job. It stops at the first failure, and every request is one of the library.
+ * @param void *context
+ *   What the job gets.
+ *
+ * @return int
+ *   0 when each failure has its message; otherwise 1.
+ */
+int test_log_expect_each_time(const char *name, allocator_job_function job, void *context);
 
 #endif // TEST_LOG_H

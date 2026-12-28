@@ -1,3 +1,9 @@
+/**
+ * @file allocation_unit_tests.c
+ * @brief The tests of missing memory: each request of a training fails once, and a training after the longest
+ *   sequence asks for none.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
@@ -6,7 +12,7 @@
 #include "../src/lstm_cell_parameters.h"
 #include "../src/lstm_model.h"
 #include "allocation_unit_tests.h"
-#include "test_memory.h"
+#include "test_log.h"
 #include "test_sequence.h"
 
 /**
@@ -51,7 +57,7 @@ struct training_job {
  * @return struct lstm_cell*
  *   The cell; otherwise NULL.
  */
-static struct lstm_cell *create_cell(void) {
+static struct lstm_cell* create_cell(void) {
   // The generator needs no memory, so every request is the library's.
   struct test_generator generator = {.seed = 5, .given_count = 0};
   const struct lstm_cell_options options = {.input_size = 2, .states_size = 3, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
@@ -92,7 +98,7 @@ static enum allocator_job_result train_new_cell(void *context) {
  *   The number of failed checks.
  */
 static int check_each_request(struct training_job *job) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct allocator_counter_report report = allocator_counter_fail_each(counter, train_new_cell, job, MOST_ROUNDS);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
@@ -110,7 +116,7 @@ static int check_each_request(struct training_job *job) {
  *   The number of failed checks.
  */
 static int check_failed_training(const struct training_job *job) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct lstm_cell *cell = create_cell();
   struct lstm_cell *untouched = create_cell();
   int is_right = cell != NULL && untouched != NULL;
@@ -124,7 +130,7 @@ static int check_failed_training(const struct training_job *job) {
     allocator_counter_fail_none(counter);
     if (result == NULL) {
       failed_count++;
-      is_right = test_params_are_same(cell->params, untouched->params) != 0 && failed_count < MOST_ROUNDS;
+      is_right = test_params_are_same(cell->params, untouched->params) && failed_count < MOST_ROUNDS;
     }
   }
   lstm_cell_training_result_destroy(result);
@@ -132,7 +138,7 @@ static int check_failed_training(const struct training_job *job) {
   // Now it has been trained once, like the other one.
   if (is_right != 0) {
     result = lstm_cell_train(untouched, job->long_sequence->inputs, job->long_sequence->outputs, LONG_STEPS);
-    is_right = result != NULL && failed_count > 0 && test_params_are_same(cell->params, untouched->params) != 0;
+    is_right = result != NULL && failed_count > 0 && test_params_are_same(cell->params, untouched->params);
     lstm_cell_training_result_destroy(result);
   }
   lstm_cell_destroy(cell);
@@ -175,7 +181,7 @@ static enum allocator_job_result use_cell(void *context) {
  *   The number of failed checks.
  */
 static int check_no_requests(const struct training_job *job) {
-  struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   struct lstm_cell *cell = create_cell();
   int status = (cell == NULL) ? 1 : lstm_cell_forward(cell, job->long_sequence->inputs, LONG_STEPS);
 
@@ -218,7 +224,7 @@ struct model_job {
  * @return struct lstm_model*
  *   The model; otherwise NULL.
  */
-static struct lstm_model *create_model(void) {
+static struct lstm_model* create_model(void) {
   const struct lstm_model_options options = {.input_size = 2, .states_size = 3, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5, .gradient_limit = 0.01};
   struct test_generator generator = {.seed = 5, .given_count = 0};
   return lstm_model_create(&options, test_generator_next, &generator);
@@ -280,7 +286,7 @@ static enum allocator_job_result use_model(void *context) {
  *   The number of failed checks.
  */
 static int check_failed_model_training(const struct model_job *job) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct lstm_model *model = create_model();
   struct lstm_model *untouched = create_model();
   int is_right = model != NULL && untouched != NULL;
@@ -294,12 +300,12 @@ static int check_failed_model_training(const struct model_job *job) {
     allocator_counter_fail_none(counter);
     if (status != 0) {
       failed_count++;
-      is_right = test_params_are_same(model->cell->params, untouched->cell->params) != 0 && failed_count < MOST_ROUNDS;
+      is_right = test_params_are_same(model->cell->params, untouched->cell->params) && failed_count < MOST_ROUNDS;
     }
   }
   if (is_right != 0) {
     status = lstm_model_train(untouched, job->inputs, job->expected, 2, NULL);
-    is_right = status == 0 && failed_count > 0 && test_params_are_same(model->cell->params, untouched->cell->params) != 0;
+    is_right = status == 0 && failed_count > 0 && test_params_are_same(model->cell->params, untouched->cell->params);
   }
   lstm_model_destroy(model);
   lstm_model_destroy(untouched);
@@ -316,7 +322,7 @@ static int check_failed_model_training(const struct model_job *job) {
  *   The number of failed checks.
  */
 static int check_no_model_requests(const struct model_job *job) {
-  struct allocator_counter *counter = test_memory_counter();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   struct lstm_model *model = create_model();
   int status = (model == NULL) ? 1 : lstm_model_train(model, job->inputs, job->expected, 2, NULL);
   size_t calls_before = allocator_counter_calls(counter);
@@ -350,12 +356,12 @@ static int check_model(const struct training_job *job) {
   if (missing_count > 0) {
     failures += unit_test_report("a model without enough memory", 0, "the matrices can be created");
   } else {
-    struct allocator_counter *counter = test_memory_counter();
+    struct allocator_counter *counter = allocator_counter_of_program();
     struct allocator_counter_report report = allocator_counter_fail_each(counter, train_new_model, &model_job, MOST_ROUNDS);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
     failures += unit_test_report("creating, training and asking a model", report.failed_count > 0 && report.wrong_count == 0, name);
-    failures += test_memory_messages("a model says that the memory is missing", use_model, &model_job);
+    failures += test_log_expect_each_time("a model says that the memory is missing", use_model, &model_job);
     failures += check_failed_model_training(&model_job);
     failures += check_no_model_requests(&model_job);
   }
@@ -380,7 +386,7 @@ int run_allocation_unit_tests(void) {
     failures += unit_test_report("missing memory", 0, "the sequences can be created");
   } else {
     failures += check_each_request(&job);
-    failures += test_memory_messages("a cell says that the memory is missing", use_cell, &job);
+    failures += test_log_expect_each_time("a cell says that the memory is missing", use_cell, &job);
     failures += check_failed_training(&job);
     failures += check_no_requests(&job);
     failures += check_model(&job);

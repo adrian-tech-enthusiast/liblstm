@@ -17,7 +17,7 @@
  *   The step, which lstm_internal_cell_step_destroy() frees; otherwise NULL, when the memory is
  *   missing.
  */
-struct lstm_cell_step *lstm_internal_cell_step_create(const struct lstm_cell *cell);
+struct lstm_cell_step* lstm_internal_cell_step_create(const struct lstm_cell *cell);
 
 /**
  * Free a step, also when only a part of it was created.

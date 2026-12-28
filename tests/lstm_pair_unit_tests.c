@@ -1,3 +1,8 @@
+/**
+ * @file lstm_pair_unit_tests.c
+ * @brief The tests of the encoder-decoder: its answers, its gradient, its update, and what it refuses.
+ */
+
 #include <float.h>
 #include <math.h>
 #include <stdio.h>
@@ -10,7 +15,6 @@
 #include "../src/lstm_pair.h"
 #include "lstm_pair_unit_tests.h"
 #include "test_log.h"
-#include "test_memory.h"
 #include "test_sequence.h"
 
 /**
@@ -188,7 +192,7 @@ static struct lstm_model_options get_decoder_options(void) {
  * @return double*
  *   The place; NULL behind the last one.
  */
-static double *find_weight(struct lstm_cell_trainable_params *encoder, struct lstm_cell_trainable_params *decoder, size_t position) {
+static double* find_weight(struct lstm_cell_trainable_params *encoder, struct lstm_cell_trainable_params *decoder, size_t position) {
   size_t first = 0;
   for (int index = 0; index < 2 * LSTM_LIST_COUNT; index++) {
     const struct lstm_cell_trainable_params *params = (index < LSTM_LIST_COUNT) ? encoder : decoder;
@@ -273,7 +277,7 @@ static int failed_draw_count = 0;
  * @return struct lstm_pair*
  *   The pair; otherwise NULL.
  */
-static struct lstm_pair *create_pair(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder) {
+static struct lstm_pair* create_pair(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder) {
   // The generator needs no memory, so every request is the library's.
   struct test_generator generator = {.seed = PAIR_SEED, .given_count = 0};
   struct lstm_pair *pair = lstm_pair_create(encoder, decoder, test_generator_next, &generator);
@@ -355,17 +359,19 @@ static int check_known_values(void) {
   int failures = 0;
 
   // The second round comes after a longer question and a shorter answer.
+  static const char *const answer_names[] = {"the answer of a pair", "the answer of a pair after a training"};
+  static const char *const loss_names[] = {"the loss of a pair", "the loss of a pair in the second round"};
   for (int round = 0; round < 2; round++) {
     struct matrix *answer = lstm_pair_predict(scene.pair, scene.inputs[0], MOST_WRITTEN);
-    failures += unit_test_report("the answer of a pair", answer != NULL && answer->rows == MOST_WRITTEN && answer->columns == CLASS_COUNT, "it has a row for each step");
+    failures += unit_test_report(answer_names[round], answer != NULL && answer->rows == MOST_WRITTEN && answer->columns == CLASS_COUNT, "it has a row for each step");
     if (answer != NULL) {
-      failures += unit_test_array("the answer of a pair", answer->items, greedy_answer, (size_t)MOST_WRITTEN * CLASS_COUNT, TOLERANCE);
+      failures += unit_test_array(answer_names[round], answer->items, greedy_answer, (size_t)MOST_WRITTEN * CLASS_COUNT, TOLERANCE);
     }
     matrix_destroy(answer);
     double loss = 0.0;
     int status = lstm_pair_train(scene.pair, scene.inputs, scene.expected, QUESTION_COUNT, &loss);
-    failures += unit_test_report("the training of a pair", status == 0, "it works");
-    failures += unit_test_value("the loss of a pair", loss, known_loss, TOLERANCE);
+    failures += unit_test_report(loss_names[round], status == 0, "the training works");
+    failures += unit_test_value(loss_names[round], loss, known_loss, TOLERANCE);
     copy_weights(scene.pair, 1, gradients[round]);
   }
   failures += unit_test_identical("the gradient of the same training again", gradients[1], gradients[0], WEIGHT_COUNT);
@@ -497,8 +503,8 @@ static int check_first_weights(void) {
   struct lstm_model *encoder = lstm_model_create(&encoder_options, test_generator_next, &generator);
   struct lstm_model *decoder = lstm_model_create(&decoder_options, test_generator_next, &generator);
   int is_created = pair != NULL && encoder != NULL && decoder != NULL;
-  int is_encoder_same = is_created != 0 && test_params_are_same(pair->encoder->cell->params, encoder->cell->params) != 0;
-  int is_decoder_same = is_created != 0 && test_params_are_same(pair->decoder->cell->params, decoder->cell->params) != 0;
+  int is_encoder_same = is_created != 0 && test_params_are_same(pair->encoder->cell->params, encoder->cell->params);
+  int is_decoder_same = is_created != 0 && test_params_are_same(pair->decoder->cell->params, decoder->cell->params);
   int failures = unit_test_report("the first weights of the encoder", is_encoder_same, "they are drawn first");
   failures += unit_test_report("the first weights of the decoder", is_decoder_same, "they are drawn after the encoder's");
   lstm_pair_destroy(pair);
@@ -528,16 +534,19 @@ static int check_unfit_options(void) {
   lstm_pair_destroy(pair);
 
   // Options that don't fit each other, in both directions.
-  for (int difference = -1; difference <= 1; difference += 2) {
+  static const char *const state_names[] = {"a decoder with fewer states", "a decoder with more states"};
+  static const char *const class_names[] = {"a decoder that reads fewer classes than it gives", "a decoder that reads more classes than it gives"};
+  for (int i = 0; i < 2; i++) {
+    int difference = (i == 0) ? -1 : 1;
     struct lstm_model_options unfit = get_decoder_options();
     unfit.states_size = STATES_SIZE + difference;
     pair = create_pair(&encoder, &unfit);
-    failures += test_log_expect("models with different states", pair == NULL, "The two models of a pair need the same states_size");
+    failures += test_log_expect(state_names[i], pair == NULL, "The two models of a pair need the same states_size");
     lstm_pair_destroy(pair);
     unfit = get_decoder_options();
     unfit.input_size = CLASS_COUNT + difference;
     pair = create_pair(&encoder, &unfit);
-    failures += test_log_expect("a decoder that can't read its classes", pair == NULL, "The decoder of a pair gives classes");
+    failures += test_log_expect(class_names[i], pair == NULL, "The decoder of a pair gives classes");
     lstm_pair_destroy(pair);
   }
   struct lstm_model_options limited = get_encoder_options();
@@ -698,42 +707,42 @@ static int check_refused_arguments(struct pair_scene *scene) {
  */
 static int check_infinite_results(struct pair_scene *scene) {
   const char *const output_reason = "The output of a step isn't a finite number";
-  struct lstm_cell *encoder = scene->pair->encoder->cell;
-  struct lstm_cell *decoder = scene->pair->decoder->cell;
-  double *const biases[] = {encoder->params->layers[LSTM_CELL_OUTPUT].bias->items, decoder->params->layers[LSTM_CELL_OUTPUT].bias->items};
+  struct lstm_cell *const cells[] = {scene->pair->encoder->cell, scene->pair->decoder->cell};
   static const char *const names[] = {"an infinite output of the encoder", "an infinite output of the decoder"};
+  static const char *const prediction_names[] = {"a prediction with an infinite output of the encoder", "a prediction with an infinite output of the decoder"};
   int failures = 0;
   for (int i = 0; i < 2; i++) {
-    double kept = biases[i][0];
-    biases[i][0] = (double)INFINITY;
+    double *bias = cells[i]->params->layers[LSTM_CELL_OUTPUT].bias->items;
+    double kept = bias[0];
+    bias[0] = (double)INFINITY;
     failures += expect_refused_training(scene, names[i], output_reason);
     const struct matrix *prediction = lstm_pair_predict(scene->pair, scene->inputs[0], 2);
-    failures += test_log_expect(names[i], prediction == NULL, output_reason);
-    biases[i][0] = kept;
+    failures += test_log_expect(prediction_names[i], prediction == NULL, output_reason);
+    bias[0] = kept;
   }
 
   // The right class is impossible: its loss is too large for a double.
-  double kept = biases[1][0];
-  biases[1][0] = DBL_MAX;
-  biases[1][1] = -DBL_MAX;
+  struct lstm_layer decoder_output = cells[1]->params->layers[LSTM_CELL_OUTPUT];
+  double *decoder_bias = decoder_output.bias->items;
+  double kept = decoder_bias[0];
+  decoder_bias[0] = DBL_MAX;
+  decoder_bias[1] = -DBL_MAX;
   failures += expect_refused_training(scene, "an infinite loss of a pair", "The loss of a training isn't a finite number");
-  biases[1][0] = kept;
-  biases[1][1] = kept;
+  decoder_bias[0] = kept;
+  decoder_bias[1] = kept;
 
   // A learning rate that makes the weights of one model infinite. The other one doesn't change either.
   // Steep output weights make both gradients larger than 1.
-  struct matrix *output_weights = decoder->params->layers[LSTM_CELL_OUTPUT].weights;
+  struct matrix *output_weights = decoder_output.weights;
   for (int i = 0; i < output_weights->rows * output_weights->columns; i++) {
     output_weights->items[i] *= 1000.0;
   }
-  double *const rates[] = {&encoder->learning_rate, &decoder->learning_rate};
   static const char *const cases[] = {"an infinite weight of the encoder", "an infinite weight of the decoder"};
-  static const char *const reasons[] = {"An update would make a weight that isn't a finite number", "An update would make a weight that isn't a finite number"};
   for (int i = 0; i < 2; i++) {
-    double kept_rate = *rates[i];
-    *rates[i] = DBL_MAX;
-    failures += expect_refused_training(scene, cases[i], reasons[i]);
-    *rates[i] = kept_rate;
+    double kept_rate = cells[i]->learning_rate;
+    cells[i]->learning_rate = DBL_MAX;
+    failures += expect_refused_training(scene, cases[i], "An update would make a weight that isn't a finite number");
+    cells[i]->learning_rate = kept_rate;
   }
   return failures;
 }
@@ -818,13 +827,13 @@ static int check_memory(void) {
     free_scene(&scene);
     return 1;
   }
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct allocator_counter_report report = allocator_counter_fail_each(counter, train_new_pair, &scene, MOST_ROUNDS);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
   int failures = unit_test_report("creating, asking and training a pair", report.failed_count > 0 && report.wrong_count == 0, name);
 
-  failures += test_memory_messages("a pair says that the memory is missing", use_pair, &scene);
+  failures += test_log_expect_each_time("a pair says that the memory is missing", use_pair, &scene);
 
   // Each request of the first training fails in turn, until none does. The weights wait for it.
   double before[WEIGHT_COUNT];

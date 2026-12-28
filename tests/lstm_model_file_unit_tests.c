@@ -1,15 +1,18 @@
 /**
- * For mkdir(), symlink() and unlink(), which are POSIX and not C.
+ * @file lstm_model_file_unit_tests.c
+ * @brief The tests of the file of a model: what comes back, and which files are refused.
+ */
+
+/**
+ * For symlink() and unlink(), which are POSIX and not C.
  */
 #define _POSIX_C_SOURCE 200809L
 
-#include <errno.h>
 #include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 #include <allocator.h>
 #include <filehelper.h>
@@ -20,15 +23,13 @@
 #include "../src/lstm_model.h"
 #include "lstm_model_file_unit_tests.h"
 #include "test_log.h"
-#include "test_memory.h"
 #include "test_sequence.h"
 
 /**
- * The folder of these tests, in the folder in which they run, and the files in it.
+ * The files of these tests, in the folder of its own that each run has.
  */
-#define TEST_FOLDER "build/model-file-test"
-#define TEST_PATH TEST_FOLDER "/model.json"
-#define TEST_SECOND_PATH TEST_FOLDER "/second.json"
+#define TEST_PATH "model.json"
+#define TEST_SECOND_PATH "model-saved-again.json"
 #define TEST_UNFINISHED_PATH TEST_PATH ".unfinished"
 
 /**
@@ -197,7 +198,7 @@ static void write_small_text(char *text, int index, const char *value) {
  * @return struct lstm_model*
  *   What lstm_model_open() gives.
  */
-static struct lstm_model *open_text(const char *text) {
+static struct lstm_model* open_text(const char *text) {
   if (file_put_contents(TEST_PATH, text) != 0) {
     (void)unit_test_report("the file of a model", 0, "the test can write it");
     return NULL;
@@ -238,7 +239,7 @@ static int expect_refused_text(const char *name, const char *text, const char *r
  * @return struct lstm_model*
  *   The model; otherwise NULL.
  */
-static struct lstm_model *create_trained_model(enum lstm_output output, struct matrix *const *input, struct matrix *const *expected) {
+static struct lstm_model* create_trained_model(enum lstm_output output, struct matrix *const *input, struct matrix *const *expected) {
   const struct lstm_model_options options = {.input_size = 2, .states_size = 4, .output_size = 3, .output = output, .learning_rate = 0.1, .gradient_limit = 0.7};
   struct prng *prng = prng_create(90);
   struct lstm_model *model = (prng == NULL) ? NULL : lstm_model_create(&options, test_uniform, prng);
@@ -421,7 +422,7 @@ static int check_extreme_numbers(void) {
   }
   int status = lstm_model_save(model, TEST_PATH);
   struct lstm_model *opened = (status == 0) ? lstm_model_open(TEST_PATH) : NULL;
-  int is_same = opened != NULL && test_params_are_same(opened->cell->params, model->cell->params) != 0;
+  int is_same = opened != NULL && test_params_are_same(opened->cell->params, model->cell->params);
   int failures = unit_test_report("numbers at the ends of the range", is_same, "the weights come back bit for bit");
   is_same = opened != NULL && opened->cell->learning_rate == DBL_TRUE_MIN && opened->gradient_limit == DBL_MAX;
   failures += unit_test_report("numbers at the ends of the range", is_same, "the options too");
@@ -550,8 +551,8 @@ static int check_wrong_values(void) {
   // Other JSON, and no JSON.
   failures += expect_refused_text("an empty file", "", READ_REASON);
   failures += expect_refused_text("a file without JSON", "a model", READ_REASON);
-  failures += expect_refused_text("an empty object", "{}", WHOLE_REASON ": format");
-  failures += expect_refused_text("a list", "[1,1,1]", WHOLE_REASON ": format");
+  failures += expect_refused_text("an empty object as a model", "{}", WHOLE_REASON ": format");
+  failures += expect_refused_text("a list as a model", "[1,1,1]", WHOLE_REASON ": format");
   failures += expect_refused_text("a number", "1", WHOLE_REASON ": format");
   failures += expect_refused_text("null", "null", WHOLE_REASON ": format");
   return failures;
@@ -625,7 +626,7 @@ static int check_refused_files(void) {
   int failures = test_log_expect("saving without a model", status, "Saving a model needs");
   status = lstm_model_save(model, NULL);
   failures += test_log_expect("saving without a path", status, "Saving a model needs");
-  status = lstm_model_save(model, TEST_FOLDER "/nowhere/model.json");
+  status = lstm_model_save(model, "nowhere/model.json");
   failures += test_log_expect("saving in a folder that isn't there", status, "The file of a model can't be written");
 
   // A disk that is full from the first byte on.
@@ -648,10 +649,10 @@ static int check_refused_files(void) {
   model = lstm_model_open(NULL);
   failures += test_log_expect("opening without a path", model == NULL, "Opening a model needs");
   lstm_model_destroy(model);
-  model = lstm_model_open(TEST_FOLDER "/nowhere.json");
+  model = lstm_model_open("nowhere.json");
   failures += test_log_expect("opening a file that isn't there", model == NULL, READ_REASON);
   lstm_model_destroy(model);
-  model = lstm_model_open(TEST_FOLDER);
+  model = lstm_model_open(".");
   failures += test_log_expect("opening a folder", model == NULL, READ_REASON);
   lstm_model_destroy(model);
   return failures;
@@ -689,7 +690,7 @@ static int check_missing_memory(void) {
   if (file_put_contents(TEST_PATH, text) != 0) {
     return unit_test_report("opening and saving without enough memory", 0, "the test can write the file");
   }
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct allocator_counter_report report = allocator_counter_fail_each(counter, open_and_save, NULL, MOST_ROUNDS);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
@@ -698,11 +699,6 @@ static int check_missing_memory(void) {
 
 /** {@inheritdoc} */
 int run_lstm_model_file_unit_tests(void) {
-  (void)mkdir("build", 0755); // It is there already in most cases, as the folder below it.
-  if (mkdir(TEST_FOLDER, 0755) != 0 && errno != EEXIST) {
-    (void)unit_test_report("the file of a model", 0, "the folder of the tests can be made");
-    return EXIT_FAILURE;
-  }
   int failures = check_round_trip(LSTM_OUTPUT_NUMBER, "a model of numbers");
   failures += check_round_trip(LSTM_OUTPUT_YES_NO, "a model of a yes or no");
   failures += check_round_trip(LSTM_OUTPUT_CLASS, "a model of classes");
@@ -719,5 +715,9 @@ int run_lstm_model_file_unit_tests(void) {
   failures += check_wrong_values();
   failures += check_refused_files();
   test_log_stop();
+
+  // A file that stays is found when main() leaves the folder.
+  (void)unlink(TEST_PATH);
+  (void)unlink(TEST_SECOND_PATH);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

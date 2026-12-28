@@ -141,6 +141,6 @@ int lstm_internal_file_save(struct json *object, const char *filepath);
  * @return struct json*
  *   What is in it, which json_destroy() frees; otherwise NULL, and the reason is logged.
  */
-struct json *lstm_internal_file_open(const char *filepath);
+struct json* lstm_internal_file_open(const char *filepath);
 
 #endif // LSTM_FILE_H

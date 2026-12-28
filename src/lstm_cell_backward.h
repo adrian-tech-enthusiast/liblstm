@@ -9,26 +9,6 @@
 #include "../include/lstm.h"
 
 /**
- * Create the workspace of a cell's sizes.
- *
- * @param const struct lstm_cell *cell
- *   The cell, whose sizes are set.
- *
- * @return struct lstm_cell_workspace*
- *   The workspace, which lstm_internal_workspace_destroy() frees; otherwise NULL, when the memory is
- *   missing.
- */
-struct lstm_cell_workspace *lstm_internal_workspace_create(const struct lstm_cell *cell);
-
-/**
- * Free a workspace, also when only a part of it was created.
- *
- * @param struct lstm_cell_workspace *workspace
- *   The workspace, or NULL to do nothing.
- */
-void lstm_internal_workspace_destroy(struct lstm_cell_workspace *workspace);
-
-/**
  * Check the expected outputs of a sequence, and log the reason when they are refused.
  *
  * @param const struct lstm_cell *cell
@@ -84,9 +64,9 @@ double lstm_internal_cell_compare_step(struct lstm_cell *cell, int index, const 
  * @param const struct lstm_cell *next
  *   A cell with as many states whose sequence went on from this one's last states, after this function
  *   ran for it. NULL when nothing went on.
- * @param struct lstm_cell_trainable_params *sum
- *   The sum.
+ * @param const struct lstm_cell_trainable_params *sum
+ *   The sum. The struct itself stays as it is, and only the numbers of its layers are written.
  */
-void lstm_internal_cell_add_gradients(struct lstm_cell *cell, double scale, const struct lstm_cell *next, struct lstm_cell_trainable_params *sum);
+void lstm_internal_cell_add_gradients(struct lstm_cell *cell, double scale, const struct lstm_cell *next, const struct lstm_cell_trainable_params *sum);
 
 #endif // LSTM_CELL_BACKWARD_H

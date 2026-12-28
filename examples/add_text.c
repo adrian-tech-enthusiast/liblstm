@@ -28,9 +28,8 @@
 #define CLASS_COUNT 12
 
 /**
- * The longest question, such as 12+30, and the length of every answer.
+ * The length of every answer, such as " 42".
  */
-#define QUESTION_LENGTH 5
 #define ANSWER_LENGTH 3
 
 /**
@@ -93,7 +92,7 @@ static double draw_number(void *state) {
  * @return struct matrix*
  *   The matrix, which matrix_destroy() frees; otherwise NULL.
  */
-static struct matrix *encode_text(const char *text) {
+static struct matrix* encode_text(const char *text) {
   int length = (int)strlen(text);
   struct matrix *matrix = matrix_create(length, CLASS_COUNT);
   for (int step = 0; matrix != NULL && step < length; step++) {

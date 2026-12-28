@@ -101,7 +101,7 @@ static int add_layers(struct json *object, const struct lstm_cell_trainable_para
 }
 
 /** {@inheritdoc} */
-struct json *lstm_internal_model_file_create_object(const struct lstm_model *model) {
+struct json* lstm_internal_model_file_create_object(const struct lstm_model *model) {
   // A part that is missing counts as a failure when it is added, and so does the object itself.
   struct json *object = json_object();
   int failure_count = add_options(object, model);
@@ -246,7 +246,7 @@ static void free_layers(const struct lstm_layer *layers) {
  * @return struct lstm_model*
  *   The model; otherwise NULL, and the reason is logged.
  */
-static struct lstm_model *create_model(const struct lstm_model_options *options, const struct lstm_layer *layers) {
+static struct lstm_model* create_model(const struct lstm_model_options *options, const struct lstm_layer *layers) {
   struct lstm_model *model = lstm_internal_model_create_zeros(options);
   if (model == NULL) {
     return NULL;
@@ -262,7 +262,7 @@ static struct lstm_model *create_model(const struct lstm_model_options *options,
 }
 
 /** {@inheritdoc} */
-struct lstm_model *lstm_internal_model_file_read_object(const struct lstm_file_part *part) {
+struct lstm_model* lstm_internal_model_file_read_object(const struct lstm_file_part *part) {
   if (lstm_internal_file_check_format(part, FILE_FORMAT, "The file of a model has a format that this version of the library doesn't know.") != 0) {
     return NULL;
   }
@@ -292,7 +292,7 @@ int lstm_model_save(const struct lstm_model *model, const char *filepath) {
 }
 
 /** {@inheritdoc} */
-struct lstm_model *lstm_model_open(const char *filepath) {
+struct lstm_model* lstm_model_open(const char *filepath) {
   if (filepath == NULL) {
     lstm_internal_log_refusal("Opening a model needs the path of a file.");
     return NULL;
