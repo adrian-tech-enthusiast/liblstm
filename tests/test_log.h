@@ -45,8 +45,8 @@ int test_log_take_one(void);
 void test_log_stop(void);
 
 /**
- * Let each request for memory of a job fail in turn, and check that the library logs one message each
- * time, no more and no less. It starts to keep the messages, and stops it.
+ * Let each request for memory of a job fail, alone and with all after it, and check that the library
+ * logs one message each time, no more and no less. It starts to keep the messages, and stops it.
  *
  * @param const char *name
  *   What the job does, for the pass or fail line.
