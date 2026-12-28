@@ -16,6 +16,11 @@
 #define MESSAGE_START "ERROR lstm: "
 
 /**
+ * How a message ends whose text was cut.
+ */
+#define CUT_END " [cut off]\n"
+
+/**
  * More rounds than any job here has requests.
  */
 #define MOST_ROUNDS 5000
@@ -44,16 +49,42 @@ static int is_one_message(const char *messages) {
   return line_end != NULL && line_end[1] == '\0';
 }
 
+/**
+ * Check that a call was refused with one message, and how that begins.
+ *
+ * @param int was_refused
+ *   1 when the call reported the refusal; otherwise 0.
+ * @param const char *messages
+ *   The messages since the last check.
+ * @param const char *reason
+ *   The words with which the message begins.
+ *
+ * @return int
+ *   1 when it was; otherwise 0, and the messages are printed.
+ */
+static int is_refusal(int was_refused, const char *messages, const char *reason) {
+  const char *text = st_text_after(messages, MESSAGE_START);
+  int has_reason = (st_text_after(text, reason) != NULL);
+  if (was_refused == 1 && is_one_message(messages) && has_reason != 0) {
+    return 1;
+  }
+  printf("  refused: %d; the messages: %s\n", was_refused, messages);
+  return 0;
+}
+
 /** {@inheritdoc} */
 int test_log_expect(const char *name, int was_refused, const char *reason) {
   const char *messages = logger_recorder_take(&recorder);
-  const char *text = st_text_after(messages, MESSAGE_START);
-  int has_reason = (st_text_after(text, reason) != NULL);
-  int has_passed = was_refused == 1 && is_one_message(messages) && has_reason != 0;
-  if (has_passed == 0) {
-    printf("  refused: %d; the messages: %s\n", was_refused, messages);
-  }
+  int has_passed = is_refusal(was_refused, messages, reason);
   return unit_test_report("it is refused, and says why", has_passed, name);
+}
+
+/** {@inheritdoc} */
+int test_log_expect_cut(const char *name, int was_refused, const char *reason) {
+  const char *messages = logger_recorder_take(&recorder);
+  int has_passed = is_refusal(was_refused, messages, reason);
+  int is_cut = (strstr(messages, CUT_END) != NULL);
+  return unit_test_report("it is refused, and says that the reason is cut", has_passed != 0 && is_cut != 0, name);
 }
 
 /** {@inheritdoc} */

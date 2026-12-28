@@ -24,8 +24,8 @@
 #define STEP_COUNT 3
 
 /**
- * How many weights and biases that cell has: four gates with 2 x 4 weights and 2 biases, and an output
- * with 2 x 2 weights and 2 biases.
+ * How many weights and biases that cell has: three gates and a candidate with 2 x 4 weights and 2 biases,
+ * and an output with 2 x 2 weights and 2 biases.
  */
 #define PARAMS_COUNT 46
 
@@ -61,9 +61,16 @@
 #define NAME_SIZE 128
 
 /**
- * The numbers of the tables come from a second program, written in Python. It calculates the cell with 60
- * decimal digits, and its gradient with finite differences of the loss only. It has no backward pass, so it
- * can't share a mistake with this library's.
+ * The numbers of the tables come from a second program, written in Python with numbers of 60 decimal digits.
+ * It has no backward pass, so it can't share a mistake with this library's. From the weights, the inputs and
+ * the expected outputs below it calculates:
+ *
+ * - the outputs with the formulas at lstm_cell_forward() in the header, from first states of 0;
+ * - the loss: the mean over the steps with an answer, of (y - e)^2, of -(e * log(y) + (1 - e) * log(1 - y)),
+ *   each as the mean over the outputs, or of the sum of -e * log(y), with the output y and the expected e;
+ * - the gradient by each weight w as (loss(w + h) - loss(w - h)) / 2h, with h = 1e-20.
+ *
+ * Each result is then rounded to a double.
  *
  * These are the weights and biases: w_f, b_f, w_i, b_i, w_c, b_c, w_o, b_o, w_y and b_y.
  */
@@ -510,7 +517,7 @@ static const struct limit_case limit_cases[] = {
 
 /**
  * Check the limit of a gradient alone, with its numbers in one block and with the last one in another
- * part.
+ * cell.
  *
  * @return int
  *   The number of failed checks.
@@ -526,18 +533,18 @@ static int check_limits(void) {
     return unit_test_report("the limit", 0, "the cells can be created");
   }
   int failures = 0;
-  struct lstm_cell_trainable_params *const parts[] = {cell->gradients, other->gradients};
+  struct lstm_cell *const cells[] = {cell, other};
   for (size_t i = 0; i < sizeof(limit_cases) / sizeof(limit_cases[0]); i++) {
     const struct limit_case *limited = &limit_cases[i];
-    for (size_t part_count = 1; part_count <= 2; part_count++) {
+    for (size_t cell_count = 1; cell_count <= 2; cell_count++) {
       lstm_internal_parameters_clear(cell->gradients);
       lstm_internal_parameters_clear(other->gradients);
       double *first = cell->gradients->layers[LSTM_FORGET_GATE].weights->items;
-      double *last = (part_count == 1) ? &first[2] : &other->gradients->layers[LSTM_CELL_OUTPUT].bias->items[0];
+      double *last = (cell_count == 1) ? &first[2] : &other->gradients->layers[LSTM_CELL_OUTPUT].bias->items[0];
       first[0] = limited->before[0];
       first[1] = limited->before[1];
       *last = limited->before[2];
-      lstm_internal_gradient_limit(parts, part_count, limited->limit);
+      lstm_internal_gradient_limit(cells, cell_count, limited->limit);
 
       // Relative to the second number, because some cases are very small.
       double size = fabs(limited->after[1]);
@@ -545,7 +552,7 @@ static int check_limits(void) {
       const double given[] = {first[0] / scale, first[1] / scale, *last / scale};
       const double expected[] = {limited->after[0] / scale, limited->after[1] / scale, limited->after[2] / scale};
       char name[NAME_SIZE];
-      (void)snprintf(name, sizeof(name), "%s, in %s", limited->name, (part_count == 1) ? "one part" : "two parts");
+      (void)snprintf(name, sizeof(name), "%s, in %s", limited->name, (cell_count == 1) ? "one cell" : "two cells");
       failures += unit_test_array(name, given, expected, LIMITED_COUNT, 1e-15);
     }
   }

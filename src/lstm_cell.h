@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell.h
- * @brief What the models ask of a cell's life beyond the public header: a cell without weights, and room
- *   for a sequence.
+ * @brief What the models ask of a cell's life beyond the public header: the rules for its options, a cell
+ *   without weights, and room for a sequence.
  */
 
 #ifndef LSTM_CELL_H
@@ -19,6 +19,17 @@
  *   1 when it is missing; otherwise 0.
  */
 int lstm_internal_cell_is_missing(const struct lstm_cell *cell);
+
+/**
+ * Check the options of a new cell, and log the reason when they are refused.
+ *
+ * @param const struct lstm_cell_options *options
+ *   The options, or NULL, which is refused.
+ *
+ * @return int
+ *   0 when a cell can have them; otherwise 1.
+ */
+int lstm_internal_cell_check_options(const struct lstm_cell_options *options);
 
 /**
  * Create a cell whose weights and biases are zero, for a caller that sets them all.

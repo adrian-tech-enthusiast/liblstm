@@ -7,11 +7,26 @@
 #define LSTM_LOG_H
 
 /**
+ * Room for a message. A detail needs no more room than this, because the message is cut where it is.
+ */
+#define LSTM_MESSAGE_SIZE 512
+
+/**
  * What is wrong with an unknown kind of output, and with a learning rate that isn't allowed. A new cell is
- * refused for them, and so is a call that uses them after the program has changed them.
+ * refused for them, and so is a call that changes them, or uses them after the program has changed them.
  */
 #define LSTM_UNKNOWN_OUTPUT_REASON "The cell's kind of output isn't one of enum lstm_output."
 #define LSTM_LEARNING_RATE_REASON "A cell's learning rate must be a finite number that isn't negative."
+
+/**
+ * What is wrong when the backward pass or a training gives no finite gradient.
+ */
+#define LSTM_GRADIENT_REASON "The gradient isn't finite. An input, an expected output or a weight may be too large."
+
+/**
+ * What is missing for the prediction of a model or a pair.
+ */
+#define LSTM_PREDICTION_MEMORY_REASON "There is no memory for a prediction."
 
 /**
  * Log under the library's name why a call is refused, or why it failed.
@@ -22,7 +37,7 @@
 void lstm_internal_log_refusal(const char *reason);
 
 /**
- * Log the same with a detail behind it.
+ * Log the same with a detail behind it. A message that is too long says that its end is missing.
  *
  * @param const char *beginning
  *   The first words of the message.

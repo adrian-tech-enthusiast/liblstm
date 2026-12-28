@@ -9,22 +9,20 @@
 #include "lstm_log.h"
 
 /**
- * Room for a message with its detail. A detail that is too long loses its end.
+ * Who speaks in each message.
  */
-#define MESSAGE_SIZE 512
+#define LOG_SOURCE "lstm"
 
 /** {@inheritdoc} */
 void lstm_internal_log_refusal(const char *reason) {
-  logger_log(LOGGER_ERROR, "lstm", reason);
+  logger_log(LOGGER_ERROR, LOG_SOURCE, reason);
 }
 
 /** {@inheritdoc} */
 void lstm_internal_log_detail(const char *beginning, const char *detail) {
-  char message[MESSAGE_SIZE];
-
-  // A message without its end still says what is wrong.
-  (void)snprintf(message, sizeof(message), "%s: %s", beginning, detail);
-  lstm_internal_log_refusal(message);
+  char message[LSTM_MESSAGE_SIZE];
+  int length = snprintf(message, sizeof(message), "%s: %s", beginning, detail);
+  logger_log_formatted(LOGGER_ERROR, LOG_SOURCE, message, length);
 }
 
 /** {@inheritdoc} */

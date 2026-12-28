@@ -182,13 +182,13 @@ static int read_layer(const struct lstm_file_part *part, const struct lstm_model
   const struct json *rows = json_find_node(part->object, names.weights, '\0');
   layer->weights = matrix_from_json(rows);
   if (layer->weights == NULL || !has_right_shape(layer->weights, options, index)) {
-    lstm_internal_file_log_member(part, "The file of a model needs a matrix that fits its sizes, with this name", names.weights);
+    lstm_internal_file_log_member(part, "The file needs a matrix that fits the model's sizes, with this name", names.weights);
     return 1;
   }
   const struct json *numbers = json_find_node(part->object, names.bias, '\0');
   layer->bias = vector_from_json(numbers);
   if (layer->bias == NULL || layer->bias->count != layer->weights->rows) {
-    lstm_internal_file_log_member(part, "The file of a model needs a list of numbers that fits its sizes, with this name", names.bias);
+    lstm_internal_file_log_member(part, "The file needs a list of numbers that fits the model's sizes, with this name", names.bias);
     return 1;
   }
   return 0;
@@ -217,7 +217,7 @@ static int read_layers(const struct lstm_file_part *part, const struct lstm_mode
 
   // Every name is there. So when there are no more members, none stands twice and none is unknown.
   if (json_count(part->object) != MEMBER_COUNT) {
-    return lstm_internal_refuse("The file of a model has a member that this version of the library doesn't know, or one twice.");
+    return lstm_internal_refuse("The model in the file has a member that this version of the library doesn't know, or one twice.");
   }
   return 0;
 }
@@ -263,7 +263,7 @@ static struct lstm_model* create_model(const struct lstm_model_options *options,
 
 /** {@inheritdoc} */
 struct lstm_model* lstm_internal_model_file_read_object(const struct lstm_file_part *part) {
-  if (lstm_internal_file_check_format(part, FILE_FORMAT, "The file of a model has a format that this version of the library doesn't know.") != 0) {
+  if (lstm_internal_file_check_format(part, FILE_FORMAT, "The model in the file has a format that this version of the library doesn't know.") != 0) {
     return NULL;
   }
   struct lstm_model_options options = {.input_size = 0, .states_size = 0, .output_size = 0, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.0, .gradient_limit = 0.0};
