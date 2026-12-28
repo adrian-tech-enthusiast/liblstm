@@ -95,7 +95,7 @@ int lstm_internal_file_save(struct json *object, const char *filepath) {
 }
 
 /** {@inheritdoc} */
-struct json *lstm_internal_file_open(const char *filepath) {
+struct json* lstm_internal_file_open(const char *filepath) {
   struct json_error error;
   struct json *file = json_open_with_error(filepath, &error);
   if (file == NULL) {

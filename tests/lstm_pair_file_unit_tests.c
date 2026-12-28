@@ -157,7 +157,7 @@ static const struct wrong_text wrong_texts[] = {
  * @return struct lstm_pair*
  *   What lstm_pair_open() gives.
  */
-static struct lstm_pair *open_text(const char *text) {
+static struct lstm_pair* open_text(const char *text) {
   if (file_put_contents(TEST_PATH, text) != 0) {
     (void)unit_test_report("the file of a pair", 0, "the test can write it");
     return NULL;

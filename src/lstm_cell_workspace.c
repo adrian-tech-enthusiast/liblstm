@@ -9,7 +9,7 @@
 #include "lstm_vectors.h"
 
 /** {@inheritdoc} */
-struct lstm_cell_workspace *lstm_internal_workspace_create(const struct lstm_cell *cell) {
+struct lstm_cell_workspace* lstm_internal_workspace_create(const struct lstm_cell *cell) {
   struct lstm_cell_workspace *workspace = allocator_allocate_zeroed(1, sizeof *workspace);
   if (workspace == NULL) {
     return NULL;

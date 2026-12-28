@@ -192,7 +192,7 @@ static struct lstm_model_options get_decoder_options(void) {
  * @return double*
  *   The place; NULL behind the last one.
  */
-static double *find_weight(struct lstm_cell_trainable_params *encoder, struct lstm_cell_trainable_params *decoder, size_t position) {
+static double* find_weight(struct lstm_cell_trainable_params *encoder, struct lstm_cell_trainable_params *decoder, size_t position) {
   size_t first = 0;
   for (int index = 0; index < 2 * LSTM_LIST_COUNT; index++) {
     const struct lstm_cell_trainable_params *params = (index < LSTM_LIST_COUNT) ? encoder : decoder;
@@ -277,7 +277,7 @@ static int failed_draw_count = 0;
  * @return struct lstm_pair*
  *   The pair; otherwise NULL.
  */
-static struct lstm_pair *create_pair(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder) {
+static struct lstm_pair* create_pair(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder) {
   // The generator needs no memory, so every request is the library's.
   struct test_generator generator = {.seed = PAIR_SEED, .given_count = 0};
   struct lstm_pair *pair = lstm_pair_create(encoder, decoder, test_generator_next, &generator);

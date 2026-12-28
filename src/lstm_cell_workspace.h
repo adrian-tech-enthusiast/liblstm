@@ -73,7 +73,7 @@ struct lstm_cell_workspace {
  *   The workspace, which lstm_internal_workspace_destroy() frees; otherwise NULL, when the memory is
  *   missing.
  */
-struct lstm_cell_workspace *lstm_internal_workspace_create(const struct lstm_cell *cell);
+struct lstm_cell_workspace* lstm_internal_workspace_create(const struct lstm_cell *cell);
 
 /**
  * Free a workspace, also when only a part of it was created.

@@ -198,7 +198,7 @@ static void write_small_text(char *text, int index, const char *value) {
  * @return struct lstm_model*
  *   What lstm_model_open() gives.
  */
-static struct lstm_model *open_text(const char *text) {
+static struct lstm_model* open_text(const char *text) {
   if (file_put_contents(TEST_PATH, text) != 0) {
     (void)unit_test_report("the file of a model", 0, "the test can write it");
     return NULL;
@@ -239,7 +239,7 @@ static int expect_refused_text(const char *name, const char *text, const char *r
  * @return struct lstm_model*
  *   The model; otherwise NULL.
  */
-static struct lstm_model *create_trained_model(enum lstm_output output, struct matrix *const *input, struct matrix *const *expected) {
+static struct lstm_model* create_trained_model(enum lstm_output output, struct matrix *const *input, struct matrix *const *expected) {
   const struct lstm_model_options options = {.input_size = 2, .states_size = 4, .output_size = 3, .output = output, .learning_rate = 0.1, .gradient_limit = 0.7};
   struct prng *prng = prng_create(90);
   struct lstm_model *model = (prng == NULL) ? NULL : lstm_model_create(&options, test_uniform, prng);

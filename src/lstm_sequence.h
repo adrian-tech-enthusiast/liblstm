@@ -70,7 +70,7 @@ int lstm_internal_sequence_find_most_rows(struct matrix *const *matrices, size_t
  * @return const double*
  *   Its first number.
  */
-const double *lstm_internal_sequence_row(const struct matrix *matrix, int row);
+const double* lstm_internal_sequence_row(const struct matrix *matrix, int row);
 
 /**
  * Write one row of a matrix.

@@ -57,7 +57,7 @@ struct training_job {
  * @return struct lstm_cell*
  *   The cell; otherwise NULL.
  */
-static struct lstm_cell *create_cell(void) {
+static struct lstm_cell* create_cell(void) {
   // The generator needs no memory, so every request is the library's.
   struct test_generator generator = {.seed = 5, .given_count = 0};
   const struct lstm_cell_options options = {.input_size = 2, .states_size = 3, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
@@ -181,7 +181,7 @@ static enum allocator_job_result use_cell(void *context) {
  *   The number of failed checks.
  */
 static int check_no_requests(const struct training_job *job) {
-  struct allocator_counter *counter = allocator_counter_of_program();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   struct lstm_cell *cell = create_cell();
   int status = (cell == NULL) ? 1 : lstm_cell_forward(cell, job->long_sequence->inputs, LONG_STEPS);
 
@@ -224,7 +224,7 @@ struct model_job {
  * @return struct lstm_model*
  *   The model; otherwise NULL.
  */
-static struct lstm_model *create_model(void) {
+static struct lstm_model* create_model(void) {
   const struct lstm_model_options options = {.input_size = 2, .states_size = 3, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5, .gradient_limit = 0.01};
   struct test_generator generator = {.seed = 5, .given_count = 0};
   return lstm_model_create(&options, test_generator_next, &generator);
@@ -322,7 +322,7 @@ static int check_failed_model_training(const struct model_job *job) {
  *   The number of failed checks.
  */
 static int check_no_model_requests(const struct model_job *job) {
-  struct allocator_counter *counter = allocator_counter_of_program();
+  const struct allocator_counter *counter = allocator_counter_of_program();
   struct lstm_model *model = create_model();
   int status = (model == NULL) ? 1 : lstm_model_train(model, job->inputs, job->expected, 2, NULL);
   size_t calls_before = allocator_counter_calls(counter);

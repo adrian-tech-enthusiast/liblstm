@@ -55,7 +55,7 @@ int lstm_pair_save(const struct lstm_pair *pair, const char *filepath) {
  * @return struct lstm_pair*
  *   The pair; otherwise NULL, and the reason is logged.
  */
-static struct lstm_pair *read_models(const struct lstm_file_part *encoder_part, const struct lstm_file_part *decoder_part) {
+static struct lstm_pair* read_models(const struct lstm_file_part *encoder_part, const struct lstm_file_part *decoder_part) {
   struct lstm_model *encoder = lstm_internal_model_file_read_object(encoder_part);
   if (encoder == NULL) {
     return NULL;
@@ -86,7 +86,7 @@ static struct lstm_pair *read_models(const struct lstm_file_part *encoder_part, 
  * @return struct lstm_pair*
  *   The pair; otherwise NULL, and the reason is logged.
  */
-static struct lstm_pair *read_pair(const struct json *file) {
+static struct lstm_pair* read_pair(const struct json *file) {
   if (!lstm_internal_file_is_pair(file)) {
     lstm_internal_log_refusal("The file doesn't hold an encoder-decoder. If it holds one model, lstm_model_open() opens it.");
     return NULL;
@@ -111,7 +111,7 @@ static struct lstm_pair *read_pair(const struct json *file) {
 }
 
 /** {@inheritdoc} */
-struct lstm_pair *lstm_pair_open(const char *filepath) {
+struct lstm_pair* lstm_pair_open(const char *filepath) {
   if (filepath == NULL) {
     lstm_internal_log_refusal("Opening a pair needs the path of a file.");
     return NULL;

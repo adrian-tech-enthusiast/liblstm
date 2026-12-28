@@ -32,7 +32,7 @@ static int create_step_vectors(const struct lstm_cell *cell, struct lstm_cell_st
 }
 
 /** {@inheritdoc} */
-struct lstm_cell_step *lstm_internal_cell_step_create(const struct lstm_cell *cell) {
+struct lstm_cell_step* lstm_internal_cell_step_create(const struct lstm_cell *cell) {
   struct lstm_cell_step *step = allocator_allocate_zeroed(1, sizeof *step);
   if (step == NULL) {
     return NULL;

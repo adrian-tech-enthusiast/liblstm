@@ -52,7 +52,7 @@ struct test_sequence {
  * @return struct test_sequence*
  *   The sequence, which test_sequence_destroy() frees; otherwise NULL.
  */
-struct test_sequence *test_sequence_create(const struct lstm_cell *cell, int step_count, int first_answer, struct prng *prng);
+struct test_sequence* test_sequence_create(const struct lstm_cell *cell, int step_count, int first_answer, struct prng *prng);
 
 /**
  * Create a sequence from tables.
@@ -71,7 +71,7 @@ struct test_sequence *test_sequence_create(const struct lstm_cell *cell, int ste
  * @return struct test_sequence*
  *   The sequence, which test_sequence_destroy() frees; otherwise NULL.
  */
-struct test_sequence *test_sequence_from_tables(const struct lstm_cell *cell, int step_count, int first_answer, const double *inputs, const double *outputs);
+struct test_sequence* test_sequence_from_tables(const struct lstm_cell *cell, int step_count, int first_answer, const double *inputs, const double *outputs);
 
 /**
  * Put the vectors of some steps into a matrix, a row for each.
@@ -86,7 +86,7 @@ struct test_sequence *test_sequence_from_tables(const struct lstm_cell *cell, in
  * @return struct matrix*
  *   The matrix, which matrix_destroy() frees; otherwise NULL.
  */
-struct matrix *test_matrix_from_vectors(struct vector *const *rows, int first, int end);
+struct matrix* test_matrix_from_vectors(struct vector *const *rows, int first, int end);
 
 /**
  * Free a sequence.

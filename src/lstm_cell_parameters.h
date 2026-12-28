@@ -44,7 +44,7 @@ struct lstm_number_list {
  *   The parameters, which lstm_internal_parameters_destroy() frees; otherwise NULL, when the memory is
  *   missing.
  */
-struct lstm_cell_trainable_params *lstm_internal_parameters_create(const struct lstm_cell *cell);
+struct lstm_cell_trainable_params* lstm_internal_parameters_create(const struct lstm_cell *cell);
 
 /**
  * Free parameters, also when only a part of them was created.
@@ -109,9 +109,9 @@ int lstm_internal_parameters_are_finite(const struct lstm_cell_trainable_params 
 /**
  * Set every number to zero.
  *
- * @param struct lstm_cell_trainable_params *parameters
- *   The parameters.
+ * @param const struct lstm_cell_trainable_params *parameters
+ *   The parameters. The struct itself stays as it is, and only the numbers of its layers are written.
  */
-void lstm_internal_parameters_clear(struct lstm_cell_trainable_params *parameters);
+void lstm_internal_parameters_clear(const struct lstm_cell_trainable_params *parameters);
 
 #endif // LSTM_CELL_PARAMETERS_H

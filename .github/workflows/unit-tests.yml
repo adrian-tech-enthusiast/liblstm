@@ -14,7 +14,7 @@ permissions:
 jobs:
   checks:
     name: Checks
-    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@9b54c5fe61fef1f69119f60550c14a81fe2696e1  # v1.15.0
+    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@20c2120e15349db70be6b44876e795ddde2a4bb9  # v1.19.0
 
   # The shared checks don't know the folder examples/.
   examples:

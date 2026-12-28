@@ -39,7 +39,7 @@ int lstm_internal_cell_is_missing(const struct lstm_cell *cell);
  * @return struct lstm_cell*
  *   The cell, which lstm_cell_destroy() frees; otherwise NULL, as lstm_cell_create().
  */
-struct lstm_cell *lstm_internal_cell_create_zeros(const struct lstm_cell_options *options);
+struct lstm_cell* lstm_internal_cell_create_zeros(const struct lstm_cell_options *options);
 
 /**
  * Make room for a sequence: create the steps that are missing.

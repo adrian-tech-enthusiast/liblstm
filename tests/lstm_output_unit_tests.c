@@ -134,7 +134,7 @@ static const struct loss_case loss_cases[] = {
  * @return struct lstm_cell*
  *   The cell; otherwise NULL.
  */
-static struct lstm_cell *create_known_cell(enum lstm_output kind, int count, const double *raw) {
+static struct lstm_cell* create_known_cell(enum lstm_output kind, int count, const double *raw) {
   struct prng *prng = prng_create(3);
   const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = count, .output = kind, .learning_rate = 0.0};
   struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);

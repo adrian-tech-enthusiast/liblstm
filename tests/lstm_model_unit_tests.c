@@ -162,7 +162,7 @@ static struct lstm_model_options get_options(void) {
  * @return struct lstm_model*
  *   The model; otherwise NULL.
  */
-static struct lstm_model *create_model(const struct lstm_model_options *options) {
+static struct lstm_model* create_model(const struct lstm_model_options *options) {
   struct prng *prng = prng_create(WEIGHT_SEED);
   if (prng == NULL) {
     return NULL;
@@ -181,7 +181,7 @@ static struct lstm_model *create_model(const struct lstm_model_options *options)
  * @return struct lstm_cell*
  *   The cell; otherwise NULL.
  */
-static struct lstm_cell *create_cell(enum lstm_output output) {
+static struct lstm_cell* create_cell(enum lstm_output output) {
   struct prng *prng = prng_create(WEIGHT_SEED);
   if (prng == NULL) {
     return NULL;

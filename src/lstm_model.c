@@ -34,7 +34,7 @@ static int check_options(const struct lstm_model_options *options) {
 }
 
 /** {@inheritdoc} */
-struct lstm_model *lstm_internal_model_create_zeros(const struct lstm_model_options *options) {
+struct lstm_model* lstm_internal_model_create_zeros(const struct lstm_model_options *options) {
   if (check_options(options) != 0) {
     return NULL;
   }
@@ -62,7 +62,7 @@ struct lstm_model *lstm_internal_model_create_zeros(const struct lstm_model_opti
 }
 
 /** {@inheritdoc} */
-struct lstm_model *lstm_model_create(const struct lstm_model_options *options, vector_uniform_function uniform, void *state) {
+struct lstm_model* lstm_model_create(const struct lstm_model_options *options, vector_uniform_function uniform, void *state) {
   if (uniform == NULL) {
     lstm_internal_log_refusal("A new model needs a generator for its weights.");
     return NULL;
@@ -211,7 +211,7 @@ int lstm_model_train(struct lstm_model *model, struct matrix *const *inputs, str
 }
 
 /** {@inheritdoc} */
-struct matrix *lstm_model_predict(struct lstm_model *model, const struct matrix *input) {
+struct matrix* lstm_model_predict(struct lstm_model *model, const struct matrix *input) {
   if (model == NULL) {
     lstm_internal_log_refusal("There is no model to predict with.");
     return NULL;

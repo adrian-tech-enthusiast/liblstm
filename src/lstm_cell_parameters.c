@@ -30,7 +30,7 @@ int lstm_internal_parameters_are_complete(const struct lstm_cell_trainable_param
 }
 
 /** {@inheritdoc} */
-struct lstm_cell_trainable_params *lstm_internal_parameters_create(const struct lstm_cell *cell) {
+struct lstm_cell_trainable_params* lstm_internal_parameters_create(const struct lstm_cell *cell) {
   struct lstm_cell_trainable_params *parameters = allocator_allocate(1, sizeof *parameters);
   if (parameters == NULL) {
     return NULL;
@@ -129,7 +129,7 @@ int lstm_internal_parameters_are_finite(const struct lstm_cell_trainable_params 
 }
 
 /** {@inheritdoc} */
-void lstm_internal_parameters_clear(struct lstm_cell_trainable_params *parameters) {
+void lstm_internal_parameters_clear(const struct lstm_cell_trainable_params *parameters) {
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
     struct lstm_number_list list = lstm_internal_parameters_list(parameters, index);
     for (size_t i = 0; i < list.count; i++) {
