@@ -1,14 +1,12 @@
 /**
- * For mkdir(), which is POSIX and not C.
+ * @file lstm_pair_file_unit_tests.c
+ * @brief The tests of the file of an encoder-decoder: what comes back, and which files are refused.
  */
-#define _POSIX_C_SOURCE 200809L
 
-#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <allocator.h>
 #include <filehelper.h>
 #include <prng.h>
@@ -18,15 +16,13 @@
 #include "../src/lstm_pair.h"
 #include "lstm_pair_file_unit_tests.h"
 #include "test_log.h"
-#include "test_memory.h"
 #include "test_sequence.h"
 
 /**
- * The folder of these tests, in the folder in which they run, and the files in it.
+ * The files of these tests, in the folder of its own that each run has.
  */
-#define TEST_FOLDER "build/pair-file-test"
-#define TEST_PATH TEST_FOLDER "/pair.json"
-#define TEST_SECOND_PATH TEST_FOLDER "/second.json"
+#define TEST_PATH "pair.json"
+#define TEST_SECOND_PATH "pair-saved-again.json"
 
 /**
  * More rounds than any job here has requests for memory.
@@ -124,8 +120,8 @@ struct wrong_text {
  */
 static const struct wrong_text wrong_texts[] = {
   {"the file of one model", NULL, ENCODER_TEXT, KIND_REASON},
-  {"an empty object", NULL, "{}", KIND_REASON},
-  {"a list", NULL, "[1]", KIND_REASON},
+  {"an empty object as a pair", NULL, "{}", KIND_REASON},
+  {"a list as a pair", NULL, "[1]", KIND_REASON},
   {"no kind", "\"kind\":\"encoder-decoder\",", "", KIND_REASON},
   {"another kind", "\"encoder-decoder\"", "\"encoder\"", KIND_REASON},
   {"a kind that is a number", "\"encoder-decoder\"", "1", KIND_REASON},
@@ -146,10 +142,10 @@ static const struct wrong_text wrong_texts[] = {
   {"a decoder with a wrong matrix", "\"w_f\":[[0,0,0]]", "\"w_f\":[[0,0]]", MATRIX_REASON ": decoder.w_f"},
   {"a decoder with a wrong bias", "\"b_y\":[0,0.125]", "\"b_y\":[0]", LIST_REASON ": decoder.b_y"},
   {"an encoder with a negative learning rate", "\"learning_rate\":0.5", "\"learning_rate\":-1", "A cell's learning rate must be"},
-  {"models with different states", ENCODER_TEXT, TWO_STATES_ENCODER_TEXT, "The two models of a pair need the same states_size"},
+  {"a file whose models have different states", ENCODER_TEXT, TWO_STATES_ENCODER_TEXT, "The two models of a pair need the same states_size"},
   {"models with different limits", "\"learning_rate\":0.25,\"gradient_limit\":0", "\"learning_rate\":0.25,\"gradient_limit\":1", "The two models of a pair need the same gradient_limit"},
   {"a decoder without classes", "\"output\":2", "\"output\":0", DECODER_REASON},
-  {"a decoder that can't read its classes", DECODER_TEXT, ONE_INPUT_DECODER_TEXT, DECODER_REASON},
+  {"a file whose decoder can't read its classes", DECODER_TEXT, ONE_INPUT_DECODER_TEXT, DECODER_REASON},
 };
 
 /**
@@ -352,16 +348,17 @@ static int check_refused_files(void) {
   int failures = test_log_expect("saving without a pair", status, "Saving a pair needs");
   status = lstm_pair_save(pair, NULL);
   failures += test_log_expect("saving a pair without a path", status, "Saving a pair needs");
-  status = lstm_pair_save(pair, TEST_FOLDER "/nowhere/pair.json");
+  status = lstm_pair_save(pair, "nowhere/pair.json");
   failures += test_log_expect("saving a pair in a folder that isn't there", status, "The file of a model can't be written");
 
   // A number that JSON can't write, in either model.
+  static const char *const wrong_models[] = {"saving a pair whose encoder has a weight that isn't a number", "saving a pair whose decoder has one"};
   double *const weights[] = {pair->encoder->cell->params->layers[LSTM_CELL_OUTPUT].bias->items, pair->decoder->cell->params->layers[LSTM_CELL_OUTPUT].bias->items};
   for (int i = 0; i < 2; i++) {
     double kept = weights[i][0];
     weights[i][0] = (double)NAN;
     status = lstm_pair_save(pair, TEST_PATH);
-    failures += test_log_expect("saving a pair with a weight that isn't a number", status, "A model can't be written");
+    failures += test_log_expect(wrong_models[i], status, "A model can't be written");
     weights[i][0] = kept;
   }
   char *text = file_get_contents(TEST_PATH);
@@ -373,7 +370,7 @@ static int check_refused_files(void) {
   pair = lstm_pair_open(NULL);
   failures += test_log_expect("opening a pair without a path", pair == NULL, "Opening a pair needs");
   lstm_pair_destroy(pair);
-  pair = lstm_pair_open(TEST_FOLDER "/nowhere.json");
+  pair = lstm_pair_open("nowhere.json");
   failures += test_log_expect("opening a pair that isn't there", pair == NULL, "The file of a model can't be read");
   lstm_pair_destroy(pair);
   return failures;
@@ -409,22 +406,17 @@ static int check_missing_memory(void) {
   if (file_put_contents(TEST_PATH, small_pair) != 0) {
     return unit_test_report("a pair's file without enough memory", 0, "the test can write the file");
   }
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   struct allocator_counter_report report = allocator_counter_fail_each(counter, open_and_save, NULL, MOST_ROUNDS);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%zu requests failed in turn; wrong: %zu, the first one: %zu", report.failed_count, report.wrong_count, report.first_wrong);
   int failures = unit_test_report("opening and saving a pair", report.failed_count > 0 && report.wrong_count == 0, name);
-  failures += test_memory_messages("the file of a pair says that the memory is missing", open_and_save, NULL);
+  failures += test_log_expect_each_time("the file of a pair says that the memory is missing", open_and_save, NULL);
   return failures;
 }
 
 /** {@inheritdoc} */
 int run_lstm_pair_file_unit_tests(void) {
-  (void)mkdir("build", 0755); // It is there already in most cases, as the folder below it.
-  if (mkdir(TEST_FOLDER, 0755) != 0 && errno != EEXIST) {
-    (void)unit_test_report("the file of a pair", 0, "the folder of the tests can be made");
-    return EXIT_FAILURE;
-  }
   int failures = check_known_file();
   failures += check_round_trip();
   failures += check_missing_memory();
@@ -435,5 +427,9 @@ int run_lstm_pair_file_unit_tests(void) {
   failures += check_cut_files();
   failures += check_refused_files();
   test_log_stop();
+
+  // A file that stays is found when main() leaves the folder.
+  (void)remove(TEST_PATH);
+  (void)remove(TEST_SECOND_PATH);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

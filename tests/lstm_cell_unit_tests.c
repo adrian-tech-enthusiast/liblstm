@@ -1,3 +1,8 @@
+/**
+ * @file lstm_cell_unit_tests.c
+ * @brief The tests of the cell: its first weights, its passes, its update, and what it refuses.
+ */
+
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -9,7 +14,6 @@
 #include "../src/lstm_cell_parameters.h"
 #include "lstm_cell_unit_tests.h"
 #include "test_log.h"
-#include "test_memory.h"
 #include "test_sequence.h"
 
 /**
@@ -23,7 +27,7 @@
 #define NAME_SIZE 64
 
 /**
- * A generator that gives 0, 1/4, 1/2 and 3/4, and then begins again.
+ * Give 0, 1/4, 1/2 and 3/4, and then begin again: a generator.
  *
  * @param void *state
  *   How many numbers it gave, an int.
@@ -54,8 +58,8 @@ static int check_starting_weights(void) {
   if (cell == NULL) {
     return unit_test_report("the starting weights", 0, "the cell can be created");
   }
-  const double gate = 1.0954451150103322;
-  const double output = 1.4142135623730951;
+  double gate = 1.0954451150103322;
+  double output = 1.4142135623730951;
   const double expected_f[] = {-gate, -gate / 2.0, 0.0, gate / 2.0, -gate, -gate / 2.0};
   const double expected_i[] = {0.0, gate / 2.0, -gate, -gate / 2.0, 0.0, gate / 2.0};
   const double expected_y[] = {-output, -output / 2.0};
@@ -78,7 +82,7 @@ static int check_starting_weights(void) {
 }
 
 /**
- * A generator that gives 0, 1/32, 2/32 and so on, up to 31/32.
+ * Give 0, 1/32, 2/32 and so on, up to 31/32: a generator.
  *
  * @param void *state
  *   How many numbers it gave, an int.
@@ -211,8 +215,8 @@ static int check_same_seed(void) {
       is_created = 0;
     }
   }
-  int is_same = is_created != 0 && test_params_are_same(cells[0]->params, cells[1]->params) != 0;
-  int is_other = is_created != 0 && test_params_are_same(cells[0]->params, cells[2]->params) == 0;
+  int is_same = is_created != 0 && test_params_are_same(cells[0]->params, cells[1]->params);
+  int is_other = is_created != 0 && !test_params_are_same(cells[0]->params, cells[2]->params);
   for (size_t i = 0; i < sizeof(seeds) / sizeof(seeds[0]); i++) {
     lstm_cell_destroy(cells[i]);
   }
@@ -286,7 +290,7 @@ static int check_refused_cells(void) {
 
   // The largest sum that fits is no reason to refuse. Every request after the first one fails, so the
   // cell never gets that much memory.
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   allocator_counter_fail_from(counter, 2);
   const struct lstm_cell_options largest_options = {.input_size = INT_MAX - 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
   struct lstm_cell *largest = lstm_internal_cell_create_zeros(&largest_options);
@@ -641,6 +645,7 @@ static int check_empty_structs(void) {
  */
 static int check_forgotten_sequence(void) {
   static const char *const names[] = {"a sequence without inputs", "without a step", "with a missing input", "with an input of another length", "with an input that isn't a number", "of an unknown kind of output"};
+  static const char *const backward_names[] = {"the backward pass after a sequence without inputs", "after one without a step", "after one with a missing input", "after one with an input of another length", "after one with an input that isn't a number", "after one of an unknown kind of output"};
   static const char *const reasons[] = {"A sequence needs inputs", "A sequence needs inputs", "Each step needs a vector", "Each step needs a vector", "An input isn't a finite number", "The cell's kind of output"};
   struct test_generator generator = {.seed = 44, .given_count = 0};
   const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
@@ -664,7 +669,7 @@ static int check_forgotten_sequence(void) {
     failures += test_log_expect(names[i], right_status == 0 && wrong_status == 1, reasons[i]);
     cell->output_kind = LSTM_OUTPUT_NUMBER;
     const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, inputs);
-    failures += test_log_expect("the backward pass after it", gradient == NULL && cell->step_count == 0, "The backward pass needs");
+    failures += test_log_expect(backward_names[i], gradient == NULL && cell->step_count == 0, "The backward pass needs");
   }
   lstm_cell_destroy(cell);
   vector_destroy(input);
@@ -841,7 +846,7 @@ static int check_other_sizes(void) {
   }
 
   // The parameters of a cell of the same sizes can be a gradient.
-  int is_same = failures == 0 && test_params_are_same(cell->params, untouched->params) != 0;
+  int is_same = failures == 0 && test_params_are_same(cell->params, untouched->params);
   int status = (is_same != 0) ? lstm_cell_update_trainable_params(cell, untouched->params) : 1;
   failures += unit_test_report("the gradient of another cell", status == 0, "it is taken when the sizes are the same, and no refusal changed a weight");
   lstm_cell_destroy(cell);
@@ -871,7 +876,7 @@ static int check_reused_steps(void) {
     struct test_sequence *sequence = test_sequence_create(small, step_counts[i], first_answers[i], prng);
     struct lstm_cell_training_result *first = lstm_cell_train(small, sequence->inputs, sequence->outputs, step_counts[i]);
     struct lstm_cell_training_result *second = lstm_cell_train(large, sequence->inputs, sequence->outputs, step_counts[i]);
-    is_right = first != NULL && second != NULL && test_params_are_same(small->params, large->params) != 0;
+    is_right = first != NULL && second != NULL && test_params_are_same(small->params, large->params);
     lstm_cell_training_result_destroy(first);
     lstm_cell_training_result_destroy(second);
     test_sequence_destroy(sequence);
@@ -923,9 +928,9 @@ static int check_first_states(void) {
   lstm_cell_destroy(cell);
   int failures = unit_test_report("the first states", status == 0 && with_memory != without_memory, "the sequence starts from them");
   int is_same = unit_test_is_same_number(after_reset, without_memory);
-  failures += unit_test_report("a reset", status == 0 && is_same == 1, "makes them zero");
+  failures += unit_test_report("a reset", status == 0 && is_same != 0, "makes them zero");
   is_same = unit_test_is_same_number(in_training, without_memory);
-  failures += unit_test_report("a training", is_trained != 0 && is_same == 1, "makes them zero");
+  failures += unit_test_report("a training", is_trained != 0 && is_same != 0, "makes them zero");
   return failures;
 }
 

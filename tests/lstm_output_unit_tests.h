@@ -1,3 +1,7 @@
+/**
+ * @file lstm_output_unit_tests.h
+ * @brief The tests of the three kinds of output: their loss, their gradient and their accuracy.
+ */
 #ifndef LSTM_OUTPUT_UNIT_TESTS_H
 #define LSTM_OUTPUT_UNIT_TESTS_H
 

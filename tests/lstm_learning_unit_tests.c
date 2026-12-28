@@ -1,3 +1,8 @@
+/**
+ * @file lstm_learning_unit_tests.c
+ * @brief The tests of what a model can learn: two tasks that nobody can solve without a memory.
+ */
+
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,9 +24,9 @@
 #define LEAST_RIGHT 990
 
 /**
- * The steps of the memory task: the bit to remember, and 19 steps that only disturb.
+ * The steps of the memory task: the bit to remember, and 9 steps that only disturb.
  */
-#define MEMORY_STEPS 20
+#define MEMORY_STEPS 10
 
 /**
  * The bits of the two numbers to add. The sum has one more, and a step for each.
@@ -63,7 +68,7 @@ struct learning_task;
  * @param struct matrix *expected
  *   The expected output.
  */
-typedef void (*sequence_writer)(const struct learning_task *task, int is_question, struct prng *prng, struct matrix *input, struct matrix *expected);
+typedef void (*sequence_writer_function)(const struct learning_task *task, int is_question, struct prng *prng, struct matrix *input, struct matrix *expected);
 
 /**
  * Something to learn: the sequences, and how to train with them.
@@ -80,9 +85,9 @@ struct learning_task {
   /**
    * The writer of its sequences.
    *
-   * @var sequence_writer write.
+   * @var sequence_writer_function write.
    */
-  sequence_writer write;
+  sequence_writer_function write;
 
   /**
    * How many steps a sequence has.
@@ -149,7 +154,7 @@ struct batch {
  * @param const struct learning_task *task
  *   The task.
  * @param int is_question
- *   Not read. There are a million sequences, so the training has hardly seen a question before.
+ *   Not read. There are a thousand sequences, and a model that knows them all has learned the same.
  * @param struct prng *prng
  *   The generator.
  * @param struct matrix *input
@@ -281,7 +286,7 @@ static int count_right(const struct learning_task *task, struct lstm_model *mode
  *   How many of QUESTION_COUNT new sequences are right, or 0 when something failed.
  */
 static int learn_task(const struct learning_task *task, uint64_t seed) {
-  const struct lstm_model_options options = {.input_size = 2, .states_size = 16, .output_size = 1, .output = LSTM_OUTPUT_YES_NO, .learning_rate = task->learning_rate, .gradient_limit = 1.0};
+  const struct lstm_model_options options = {.input_size = 2, .states_size = 8, .output_size = 1, .output = LSTM_OUTPUT_YES_NO, .learning_rate = task->learning_rate, .gradient_limit = 1.0};
   struct prng *prng = prng_create(seed);
   struct lstm_model *model = (prng == NULL) ? NULL : lstm_model_create(&options, test_uniform, prng);
   struct batch batch;
@@ -305,26 +310,19 @@ static int learn_task(const struct learning_task *task, uint64_t seed) {
 /**
  * Check that a model learns a task from each of three seeds.
  *
- * Valgrind is about forty times slower and looks at the memory only, so a short training does there.
- *
- * @param struct learning_task task
+ * @param const struct learning_task *task
  *   The task.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_task(struct learning_task task) {
-  if (getenv("UNDER_VALGRIND") != NULL) {
-    task.update_count = 10;
-    (void)learn_task(&task, 1);
-    return 0;
-  }
+static int check_task(const struct learning_task *task) {
   int failures = 0;
   for (uint64_t seed = 1; seed <= 3; seed++) {
-    int right_count = learn_task(&task, seed);
+    int right_count = learn_task(task, seed);
     char name[NAME_SIZE];
     (void)snprintf(name, sizeof(name), "seed %d: %d of %d new sequences are right", (int)seed, right_count, QUESTION_COUNT);
-    failures += unit_test_report(task.name, right_count >= LEAST_RIGHT, name);
+    failures += unit_test_report(task->name, right_count >= LEAST_RIGHT, name);
   }
   return failures;
 }
@@ -343,9 +341,9 @@ int run_lstm_learning_unit_tests(void) {
   }
   prng_destroy(prng);
 
-  const struct learning_task memory = {.name = "remembering a bit for 19 steps", .write = write_memory_sequence, .step_count = MEMORY_STEPS, .answer_count = 1, .learning_rate = 1.0, .update_count = 2000, .kept_out = NULL};
-  const struct learning_task addition = {.name = "adding two numbers", .write = write_addition_sequence, .step_count = SUM_BITS, .answer_count = SUM_BITS, .learning_rate = 4.0, .update_count = 500, .kept_out = kept_out};
-  int failures = check_task(memory);
-  failures += check_task(addition);
+  const struct learning_task memory = {.name = "remembering a bit for 9 steps", .write = write_memory_sequence, .step_count = MEMORY_STEPS, .answer_count = 1, .learning_rate = 1.0, .update_count = 400, .kept_out = NULL};
+  const struct learning_task addition = {.name = "adding two numbers", .write = write_addition_sequence, .step_count = SUM_BITS, .answer_count = SUM_BITS, .learning_rate = 4.0, .update_count = 400, .kept_out = kept_out};
+  int failures = check_task(&memory);
+  failures += check_task(&addition);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

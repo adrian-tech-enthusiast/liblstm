@@ -1,3 +1,7 @@
+/**
+ * @file lstm_pair_file_unit_tests.h
+ * @brief The tests of the file of an encoder-decoder: what comes back, and which files are refused.
+ */
 #ifndef LSTM_PAIR_FILE_UNIT_TESTS_H
 #define LSTM_PAIR_FILE_UNIT_TESTS_H
 

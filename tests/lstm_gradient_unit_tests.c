@@ -1,3 +1,9 @@
+/**
+ * @file lstm_gradient_unit_tests.c
+ * @brief The tests of the gradient: against numbers that are known, against small differences of the loss, and
+ *   at its limit.
+ */
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -518,7 +524,9 @@ static int check_limits(void) {
       double scale = (size > 0.0) ? size : 1.0;
       const double given[] = {first[0] / scale, first[1] / scale, *last / scale};
       const double expected[] = {limited->after[0] / scale, limited->after[1] / scale, limited->after[2] / scale};
-      failures += unit_test_array(limited->name, given, expected, LIMITED_COUNT, 1e-15);
+      char name[NAME_SIZE];
+      (void)snprintf(name, sizeof(name), "%s, in %s", limited->name, (part_count == 1) ? "one part" : "two parts");
+      failures += unit_test_array(name, given, expected, LIMITED_COUNT, 1e-15);
     }
   }
   lstm_cell_destroy(cell);

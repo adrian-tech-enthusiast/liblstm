@@ -1,3 +1,8 @@
+/**
+ * @file test_sequence.c
+ * @brief What several test files need: cells, sequences and weights that are easy to compare.
+ */
+
 #include <string.h>
 #include <allocator.h>
 #include "../src/lstm_cell_parameters.h"

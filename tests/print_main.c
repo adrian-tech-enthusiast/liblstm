@@ -1,9 +1,14 @@
+/**
+ * @file print_main.c
+ * @brief The program that prints a cell and a result, for the comparison with tests/expected/print.txt.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/lstm.h"
 
 /**
- * A generator that gives 0, 1/4, 1/2 and 3/4, and then begins again.
+ * Give 0, 1/4, 1/2 and 3/4, and then begin again: a generator.
  *
  * @param void *state
  *   How many numbers it gave, an int.

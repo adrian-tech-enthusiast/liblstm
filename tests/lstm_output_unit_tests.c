@@ -1,3 +1,8 @@
+/**
+ * @file lstm_output_unit_tests.c
+ * @brief The tests of the three kinds of output: their loss, their gradient and their accuracy.
+ */
+
 #include <math.h>
 #include <stdlib.h>
 #include <test.h>
@@ -14,6 +19,11 @@
  * The most outputs of a case.
  */
 #define MOST_OUTPUTS 3
+
+/**
+ * Room for the name of a check.
+ */
+#define NAME_SIZE 160
 
 /**
  * A step whose raw output is known, with its loss worked out by hand.
@@ -165,10 +175,15 @@ static int check_loss(const struct loss_case *known) {
     failures += unit_test_report("the cell can be trained", 0, known->name);
   } else {
     // A loss of 1000 has an absolute error of 1e-13, and one of 0 has none.
-    failures += unit_test_array(known->name, cell->steps[0]->output->items, known->output, (size_t)known->count, TOLERANCE);
-    failures += unit_test_array("the gradient by the raw output", cell->steps[0]->error->items, known->error, (size_t)known->count, TOLERANCE);
-    failures += unit_test_value(known->name, result->loss, known->loss, TOLERANCE);
-    failures += unit_test_value(known->name, result->accuracy, known->accuracy, 0.0);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "%s: the output", known->name);
+    failures += unit_test_array(name, cell->steps[0]->output->items, known->output, (size_t)known->count, TOLERANCE);
+    (void)snprintf(name, sizeof(name), "%s: the gradient by the raw output", known->name);
+    failures += unit_test_array(name, cell->steps[0]->error->items, known->error, (size_t)known->count, TOLERANCE);
+    (void)snprintf(name, sizeof(name), "%s: the loss", known->name);
+    failures += unit_test_value(name, result->loss, known->loss, TOLERANCE);
+    (void)snprintf(name, sizeof(name), "%s: the accuracy", known->name);
+    failures += unit_test_value(name, result->accuracy, known->accuracy, 0.0);
   }
 
   // The perplexity belongs to classes only.
@@ -202,8 +217,8 @@ static int check_loss(const struct loss_case *known) {
  *   The number of failed checks.
  */
 static int check_sure_answer(enum lstm_output kind, const char *name) {
-  const double sure_loss = 4.2483542552915889863e-18;
-  const double sure_gradient = 4.2483542552915889773e-18;
+  double sure_loss = 4.2483542552915889863e-18;
+  double sure_gradient = 4.2483542552915889773e-18;
   const double input[] = {0.5};
   const double raw[] = {40.0, 0.0};
   const double expected[] = {1.0, 0.0};

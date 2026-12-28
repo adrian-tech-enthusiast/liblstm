@@ -28,9 +28,8 @@
 #define CLASS_COUNT 12
 
 /**
- * The longest question, such as 12+30, and the length of every answer.
+ * The length of every answer, such as " 42".
  */
-#define QUESTION_LENGTH 5
 #define ANSWER_LENGTH 3
 
 /**
