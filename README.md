@@ -125,13 +125,16 @@ find out by itself that it must remember the carry. The random numbers come from
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), which liblstm itself doesn't need.
 
 ```c
-#include <lstm.h>
-#include <prng.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <lstm.h>
+#include <prng.h>
 
 // Two numbers of 8 bits, a sum of 9, and 500 updates with 16 sums each.
-enum { STEPS = 9, SUMS = 16, UPDATES = 500, QUESTIONS = 4 };
+#define STEPS 9
+#define SUMS 16
+#define UPDATES 500
+#define QUESTIONS 4
 
 // The sums for the end. The training never uses them.
 static const int questions[QUESTIONS][2] = {{57, 101}, {255, 1}, {86, 170}, {199, 248}};
@@ -144,9 +147,9 @@ static double draw(void *state) {
 // Draw two numbers that aren't one of the questions.
 static void draw_numbers(struct prng *prng, int *a, int *b) {
   int is_question = 1;
-  while (is_question) {
-    *a = (int) prng_next_below(prng, 256);
-    *b = (int) prng_next_below(prng, 256);
+  while (is_question != 0) {
+    *a = (int)prng_next_below(prng, 256);
+    *b = (int)prng_next_below(prng, 256);
     is_question = 0;
     for (int i = 0; i < QUESTIONS; i++) {
       is_question |= *a == questions[i][0] && *b == questions[i][1];
@@ -168,9 +171,10 @@ static int add(struct lstm_model *model, struct matrix *input, int a, int b) {
   write_bits(input, 0, a);
   write_bits(input, 1, b);
   struct matrix *output = lstm_model_predict(model, input);
-  int sum = output == NULL ? -1 : 0;
+  int sum = (output == NULL) ? -1 : 0;
   for (int step = 0; output != NULL && step < STEPS; step++) {
-    sum += *matrix_get(output, step, 0) >= 0.5 ? 1 << step : 0;
+    const double *probability = matrix_get(output, step, 0);
+    sum += (*probability >= 0.5) ? 1 << step : 0;
   }
   matrix_destroy(output);
   return sum;
@@ -219,7 +223,8 @@ int main(void) {
   for (int i = 0; i < QUESTIONS && status == 0; i++) {
     int a = questions[i][0];
     int b = questions[i][1];
-    printf("%d + %d = %d\n", a, b, add(model, inputs[0], a, b));
+    int sum = add(model, inputs[0], a, b);
+    printf("%d + %d = %d\n", a, b, sum);
   }
   for (int i = 0; i < SUMS; i++) {
     matrix_destroy(inputs[i]);
@@ -227,7 +232,7 @@ int main(void) {
   }
   lstm_model_destroy(model);
   prng_destroy(prng);
-  return status == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+  return (status == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
 
