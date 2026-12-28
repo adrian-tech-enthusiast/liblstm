@@ -74,10 +74,7 @@ int lstm_internal_sequence_check_expected(const struct lstm_cell *cell, const st
 int lstm_internal_sequence_run(struct lstm_cell *cell, const struct matrix *input) {
   for (int step = 0; step < input->rows; step++) {
     const double *numbers = lstm_internal_sequence_row(input, step);
-    if (lstm_internal_cell_run_step(cell, step, numbers) != 0) {
-      return 1;
-    }
+    lstm_internal_cell_take_input(cell, step, numbers);
   }
-  cell->step_count = input->rows;
-  return 0;
+  return lstm_internal_cell_run_steps(cell, input->rows);
 }

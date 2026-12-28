@@ -4,9 +4,8 @@
  *   file so that an earlier one stays until the new one is complete.
  */
 
-#include <limits.h>
-#include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include <allocator.h>
 #include <filehelper.h>
 #include <json.h>
@@ -33,7 +32,7 @@ void lstm_internal_file_log_member(const struct lstm_file_part *part, const char
 
 /** {@inheritdoc} */
 int lstm_internal_file_read_number(const struct lstm_file_part *part, const char *name, double *value_out) {
-  const struct json *node = json_find_node(part->object, name, '.');
+  const struct json *node = json_find_node(part->object, name, '\0');
   if (json_node_to_double(node, value_out) != 0) {
     lstm_internal_file_log_member(part, "The file of a model needs a number with this name", name);
     return 1;
@@ -43,15 +42,13 @@ int lstm_internal_file_read_number(const struct lstm_file_part *part, const char
 
 /** {@inheritdoc} */
 int lstm_internal_file_read_whole_number(const struct lstm_file_part *part, const char *name, int *value_out) {
-  double value = 0.0;
-  if (lstm_internal_file_read_number(part, name, &value) != 0) {
-    return 1;
-  }
-  if (value < 0.0 || value > INT_MAX || value != floor(value)) {
+  const struct json *node = json_find_node(part->object, name, '\0');
+  int value = 0;
+  if (json_node_to_int(node, &value) != 0 || value < 0) {
     lstm_internal_file_log_member(part, "The file of a model needs a whole number with this name", name);
     return 1;
   }
-  *value_out = (int)value;
+  *value_out = value;
   return 0;
 }
 
@@ -65,15 +62,17 @@ int lstm_internal_file_check_format(const struct lstm_file_part *part, int known
 }
 
 /** {@inheritdoc} */
-struct json *lstm_internal_file_create_object(struct json **members, int count) {
-  // The object takes all of them, or none when one is NULL.
-  struct json *object = json_empty_object();
-  if (json_push_multiple(object, members, count) != 0) {
-    json_destroy_multiple(members, count);
-    json_destroy(object);
-    return NULL;
-  }
-  return object;
+int lstm_internal_file_is_pair(const struct json *file) {
+  const struct json *node = json_find_node(file, "kind", '\0');
+  const char *kind = json_node_to_text(node);
+  return kind != NULL && strcmp(kind, LSTM_PAIR_FILE_KIND) == 0;
+}
+
+/** {@inheritdoc} */
+int lstm_internal_file_add_number(struct json *object, const char *name, double value) {
+  // json_object_add() refuses a number that couldn't be made.
+  struct json *number = json_number(value);
+  return json_object_add(object, name, number);
 }
 
 /** {@inheritdoc} */
@@ -85,7 +84,7 @@ int lstm_internal_file_save(struct json *object, const char *filepath) {
   }
 
   // An earlier file stays as it was until the new one is complete.
-  int status = file_replace_contents(filepath, text, 1);
+  int status = file_replace_contents(filepath, text, FILE_SYNCED);
   if (status != 0) {
     char reason[REASON_SIZE];
     (void)file_error_text(filepath, reason, sizeof(reason)); // It fails only when a path loses its end.

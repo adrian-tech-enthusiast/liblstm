@@ -6,6 +6,13 @@
 #define LSTM_LOG_H
 
 /**
+ * What is wrong with an unknown kind of output, and with a learning rate that isn't allowed. A new cell is
+ * refused for them, and so is a call that uses them after the program has changed them.
+ */
+#define LSTM_UNKNOWN_OUTPUT_REASON "The cell's kind of output isn't one of enum lstm_output."
+#define LSTM_LEARNING_RATE_REASON "A cell's learning rate must be a finite number that isn't negative."
+
+/**
  * Log under the library's name why a call is refused, or why it failed.
  *
  * @param const char *reason

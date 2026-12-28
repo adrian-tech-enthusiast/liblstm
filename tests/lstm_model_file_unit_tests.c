@@ -134,7 +134,7 @@ static const struct wrong_value wrong_values[] = {
   {0, "2", "The file of a model has a format"},
   {0, "0", "The file of a model has a format"},
   {0, "1.5", WHOLE_REASON ": format"},
-  {0, "\"1\"", NUMBER_REASON ": format"},
+  {0, "\"1\"", WHOLE_REASON ": format"},
   {1, "2", MATRIX_REASON ", with this name: w_f"},
   {1, "0", MATRIX_REASON ", with this name: w_f"},
   {1, "-1", WHOLE_REASON ": input_size"},
@@ -142,11 +142,11 @@ static const struct wrong_value wrong_values[] = {
   {1, "2147483647", MATRIX_REASON ", with this name: w_f"},
   {2, "2", MATRIX_REASON ", with this name: w_f"},
   {2, "0", MATRIX_REASON ", with this name: w_f"},
-  {2, "null", NUMBER_REASON ": states_size"},
+  {2, "null", WHOLE_REASON ": states_size"},
   {3, "2", MATRIX_REASON ", with this name: w_y"},
   {3, "1.25", WHOLE_REASON ": output_size"},
-  {4, "3", "The model's kind of output isn't one of"},
-  {4, "true", NUMBER_REASON ": output"},
+  {4, "3", "The cell's kind of output isn't one of"},
+  {4, "true", WHOLE_REASON ": output"},
   {5, "-0.5", "A cell's learning rate must be"},
   {5, "[0.5]", NUMBER_REASON ": learning_rate"},
   {5, "1e999", READ_REASON},
@@ -198,7 +198,7 @@ static void write_small_text(char *text, int index, const char *value) {
  *   What lstm_model_open() gives.
  */
 static struct lstm_model *open_text(const char *text) {
-  if (file_put_contents(TEST_PATH, text) != WRITE_SUCCESS) {
+  if (file_put_contents(TEST_PATH, text) != 0) {
     (void)unit_test_report("the file of a model", 0, "the test can write it");
     return NULL;
   }
@@ -371,6 +371,38 @@ static int check_known_file(void) {
 }
 
 /**
+ * What version 1.0.0 wrote for a model that had learned a little, with one input, one state and one output.
+ */
+static const char first_version_text[] = "{\"format\":1,\"input_size\":1,\"states_size\":1,\"output_size\":1,\"output\":1,\"learning_rate\":0.10000000000000001,\"gradient_limit\":0.33333333333333331,\"w_f\":[[0.44697113592646093,0.53887334672027121]],\"b_f\":[1.0002366276734342],\"w_i\":[[1.2421445941988267,1.3222177259811023]],\"b_i\":[0.001237346653906943],\"w_c\":[[0.47795596618097536,1.2487933658033941]],\"b_c\":[0.012982884800727935],\"w_o\":[[1.0476952385324088,1.0830535351504544]],\"b_o\":[0.0014003316189513156],\"w_y\":[[0.17371249605330027]],\"b_y\":[0.07626708331626092]}";
+
+/**
+ * Check that a file of version 1 is opened, and that the same bytes come out when the model is saved again.
+ * Another order of the layers, of the members, or another way to write a number would show here.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_first_version(void) {
+  struct lstm_model *model = open_text(first_version_text);
+  int failures = unit_test_report("a file of version 1", model != NULL, "it is opened");
+  if (model == NULL) {
+    return failures;
+  }
+
+  // Two numbers of the file, to see that the layers are at their places.
+  const struct lstm_layer *layers = model->cell->params->layers;
+  failures += unit_test_report("a file of version 1", layers[LSTM_CANDIDATE].weights->items[1] == 1.2487933658033941, "the candidate has its weights");
+  failures += unit_test_report("a file of version 1", layers[LSTM_CELL_OUTPUT].bias->items[0] == 0.07626708331626092, "the output has its bias");
+  int status = lstm_model_save(model, TEST_SECOND_PATH);
+  char *saved = file_get_contents(TEST_SECOND_PATH);
+  failures += unit_test_report("a file of version 1", status == 0, "its model is saved again");
+  failures += unit_test_text("a file of version 1: the text that is saved again", saved, first_version_text);
+  allocator_free(saved);
+  lstm_model_destroy(model);
+  return failures;
+}
+
+/**
  * Check that numbers at the ends of a double's range come back bit for bit.
  *
  * @return int
@@ -385,7 +417,7 @@ static int check_extreme_numbers(void) {
     return unit_test_report("numbers at the ends of the range", 0, "the model can be created");
   }
   for (size_t i = 0; i < count; i++) {
-    model->cell->params->w_c->items[i] = numbers[i];
+    model->cell->params->layers[LSTM_CANDIDATE].weights->items[i] = numbers[i];
   }
   int status = lstm_model_save(model, TEST_PATH);
   struct lstm_model *opened = (status == 0) ? lstm_model_open(TEST_PATH) : NULL;
@@ -439,9 +471,11 @@ static int check_members(void) {
   for (int i = 0; i < MEMBER_COUNT; i++) {
     const struct file_member *member = &small_members[i];
 
-    // The first seven are numbers, then a matrix and a list take turns.
-    const char *reason = NUMBER_REASON;
-    if (member->name[0] == 'w') {
+    // Five whole numbers come first, then two numbers, and then a matrix and a list take turns.
+    const char *reason = WHOLE_REASON;
+    if (i == 5 || i == 6) {
+      reason = NUMBER_REASON;
+    } else if (member->name[0] == 'w') {
       reason = MATRIX_REASON;
     } else if (member->name[0] == 'b') {
       reason = LIST_REASON;
@@ -516,10 +550,10 @@ static int check_wrong_values(void) {
   // Other JSON, and no JSON.
   failures += expect_refused_text("an empty file", "", READ_REASON);
   failures += expect_refused_text("a file without JSON", "a model", READ_REASON);
-  failures += expect_refused_text("an empty object", "{}", NUMBER_REASON ": format");
-  failures += expect_refused_text("a list", "[1,1,1]", NUMBER_REASON ": format");
-  failures += expect_refused_text("a number", "1", NUMBER_REASON ": format");
-  failures += expect_refused_text("null", "null", NUMBER_REASON ": format");
+  failures += expect_refused_text("an empty object", "{}", WHOLE_REASON ": format");
+  failures += expect_refused_text("a list", "[1,1,1]", WHOLE_REASON ": format");
+  failures += expect_refused_text("a number", "1", WHOLE_REASON ": format");
+  failures += expect_refused_text("null", "null", WHOLE_REASON ": format");
   return failures;
 }
 
@@ -596,13 +630,13 @@ static int check_refused_files(void) {
 
   // A disk that is full from the first byte on.
   int link_status = symlink("/dev/full", TEST_UNFINISHED_PATH);
-  model->cell->params->b_y->items[0] = 7.0;
+  model->cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 7.0;
   status = (link_status == 0) ? lstm_model_save(model, TEST_PATH) : 0;
   failures += test_log_expect("saving on a full disk", status, "The file of a model can't be written");
   (void)unlink(TEST_UNFINISHED_PATH); // It is gone already when the library did right.
 
   // A number that JSON can't write.
-  model->cell->params->b_y->items[0] = (double)NAN;
+  model->cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = (double)NAN;
   status = lstm_model_save(model, TEST_PATH);
   failures += test_log_expect("saving a weight that isn't a number", status, "A model can't be written");
   char *kept = file_get_contents(TEST_PATH);
@@ -652,7 +686,7 @@ static enum allocator_job_result open_and_save(void *context) {
 static int check_missing_memory(void) {
   char text[TEXT_SIZE];
   write_small_text(text, -1, NULL);
-  if (file_put_contents(TEST_PATH, text) != WRITE_SUCCESS) {
+  if (file_put_contents(TEST_PATH, text) != 0) {
     return unit_test_report("opening and saving without enough memory", 0, "the test can write the file");
   }
   struct allocator_counter *counter = test_memory_counter();
@@ -673,6 +707,7 @@ int run_lstm_model_file_unit_tests(void) {
   failures += check_round_trip(LSTM_OUTPUT_YES_NO, "a model of a yes or no");
   failures += check_round_trip(LSTM_OUTPUT_CLASS, "a model of classes");
   failures += check_known_file();
+  failures += check_first_version();
   failures += check_extreme_numbers();
   failures += check_damaged_files();
   failures += check_missing_memory();

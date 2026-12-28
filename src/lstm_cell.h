@@ -20,23 +20,26 @@
 int lstm_internal_is_finite_non_negative(double value);
 
 /**
+ * Tell whether a cell isn't there. One that is only set to zero is missing too.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell, or NULL.
+ *
+ * @return int
+ *   1 when it is missing; otherwise 0.
+ */
+int lstm_internal_cell_is_missing(const struct lstm_cell *cell);
+
+/**
  * Create a cell whose weights and biases are zero, for a caller that sets them all.
  *
- * @param int units
- *   For how many steps the cell makes room now.
- * @param int input_size
- *   How many numbers one step reads.
- * @param int output_size
- *   How many numbers one step gives.
- * @param int states_size
- *   How many numbers each of the two states has.
- * @param double learning_rate
- *   The learning rate.
+ * @param const struct lstm_cell_options *options
+ *   What it is like, or NULL, which is refused.
  *
  * @return struct lstm_cell*
  *   The cell, which lstm_cell_destroy() frees; otherwise NULL, as lstm_cell_create().
  */
-struct lstm_cell *lstm_internal_cell_create_zeros(int units, int input_size, int output_size, int states_size, double learning_rate);
+struct lstm_cell *lstm_internal_cell_create_zeros(const struct lstm_cell_options *options);
 
 /**
  * Make room for a sequence: create the steps that are missing.

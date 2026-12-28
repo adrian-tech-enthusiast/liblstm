@@ -12,7 +12,6 @@
 #include "lstm_gradient_limit.h"
 #include "lstm_log.h"
 #include "lstm_model.h"
-#include "lstm_output.h"
 #include "lstm_sequence.h"
 
 /**
@@ -27,9 +26,6 @@
 static int check_options(const struct lstm_model_options *options) {
   if (options == NULL) {
     return lstm_internal_refuse("A new model needs its options.");
-  }
-  if (!lstm_internal_output_is_known(options->output)) {
-    return lstm_internal_refuse("The model's kind of output isn't one of enum lstm_output.");
   }
   if (!lstm_internal_is_finite_non_negative(options->gradient_limit)) {
     return lstm_internal_refuse("A model's gradient limit must be a finite number that isn't negative.");
@@ -48,13 +44,19 @@ struct lstm_model *lstm_internal_model_create_zeros(const struct lstm_model_opti
     return NULL;
   }
 
-  // The cell looks at the other options, and says what is wrong with them.
-  model->cell = lstm_internal_cell_create_zeros(1, options->input_size, options->output_size, options->states_size, options->learning_rate);
+  // The cell checks its own options, and says what is wrong with them.
+  const struct lstm_cell_options cell_options = {
+    .input_size = options->input_size,
+    .states_size = options->states_size,
+    .output_size = options->output_size,
+    .output = options->output,
+    .learning_rate = options->learning_rate,
+  };
+  model->cell = lstm_internal_cell_create_zeros(&cell_options);
   if (model->cell == NULL) {
     allocator_free(model);
     return NULL;
   }
-  model->cell->output_kind = options->output;
   model->gradient_limit = options->gradient_limit;
   return model;
 }
@@ -69,7 +71,10 @@ struct lstm_model *lstm_model_create(const struct lstm_model_options *options, v
   if (model == NULL) {
     return NULL;
   }
-  lstm_internal_parameters_draw(model->cell->params, uniform, state);
+  if (lstm_internal_parameters_draw(model->cell->params, uniform, state) != 0) {
+    lstm_model_destroy(model);
+    return NULL;
+  }
   return model;
 }
 
@@ -224,7 +229,7 @@ struct matrix *lstm_model_predict(struct lstm_model *model, const struct matrix 
     return NULL;
   }
   for (int step = 0; step < output->rows; step++) {
-    lstm_internal_sequence_write_row(output, step, cell->timestamps[step]->output);
+    lstm_internal_sequence_write_row(output, step, cell->steps[step]->output);
   }
   return output;
 }

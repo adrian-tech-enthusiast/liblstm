@@ -9,6 +9,12 @@
 #include <json.h>
 
 /**
+ * What the file of an encoder-decoder says about itself, in its member "kind". The file of a model has no
+ * such member.
+ */
+#define LSTM_PAIR_FILE_KIND "encoder-decoder"
+
+/**
  * An object in a file, and where it stands.
  */
 struct lstm_file_part {
@@ -16,9 +22,9 @@ struct lstm_file_part {
   /**
    * The object. It belongs to the file.
    *
-   * @var struct json *object.
+   * @var const struct json *object.
    */
-  struct json *object;
+  const struct json *object;
 
   /**
    * What a message says before the name of a member: nothing in the file of a model, and "encoder." or
@@ -87,17 +93,30 @@ int lstm_internal_file_read_whole_number(const struct lstm_file_part *part, cons
 int lstm_internal_file_check_format(const struct lstm_file_part *part, int known_format, const char *reason);
 
 /**
- * Make an object of its members.
+ * Tell whether a file holds an encoder-decoder.
  *
- * @param struct json **members
- *   The members. The object takes all of them. When one is NULL, all are freed.
- * @param int count
- *   How many there are.
+ * @param const struct json *file
+ *   What is in the file.
  *
- * @return struct json*
- *   The object, which json_destroy() frees; otherwise NULL, when a member or the memory is missing.
+ * @return int
+ *   1 when the file says that it does; otherwise 0.
  */
-struct json *lstm_internal_file_create_object(struct json **members, int count);
+int lstm_internal_file_is_pair(const struct json *file);
+
+/**
+ * Add a number to an object.
+ *
+ * @param struct json *object
+ *   The object, or NULL when its memory was missing.
+ * @param const char *name
+ *   The number's name.
+ * @param double value
+ *   The number.
+ *
+ * @return int
+ *   0 on success; otherwise 1, when the memory is missing or the number isn't finite.
+ */
+int lstm_internal_file_add_number(struct json *object, const char *name, double value);
 
 /**
  * Write an object into a file, and free the object. An earlier file with this name stays as it was until

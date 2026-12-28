@@ -72,11 +72,11 @@ static struct test_sequence *create_zeros(const struct lstm_cell *cell, int step
  */
 static void draw_output(enum lstm_output kind, struct vector *output, struct prng *prng) {
   if (kind == LSTM_OUTPUT_CLASS) {
-    uint64_t class = prng_next_below(prng, (uint64_t)output->capacity);
+    uint64_t class = prng_next_below(prng, (uint64_t)output->count);
     output->items[class] = 1.0;
     return;
   }
-  for (int i = 0; i < output->capacity; i++) {
+  for (int i = 0; i < output->count; i++) {
     double drawn = prng_next_double(prng);
     if (kind == LSTM_OUTPUT_YES_NO) {
       output->items[i] = (drawn < 0.5) ? 0.0 : 1.0;
@@ -123,7 +123,7 @@ struct test_sequence *test_sequence_from_tables(const struct lstm_cell *cell, in
 
 /** {@inheritdoc} */
 struct matrix *test_matrix_from_vectors(struct vector *const *rows, int first, int end) {
-  int columns = rows[first]->capacity;
+  int columns = rows[first]->count;
   struct matrix *matrix = matrix_create(end - first, columns);
   if (matrix == NULL) {
     return NULL;
@@ -139,6 +139,16 @@ struct matrix *test_matrix_from_vectors(struct vector *const *rows, int first, i
 /** {@inheritdoc} */
 double test_uniform(void *state) {
   return prng_next_double(state);
+}
+
+/** {@inheritdoc} */
+double test_generator_next(void *state) {
+  struct test_generator *generator = state;
+  uint64_t drawn = prng_child_seed(generator->seed, generator->given_count);
+  generator->given_count++;
+
+  // Its upper 53 bits, as many as a double has.
+  return (double)(drawn >> 11) * 0x1.0p-53;
 }
 
 /** {@inheritdoc} */

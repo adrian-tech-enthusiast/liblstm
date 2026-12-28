@@ -18,6 +18,11 @@
 #define TOLERANCE 1e-15
 
 /**
+ * Room for the name of a check.
+ */
+#define NAME_SIZE 64
+
+/**
  * A generator that gives 0, 1/4, 1/2 and 3/4, and then begins again.
  *
  * @param void *state
@@ -44,7 +49,8 @@ static double give_quarters(void *state) {
  */
 static int check_starting_weights(void) {
   int given_count = 0;
-  struct lstm_cell *cell = lstm_cell_create(1, 1, 1, 2, 0.1, give_quarters, &given_count);
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *cell = lstm_cell_create(&options, give_quarters, &given_count);
   if (cell == NULL) {
     return unit_test_report("the starting weights", 0, "the cell can be created");
   }
@@ -57,16 +63,67 @@ static int check_starting_weights(void) {
   const double zeros[] = {0.0, 0.0};
   const struct lstm_cell_trainable_params *params = cell->params;
   int failures = 0;
-  failures += unit_test_array("the forget gate's weights", params->w_f->items, expected_f, 6, TOLERANCE);
-  failures += unit_test_array("the input gate's weights", params->w_i->items, expected_i, 6, TOLERANCE);
-  failures += unit_test_array("the candidate's weights", params->w_c->items, expected_f, 6, TOLERANCE);
-  failures += unit_test_array("the output gate's weights", params->w_o->items, expected_i, 6, TOLERANCE);
-  failures += unit_test_array("the output's weights", params->w_y->items, expected_y, 2, TOLERANCE);
-  failures += unit_test_identical("the forget gate's bias is 1", params->b_f->items, ones, 2);
-  failures += unit_test_identical("the input gate's bias is 0", params->b_i->items, zeros, 2);
-  failures += unit_test_identical("the candidate's bias is 0", params->b_c->items, zeros, 2);
-  failures += unit_test_identical("the output gate's bias is 0", params->b_o->items, zeros, 2);
-  failures += unit_test_identical("the output's bias is 0", params->b_y->items, zeros, 1);
+  failures += unit_test_array("the forget gate's weights", params->layers[LSTM_FORGET_GATE].weights->items, expected_f, 6, TOLERANCE);
+  failures += unit_test_array("the input gate's weights", params->layers[LSTM_INPUT_GATE].weights->items, expected_i, 6, TOLERANCE);
+  failures += unit_test_array("the candidate's weights", params->layers[LSTM_CANDIDATE].weights->items, expected_f, 6, TOLERANCE);
+  failures += unit_test_array("the output gate's weights", params->layers[LSTM_OUTPUT_GATE].weights->items, expected_i, 6, TOLERANCE);
+  failures += unit_test_array("the output's weights", params->layers[LSTM_CELL_OUTPUT].weights->items, expected_y, 2, TOLERANCE);
+  failures += unit_test_identical("the forget gate's bias is 1", params->layers[LSTM_FORGET_GATE].bias->items, ones, 2);
+  failures += unit_test_identical("the input gate's bias is 0", params->layers[LSTM_INPUT_GATE].bias->items, zeros, 2);
+  failures += unit_test_identical("the candidate's bias is 0", params->layers[LSTM_CANDIDATE].bias->items, zeros, 2);
+  failures += unit_test_identical("the output gate's bias is 0", params->layers[LSTM_OUTPUT_GATE].bias->items, zeros, 2);
+  failures += unit_test_identical("the output's bias is 0", params->layers[LSTM_CELL_OUTPUT].bias->items, zeros, 1);
+  lstm_cell_destroy(cell);
+  return failures;
+}
+
+/**
+ * A generator that gives 0, 1/32, 2/32 and so on, up to 31/32.
+ *
+ * @param void *state
+ *   How many numbers it gave, an int.
+ *
+ * @return double
+ *   The next number.
+ */
+static double give_rising_numbers(void *state) {
+  int *given_count = state;
+  double value = *given_count / 32.0;
+  *given_count += 1;
+  return value;
+}
+
+/**
+ * Check the order in which the first weights are drawn: layer after layer, and row after row. A saved seed
+ * gives the same cell only when it stays. The cell has the 26 weights of the check above, and the k-th
+ * number, k / 32, becomes r * (k / 16 - 1).
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_drawing_order(void) {
+  static const enum lstm_layer_index order[LSTM_LAYER_COUNT] = {LSTM_FORGET_GATE, LSTM_INPUT_GATE, LSTM_CANDIDATE, LSTM_OUTPUT_GATE, LSTM_CELL_OUTPUT};
+  static const char *const names[LSTM_LAYER_COUNT] = {"the forget gate", "the input gate", "the candidate", "the output gate", "the output"};
+  int given_count = 0;
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *cell = lstm_cell_create(&options, give_rising_numbers, &given_count);
+  if (cell == NULL) {
+    return unit_test_report("the order of the first weights", 0, "the cell can be created");
+  }
+  int failures = 0;
+  int number = 0;
+  for (int place = 0; place < LSTM_LAYER_COUNT; place++) {
+    const struct matrix *weights = cell->params->layers[order[place]].weights;
+    double limit = (order[place] == LSTM_CELL_OUTPUT) ? sqrt(2.0) : sqrt(1.2);
+    int wrong_count = 0;
+    for (int i = 0; i < weights->rows * weights->columns; i++) {
+      double expected = limit * ((number / 16.0) - 1.0);
+      wrong_count += fabs(weights->items[i] - expected) > TOLERANCE;
+      number++;
+    }
+    failures += unit_test_report("the weights are drawn in the order of the layers", wrong_count == 0, names[place]);
+  }
+  failures += unit_test_report("the generator", given_count == 26, "it is asked for as many numbers as there are weights");
   lstm_cell_destroy(cell);
   return failures;
 }
@@ -80,7 +137,8 @@ static int check_starting_weights(void) {
  */
 static int check_drawn_weights(void) {
   struct prng *prng = prng_create(20);
-  struct lstm_cell *cell = lstm_cell_create(1, 30, 1, 20, 0.1, test_uniform, prng);
+  const struct lstm_cell_options options = {.input_size = 30, .states_size = 20, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
   prng_destroy(prng);
   if (cell == NULL) {
     return unit_test_report("1,000 drawn weights", 0, "the cell can be created");
@@ -115,14 +173,15 @@ static int check_drawn_weights(void) {
  */
 static int check_starting_gates(void) {
   struct prng *prng = prng_create(21);
-  struct lstm_cell *cell = lstm_cell_create(1, 50, 1, 50, 0.1, test_uniform, prng);
+  const struct lstm_cell_options options = {.input_size = 50, .states_size = 50, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
   prng_destroy(prng);
   struct vector *input = vector_create_with_value(50, 1.0);
   int status = (cell == NULL || input == NULL) ? 1 : lstm_cell_forward(cell, &input, 1);
   int flat_count = 0;
   for (int j = 0; j < 50 && status == 0; j++) {
-    const struct lstm_cell_timestamp *step = cell->timestamps[0];
-    double gates[] = {step->cache_f->items[j], step->cache_i->items[j], step->cache_o->items[j]};
+    const struct lstm_cell_step *step = cell->steps[0];
+    double gates[] = {step->forget_gate->items[j], step->input_gate->items[j], step->output_gate->items[j]};
     for (size_t i = 0; i < sizeof(gates) / sizeof(gates[0]); i++) {
       int is_flat = gates[i] > 0.99 || gates[i] < 0.01;
       flat_count += is_flat;
@@ -142,10 +201,11 @@ static int check_starting_gates(void) {
 static int check_same_seed(void) {
   struct lstm_cell *cells[3] = {NULL, NULL, NULL};
   const uint64_t seeds[] = {30, 30, 31};
+  const struct lstm_cell_options options = {.input_size = 2, .states_size = 3, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
   int is_created = 1;
   for (size_t i = 0; i < sizeof(seeds) / sizeof(seeds[0]); i++) {
     struct prng *prng = prng_create(seeds[i]);
-    cells[i] = lstm_cell_create(1, 2, 1, 3, 0.1, test_uniform, prng);
+    cells[i] = lstm_cell_create(&options, test_uniform, prng);
     prng_destroy(prng);
     if (cells[i] == NULL) {
       is_created = 0;
@@ -174,39 +234,11 @@ struct refused_cell {
   const char *name;
 
   /**
-   * The number of steps.
+   * The options.
    *
-   * @var int units.
+   * @var struct lstm_cell_options options.
    */
-  int units;
-
-  /**
-   * The size of an input.
-   *
-   * @var int input_size.
-   */
-  int input_size;
-
-  /**
-   * The size of an output.
-   *
-   * @var int output_size.
-   */
-  int output_size;
-
-  /**
-   * The size of the states.
-   *
-   * @var int states_size.
-   */
-  int states_size;
-
-  /**
-   * The learning rate.
-   *
-   * @var double learning_rate.
-   */
-  double learning_rate;
+  struct lstm_cell_options options;
 
   /**
    * How the logged reason begins.
@@ -220,14 +252,15 @@ struct refused_cell {
  * The refused calls.
  */
 static const struct refused_cell refused_cells[] = {
-  {"no step", 0, 1, 1, 1, 0.1, "A cell's sizes"},
-  {"no input", 1, 0, 1, 1, 0.1, "A cell's sizes"},
-  {"no output", 1, 1, 0, 1, 0.1, "A cell's sizes"},
-  {"no state", 1, 1, 1, 0, 0.1, "A cell's sizes"},
-  {"input_size + states_size is too large for an int", 1, INT_MAX, 1, 1, 0.1, "A cell's sizes"},
-  {"a negative learning rate", 1, 1, 1, 1, -0.1, "A cell's learning rate"},
-  {"a learning rate that isn't a number", 1, 1, 1, 1, NAN, "A cell's learning rate"},
-  {"an infinite learning rate", 1, 1, 1, 1, INFINITY, "A cell's learning rate"},
+  {"no input", {.input_size = 0, .states_size = 1, .output_size = 1, .learning_rate = 0.1}, "A cell's sizes"},
+  {"no output", {.input_size = 1, .states_size = 1, .output_size = 0, .learning_rate = 0.1}, "A cell's sizes"},
+  {"no state", {.input_size = 1, .states_size = 0, .output_size = 1, .learning_rate = 0.1}, "A cell's sizes"},
+  {"input_size + states_size is too large for an int", {.input_size = INT_MAX, .states_size = 1, .output_size = 1, .learning_rate = 0.1}, "A cell's sizes"},
+  {"options that are only set to zero", {.input_size = 0}, "A cell's sizes"},
+  {"a kind of output that isn't in the enum", {.input_size = 1, .states_size = 1, .output_size = 1, .output = (enum lstm_output)3, .learning_rate = 0.1}, "The cell's kind of output"},
+  {"a negative learning rate", {.input_size = 1, .states_size = 1, .output_size = 1, .learning_rate = -0.1}, "A cell's learning rate"},
+  {"a learning rate that isn't a number", {.input_size = 1, .states_size = 1, .output_size = 1, .learning_rate = NAN}, "A cell's learning rate"},
+  {"an infinite learning rate", {.input_size = 1, .states_size = 1, .output_size = 1, .learning_rate = INFINITY}, "A cell's learning rate"},
 };
 
 /**
@@ -241,22 +274,59 @@ static int check_refused_cells(void) {
   int given_count = 0;
   for (size_t i = 0; i < sizeof(refused_cells) / sizeof(refused_cells[0]); i++) {
     const struct refused_cell *refused = &refused_cells[i];
-    struct lstm_cell *cell = lstm_cell_create(refused->units, refused->input_size, refused->output_size, refused->states_size, refused->learning_rate, give_quarters, &given_count);
+    struct lstm_cell *cell = lstm_cell_create(&refused->options, give_quarters, &given_count);
     failures += test_log_expect(refused->name, cell == NULL, refused->reason);
     lstm_cell_destroy(cell);
   }
+
+  struct lstm_cell *no_options = lstm_cell_create(NULL, give_quarters, &given_count);
+  failures += test_log_expect("no options", no_options == NULL, "A new cell needs its options");
+  lstm_cell_destroy(no_options);
+  failures += unit_test_report("the refused cells", given_count == 0, "the generator gave no number for them");
 
   // The largest sum that fits is no reason to refuse. Every request after the first one fails, so the
   // cell never gets that much memory.
   struct allocator_counter *counter = test_memory_counter();
   allocator_counter_fail_from(counter, 2);
-  struct lstm_cell *largest = lstm_internal_cell_create_zeros(1, INT_MAX - 1, 1, 1, 0.1);
+  const struct lstm_cell_options largest_options = {.input_size = INT_MAX - 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *largest = lstm_internal_cell_create_zeros(&largest_options);
   allocator_counter_fail_none(counter);
   failures += test_log_expect("input_size + states_size is the largest int", largest == NULL, "There is no memory");
   lstm_cell_destroy(largest);
-  struct lstm_cell *no_generator = lstm_cell_create(1, 1, 1, 1, 0.1, NULL, NULL);
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *no_generator = lstm_cell_create(&options, NULL, NULL);
   failures += test_log_expect("no generator", no_generator == NULL, "A new cell needs a generator");
   lstm_cell_destroy(no_generator);
+  return failures;
+}
+
+/**
+ * Check that a generator that leaves its range gives no cell. Every weight is drawn, and the last number
+ * is asked for like the first one.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_wrong_generators(void) {
+  // A gate has 1 * 2 weights, and the output 1: 9 numbers. The wrong one is the first or the last.
+  static const double wrong_numbers[] = {NAN, 1.0, -0.25, 5.0, INFINITY};
+  static const char *const names[] = {"a generator that gives NaN", "that gives 1", "that gives a negative number", "that gives 5", "that gives an infinity"};
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(wrong_numbers) / sizeof(wrong_numbers[0]); i++) {
+    const double numbers[] = {0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, wrong_numbers[i]};
+    struct unit_test_planned_numbers wrong_last = {.numbers = numbers, .count = 9, .given_count = 0};
+    struct lstm_cell *cell = lstm_cell_create(&options, unit_test_next_number, &wrong_last);
+    failures += test_log_expect(names[i], cell == NULL, "The generator for the first weights gave a number outside");
+    lstm_cell_destroy(cell);
+  }
+
+  // Nine right numbers are enough.
+  const double right_numbers[] = {0.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.999, NAN};
+  struct unit_test_planned_numbers right = {.numbers = right_numbers, .count = 10, .given_count = 0};
+  struct lstm_cell *cell = lstm_cell_create(&options, unit_test_next_number, &right);
+  failures += unit_test_report("a generator that gives 9 right numbers", cell != NULL && right.given_count == 9, "it isn't asked for more");
+  lstm_cell_destroy(cell);
   return failures;
 }
 
@@ -324,9 +394,9 @@ struct refused_training {
  * The refused trainings.
  */
 static const struct refused_training refused_trainings[] = {
-  {"no cell", FAULT_NO_CELL, LSTM_OUTPUT_NUMBER, "A sequence needs a cell"},
-  {"no inputs", FAULT_NO_INPUTS, LSTM_OUTPUT_NUMBER, "A sequence needs a cell"},
-  {"no step", FAULT_NO_STEP, LSTM_OUTPUT_NUMBER, "A sequence needs a cell"},
+  {"no cell", FAULT_NO_CELL, LSTM_OUTPUT_NUMBER, "There is no cell to train"},
+  {"no inputs", FAULT_NO_INPUTS, LSTM_OUTPUT_NUMBER, "A sequence needs inputs"},
+  {"no step", FAULT_NO_STEP, LSTM_OUTPUT_NUMBER, "A sequence needs inputs"},
   {"an unknown kind of output", FAULT_UNKNOWN_KIND, LSTM_OUTPUT_NUMBER, "The cell's kind of output"},
   {"the last input is missing", FAULT_INPUT_MISSING, LSTM_OUTPUT_NUMBER, "Each step needs a vector"},
   {"the last input is too long", FAULT_INPUT_LONG, LSTM_OUTPUT_NUMBER, "Each step needs a vector"},
@@ -354,7 +424,7 @@ static const struct refused_training refused_trainings[] = {
  *   How many numbers more it gets.
  */
 static void change_length(struct vector **vector, int difference) {
-  int capacity = (*vector)->capacity;
+  int capacity = (*vector)->count;
   vector_destroy(*vector);
   *vector = vector_create(capacity + difference);
 }
@@ -396,16 +466,16 @@ static void bring_fault(enum sequence_fault fault, struct lstm_cell *cell, struc
     sequence->outputs[last]->items[0] = 0.5;
     sequence->outputs[last]->items[1] = 0.50000001;
   } else if (fault == FAULT_WEIGHT_TOO_LARGE) {
-    cell->params->b_y->items[0] = 1.7e308;
-    (void)matrix_fill(cell->params->w_y, 1.7e308);
-    (void)vector_fill(cell->params->b_c, 1000.0);
-    (void)vector_fill(cell->params->b_i, 1000.0);
-    (void)vector_fill(cell->params->b_o, 1000.0);
+    cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 1.7e308;
+    (void)matrix_fill(cell->params->layers[LSTM_CELL_OUTPUT].weights, 1.7e308);
+    (void)vector_fill(cell->params->layers[LSTM_CANDIDATE].bias, 1000.0);
+    (void)vector_fill(cell->params->layers[LSTM_INPUT_GATE].bias, 1000.0);
+    (void)vector_fill(cell->params->layers[LSTM_OUTPUT_GATE].bias, 1000.0);
   } else if (fault == FAULT_LOSS_TOO_LARGE) {
-    cell->params->b_y->items[0] = 1e200;
+    cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 1e200;
   } else if (fault == FAULT_RATE_TOO_LARGE) {
     cell->learning_rate = 1.7e308;
-    cell->params->b_y->items[0] = 100.0;
+    cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 100.0;
   } else {
     // The caller brings the others.
   }
@@ -413,7 +483,7 @@ static void bring_fault(enum sequence_fault fault, struct lstm_cell *cell, struc
 
 /**
  * Check one training that is refused: it says why, and no weight changes. Without the fault, the same
- * training is accepted.
+ * training is accepted. The cell holds a sequence before the refusal, and none after it.
  *
  * @param const struct refused_training *refused
  *   The training.
@@ -423,21 +493,22 @@ static void bring_fault(enum sequence_fault fault, struct lstm_cell *cell, struc
  */
 static int check_refused_training(const struct refused_training *refused) {
   struct prng *prng = prng_create(40);
-  struct lstm_cell *cell = lstm_cell_create(1, 2, 2, 3, 0.1, test_uniform, prng);
-  struct lstm_cell *copy = lstm_cell_create(1, 2, 2, 3, 0.1, test_uniform, prng);
+  const struct lstm_cell_options options = {.input_size = 2, .states_size = 3, .output_size = 2, .output = refused->kind, .learning_rate = 0.1};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
+  struct lstm_cell *copy = lstm_cell_create(&options, test_uniform, prng);
   if (cell == NULL || copy == NULL) {
     lstm_cell_destroy(cell);
     lstm_cell_destroy(copy);
     prng_destroy(prng);
     return unit_test_report(refused->name, 0, "the cells can be created");
   }
-  cell->output_kind = refused->kind;
   struct test_sequence *sequence = test_sequence_create(cell, 3, 0, prng);
   prng_destroy(prng);
 
   // The training without the fault. test_log_expect() below would see a message of it.
   struct lstm_cell_training_result *accepted = lstm_cell_train(cell, sequence->inputs, sequence->outputs, 3);
-  int is_accepted = accepted != NULL;
+  int forward_status = lstm_cell_forward(cell, sequence->inputs, 3);
+  int is_accepted = accepted != NULL && forward_status == 0;
   lstm_cell_training_result_destroy(accepted);
 
   // The fault, and a copy of the weights.
@@ -461,6 +532,8 @@ static int check_refused_training(const struct refused_training *refused) {
   int failures = test_log_expect(refused->name, is_accepted != 0 && result == NULL, refused->reason);
   int is_same = test_params_are_same(cell->params, copy->params);
   failures += unit_test_report("no weight changes", is_same, refused->name);
+  int left_count = (refused->fault == FAULT_NO_CELL) ? 3 : 0;
+  failures += unit_test_report("the sequence that the cell holds after a refused training", cell->step_count == left_count, refused->name);
   lstm_cell_training_result_destroy(result);
   test_sequence_destroy(sequence);
   lstm_cell_destroy(cell);
@@ -477,7 +550,8 @@ static int check_refused_training(const struct refused_training *refused) {
  */
 static int check_other_refusals(void) {
   struct prng *prng = prng_create(41);
-  struct lstm_cell *cell = lstm_cell_create(2, 1, 1, 2, 0.1, test_uniform, prng);
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
   struct test_sequence *sequence = (cell == NULL) ? NULL : test_sequence_create(cell, 2, 0, prng);
   prng_destroy(prng);
   if (sequence == NULL) {
@@ -496,17 +570,19 @@ static int check_other_refusals(void) {
   failures += test_log_expect("a backward pass before a forward pass", gradients == NULL, "The backward pass needs");
 
   int forward_status = lstm_cell_forward(cell, sequence->inputs, 0);
-  failures += test_log_expect("a forward pass without a step", forward_status, "A sequence needs a cell");
+  failures += test_log_expect("a forward pass without a step", forward_status, "A sequence needs inputs");
+  forward_status = lstm_cell_forward(NULL, sequence->inputs, 2);
+  failures += test_log_expect("a forward pass without a cell", forward_status, "There is no cell for a sequence");
 
   // A forward pass that fails leaves no sequence, also when there was one before.
   forward_status = lstm_cell_forward(cell, sequence->inputs, 2);
   gradients = lstm_cell_backward(cell, NULL);
   failures += test_log_expect("a backward pass without expected outputs", gradients == NULL, "There are no expected outputs");
-  double weight = cell->params->b_y->items[0];
-  cell->params->b_y->items[0] = INFINITY;
+  double weight = cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0];
+  cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = INFINITY;
   int failed_status = lstm_cell_forward(cell, sequence->inputs, 2);
   failures += test_log_expect("a forward pass with an infinite weight", forward_status == 0 && failed_status == 1, "The output of a step");
-  cell->params->b_y->items[0] = weight;
+  cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = weight;
   gradients = lstm_cell_backward(cell, sequence->outputs);
   failures += test_log_expect("a backward pass after a failed forward pass", gradients == NULL, "The backward pass needs");
   test_sequence_destroy(sequence);
@@ -521,6 +597,227 @@ static int check_other_refusals(void) {
 }
 
 /**
+ * Check that a cell and a gradient that are only set to zero are refused, or do nothing, as missing ones.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_empty_structs(void) {
+  struct lstm_cell empty = {.input_size = 0};
+  const struct lstm_cell_trainable_params empty_gradient = {.layers = {{.weights = NULL, .bias = NULL}}};
+  struct vector *vector = vector_create(1);
+  struct vector *const vectors[] = {vector};
+  int status = lstm_cell_reset(&empty);
+  int failures = test_log_expect("a reset of an empty struct", status, "There is no cell to reset");
+  status = lstm_cell_forward(&empty, vectors, 1);
+  failures += test_log_expect("a forward pass of an empty struct", status, "There is no cell for a sequence");
+  const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(&empty, vectors);
+  failures += test_log_expect("a backward pass of an empty struct", gradient == NULL, "The backward pass needs");
+  struct lstm_cell_training_result *result = lstm_cell_train(&empty, vectors, vectors, 1);
+  failures += test_log_expect("a training of an empty struct", result == NULL, "There is no cell to train");
+  status = lstm_cell_update_trainable_params(&empty, &empty_gradient);
+  failures += test_log_expect("an update of an empty struct", status, "An update needs");
+  lstm_cell_print(&empty);
+  lstm_cell_training_result_destroy(result);
+  vector_destroy(vector);
+
+  // A real cell with an empty gradient.
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *cell = lstm_internal_cell_create_zeros(&options);
+  status = lstm_cell_update_trainable_params(cell, &empty_gradient);
+  failures += test_log_expect("an update with an empty gradient", status, "An update needs");
+  status = lstm_cell_update_trainable_params(&empty, cell->gradients);
+  failures += test_log_expect("an update of an empty struct with a real gradient", status, "An update needs");
+  lstm_cell_destroy(cell);
+  return failures;
+}
+
+/**
+ * Check that no refused sequence leaves the one before it in the cell: the backward pass would give the
+ * gradient of a sequence that the program doesn't mean.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_forgotten_sequence(void) {
+  static const char *const names[] = {"a sequence without inputs", "without a step", "with a missing input", "with an input of another length", "with an input that isn't a number", "of an unknown kind of output"};
+  static const char *const reasons[] = {"A sequence needs inputs", "A sequence needs inputs", "Each step needs a vector", "Each step needs a vector", "An input isn't a finite number", "The cell's kind of output"};
+  struct test_generator generator = {.seed = 44, .given_count = 0};
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_generator_next, &generator);
+  struct vector *input = vector_create_with_value(1, 0.5);
+  struct vector *longer = vector_create(2);
+  struct vector *no_number = vector_create_with_value(1, (double)NAN);
+  struct vector *const inputs[] = {input, input};
+  struct vector *const missing_inputs[] = {input, NULL};
+  struct vector *const longer_inputs[] = {input, longer};
+  struct vector *const wrong_inputs[] = {input, no_number};
+  struct vector *const *const refused[] = {NULL, inputs, missing_inputs, longer_inputs, wrong_inputs, inputs};
+  const int step_counts[] = {2, 0, 2, 2, 2, 2};
+  int has_vectors = input != NULL && longer != NULL && no_number != NULL;
+  int failures = unit_test_report("a sequence that is refused after another one", cell != NULL && has_vectors != 0, "the cell and the vectors can be created");
+  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]) && cell != NULL; i++) {
+    cell->output_kind = LSTM_OUTPUT_NUMBER;
+    int right_status = lstm_cell_forward(cell, inputs, 2);
+    cell->output_kind = (i == 5) ? (enum lstm_output)-1 : LSTM_OUTPUT_NUMBER;
+    int wrong_status = lstm_cell_forward(cell, refused[i], step_counts[i]);
+    failures += test_log_expect(names[i], right_status == 0 && wrong_status == 1, reasons[i]);
+    cell->output_kind = LSTM_OUTPUT_NUMBER;
+    const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, inputs);
+    failures += test_log_expect("the backward pass after it", gradient == NULL && cell->step_count == 0, "The backward pass needs");
+  }
+  lstm_cell_destroy(cell);
+  vector_destroy(input);
+  vector_destroy(longer);
+  vector_destroy(no_number);
+  return failures;
+}
+
+/**
+ * Check that the steps of a sequence belong to the weights that they were computed with: after an update
+ * or a training, the backward pass needs a new forward pass, and after a refused update it doesn't.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_backward_after_update(void) {
+  struct test_generator generator = {.seed = 45, .given_count = 0};
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_generator_next, &generator);
+  struct vector *number = vector_create_with_value(1, 0.75);
+  struct vector *const sequence[] = {number, number, number};
+  if (cell == NULL || number == NULL) {
+    lstm_cell_destroy(cell);
+    vector_destroy(number);
+    return unit_test_report("a backward pass after an update", 0, "the cell can be created");
+  }
+  int status = lstm_cell_forward(cell, sequence, 3);
+  const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, sequence);
+  double first = (gradient == NULL) ? 0.0 : gradient->layers[LSTM_CELL_OUTPUT].bias->items[0];
+
+  // Refused updates leave the weights and the sequence as they are.
+  static const double wrong_rates[] = {-1.0, NAN, INFINITY};
+  static const char *const names[] = {"an update with a negative learning rate", "with a learning rate that isn't a number", "with an infinite learning rate"};
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(wrong_rates) / sizeof(wrong_rates[0]); i++) {
+    cell->learning_rate = wrong_rates[i];
+    int update_status = lstm_cell_update_trainable_params(cell, cell->gradients);
+    failures += test_log_expect(names[i], update_status, "A cell's learning rate must be");
+  }
+  cell->learning_rate = 0.5;
+  gradient = lstm_cell_backward(cell, sequence);
+  double again = (gradient == NULL) ? 0.0 : gradient->layers[LSTM_CELL_OUTPUT].bias->items[0];
+  failures += unit_test_report("a backward pass after refused updates", status == 0 && first != 0.0 && again == first, "it gives the same gradient again");
+
+  // An update that is done.
+  status = lstm_cell_update_trainable_params(cell, cell->gradients);
+  gradient = lstm_cell_backward(cell, sequence);
+  failures += test_log_expect("a backward pass after an update", status == 0 && gradient == NULL, "The backward pass needs a cell that has run a sequence since");
+  status = lstm_cell_forward(cell, sequence, 3);
+  gradient = lstm_cell_backward(cell, sequence);
+  double new = (gradient == NULL) ? 0.0 : gradient->layers[LSTM_CELL_OUTPUT].bias->items[0];
+  failures += unit_test_report("a backward pass after a new forward pass", status == 0 && new != 0.0 && new != first, "it gives the gradient of the new weights");
+
+  // A training is an update too.
+  struct lstm_cell_training_result *result = lstm_cell_train(cell, sequence, sequence, 3);
+  gradient = lstm_cell_backward(cell, sequence);
+  failures += test_log_expect("a backward pass after a training", result != NULL && gradient == NULL, "The backward pass needs");
+  lstm_cell_training_result_destroy(result);
+  lstm_cell_destroy(cell);
+  vector_destroy(number);
+  return failures;
+}
+
+/**
+ * Check that the backward pass gives finite numbers or nothing, and that the cell learns afterwards.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_infinite_gradient(void) {
+  struct test_generator generator = {.seed = 46, .given_count = 0};
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 2, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_generator_next, &generator);
+  struct vector *input = vector_create_with_value(1, 0.75);
+  struct vector *expected = vector_create(2);
+  if (cell == NULL || input == NULL || expected == NULL) {
+    lstm_cell_destroy(cell);
+    vector_destroy(input);
+    vector_destroy(expected);
+    return unit_test_report("a gradient that isn't finite", 0, "the cell can be created");
+  }
+  struct vector *const inputs[] = {input};
+  struct vector *const outputs[] = {expected};
+
+  // The gradient is the difference: 2 * (raw - 1e308) / 2. Three times 1e308 are too much.
+  expected->items[1] = 1e308;
+  cell->params->layers[LSTM_CELL_OUTPUT].bias->items[1] = -1e308;
+  int status = lstm_cell_forward(cell, inputs, 1);
+  const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, outputs);
+  int failures = test_log_expect("an answer whose gradient is infinite", status == 0 && gradient == NULL, "The gradient isn't finite");
+  expected->items[1] = 0.0;
+  cell->params->layers[LSTM_CELL_OUTPUT].bias->items[1] = 0.0;
+  status = lstm_cell_forward(cell, inputs, 1);
+  gradient = lstm_cell_backward(cell, outputs);
+  failures += unit_test_report("the next gradient", status == 0 && gradient != NULL, "it is there again");
+
+  // The error of a step is written, so it can't be what is expected of the step.
+  cell->output_kind = LSTM_OUTPUT_CLASS;
+  status = lstm_cell_forward(cell, inputs, 1);
+  cell->steps[0]->error->items[0] = 0.75;
+  cell->steps[0]->error->items[1] = 0.25;
+  struct vector *const own_outputs[] = {cell->steps[0]->error};
+  gradient = lstm_cell_backward(cell, own_outputs);
+  failures += test_log_expect("the error of a step as its expected output", status == 0 && gradient == NULL, "An expected output is the error of a step");
+
+  // Each call looks at the setting that it uses.
+  cell->output_kind = (enum lstm_output)3;
+  gradient = lstm_cell_backward(cell, outputs);
+  failures += test_log_expect("a backward pass of an unknown kind of output", gradient == NULL, "The cell's kind of output");
+  lstm_cell_destroy(cell);
+  vector_destroy(input);
+  vector_destroy(expected);
+  return failures;
+}
+
+/**
+ * Check that the vectors of the cell itself can be the next inputs: the sequence reads what stands in them
+ * at the call, and not what the first steps write there.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_own_vectors_as_inputs(void) {
+  struct test_generator generator = {.seed = 47, .given_count = 0};
+  const struct lstm_cell_options options = {.input_size = 2, .states_size = 2, .output_size = 2, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_generator_next, &generator);
+  struct vector *input = vector_create_with_value(2, 0.75);
+  struct vector *const first_inputs[] = {input, input, input};
+  int status = (cell == NULL || input == NULL) ? 1 : lstm_cell_forward(cell, first_inputs, 3);
+  struct vector *output = (status == 0) ? vector_clone(cell->steps[0]->output) : NULL;
+  struct vector *state = (status == 0) ? vector_clone(cell->steps[1]->hidden_state_after) : NULL;
+  struct vector *expected = NULL;
+  if (output != NULL && state != NULL) {
+    // First the cell's own vectors, and then the copies of what stood there.
+    struct vector *const own_inputs[] = {input, cell->steps[0]->output, cell->steps[1]->hidden_state_after};
+    status = lstm_cell_forward(cell, own_inputs, 3);
+    expected = vector_clone(cell->steps[2]->output);
+    struct vector *const copied_inputs[] = {input, output, state};
+    status += lstm_cell_forward(cell, copied_inputs, 3);
+  }
+  int failures = unit_test_report("the cell's own vectors as inputs", status == 0 && expected != NULL, "the sequences run");
+  if (expected != NULL) {
+    failures += unit_test_identical("the cell's own vectors as inputs give what copies of them give", expected->items, cell->steps[2]->output->items, 2);
+  }
+  vector_destroy(expected);
+  vector_destroy(output);
+  vector_destroy(state);
+  vector_destroy(input);
+  lstm_cell_destroy(cell);
+  return failures;
+}
+
+/**
  * Check that an update refuses the gradient of a cell of other sizes, larger ones and smaller ones.
  *
  * @return int
@@ -531,11 +828,13 @@ static int check_other_sizes(void) {
   static const char *const names[] = {"the gradient of a cell with more inputs", "with fewer inputs", "with more outputs", "with fewer outputs", "with more states", "with fewer states"};
   struct prng *prng = prng_create(60);
   struct prng *same_prng = prng_create(60);
-  struct lstm_cell *cell = lstm_cell_create(1, 2, 2, 3, 0.5, test_uniform, prng);
-  struct lstm_cell *untouched = lstm_cell_create(1, 2, 2, 3, 0.5, test_uniform, same_prng);
+  const struct lstm_cell_options options = {.input_size = 2, .states_size = 3, .output_size = 2, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
+  struct lstm_cell *untouched = lstm_cell_create(&options, test_uniform, same_prng);
   int failures = unit_test_report("the gradient of another cell", cell != NULL && untouched != NULL, "the cells can be created");
   for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]) && failures == 0; i++) {
-    struct lstm_cell *other = lstm_cell_create(1, sizes[i][0], sizes[i][1], sizes[i][2], 0.5, test_uniform, prng);
+    const struct lstm_cell_options other_options = {.input_size = sizes[i][0], .states_size = sizes[i][2], .output_size = sizes[i][1], .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
+    struct lstm_cell *other = lstm_cell_create(&other_options, test_uniform, prng);
     int status = (other == NULL) ? 0 : lstm_cell_update_trainable_params(cell, other->params);
     failures += test_log_expect(names[i], status, "The gradient comes from a cell of other sizes");
     lstm_cell_destroy(other);
@@ -564,9 +863,10 @@ static int check_reused_steps(void) {
   const int first_answers[] = {0, 5, 0, 0, 0};
   struct prng *prng = prng_create(50);
   struct prng *same_prng = prng_create(50);
-  struct lstm_cell *small = lstm_cell_create(1, 2, 2, 3, 0.5, test_uniform, prng);
-  struct lstm_cell *large = lstm_cell_create(7, 2, 2, 3, 0.5, test_uniform, same_prng);
-  int is_right = small != NULL && large != NULL;
+  const struct lstm_cell_options options = {.input_size = 2, .states_size = 3, .output_size = 2, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
+  struct lstm_cell *small = lstm_cell_create(&options, test_uniform, prng);
+  struct lstm_cell *large = lstm_cell_create(&options, test_uniform, same_prng);
+  int is_right = small != NULL && large != NULL && lstm_internal_cell_reserve_steps(large, 7) == 0;
   for (size_t i = 0; i < sizeof(step_counts) / sizeof(step_counts[0]) && is_right != 0; i++) {
     struct test_sequence *sequence = test_sequence_create(small, step_counts[i], first_answers[i], prng);
     struct lstm_cell_training_result *first = lstm_cell_train(small, sequence->inputs, sequence->outputs, step_counts[i]);
@@ -577,7 +877,7 @@ static int check_reused_steps(void) {
     test_sequence_destroy(sequence);
   }
   int failures = unit_test_report("sequences of 3, 7, 2, 7 and 1 steps", is_right, "the cell's room for steps changes no weight");
-  failures += unit_test_report("the cell has the longest sequence's steps", is_right != 0 && small->units == 7 && small->step_count == 1, "and knows how many the last one had");
+  failures += unit_test_report("the cell has the longest sequence's steps", is_right != 0 && small->step_capacity == 7, "and no more");
   lstm_cell_destroy(small);
   lstm_cell_destroy(large);
   prng_destroy(prng);
@@ -594,7 +894,8 @@ static int check_reused_steps(void) {
  */
 static int check_first_states(void) {
   struct prng *prng = prng_create(60);
-  struct lstm_cell *cell = lstm_cell_create(2, 1, 1, 2, 0.1, test_uniform, prng);
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
   struct test_sequence *sequence = (cell == NULL) ? NULL : test_sequence_create(cell, 2, 0, prng);
   prng_destroy(prng);
   if (sequence == NULL) {
@@ -602,20 +903,20 @@ static int check_first_states(void) {
     return unit_test_report("the first states", 0, "the cell and the sequence can be created");
   }
   int status = lstm_cell_forward(cell, sequence->inputs, 2);
-  double without_memory = cell->timestamps[1]->output->items[0];
-  cell->timestamps[0]->in_c->items[1] = 0.5;
-  cell->timestamps[0]->in_h->items[0] = 0.5;
+  double without_memory = cell->steps[1]->output->items[0];
+  cell->steps[0]->cell_state_before->items[1] = 0.5;
+  cell->steps[0]->hidden_state_before->items[0] = 0.5;
   status += lstm_cell_forward(cell, sequence->inputs, 2);
-  double with_memory = cell->timestamps[1]->output->items[0];
+  double with_memory = cell->steps[1]->output->items[0];
   status += lstm_cell_reset(cell);
   status += lstm_cell_forward(cell, sequence->inputs, 2);
-  double after_reset = cell->timestamps[1]->output->items[0];
+  double after_reset = cell->steps[1]->output->items[0];
 
   // A training runs the sequence with the weights from before its update.
-  cell->timestamps[0]->in_c->items[1] = 0.5;
-  cell->timestamps[0]->in_h->items[0] = 0.5;
+  cell->steps[0]->cell_state_before->items[1] = 0.5;
+  cell->steps[0]->hidden_state_before->items[0] = 0.5;
   struct lstm_cell_training_result *result = lstm_cell_train(cell, sequence->inputs, sequence->outputs, 2);
-  double in_training = cell->timestamps[1]->output->items[0];
+  double in_training = cell->steps[1]->output->items[0];
   int is_trained = result != NULL;
   lstm_cell_training_result_destroy(result);
   test_sequence_destroy(sequence);
@@ -636,7 +937,8 @@ static int check_first_states(void) {
  */
 static int check_training(void) {
   struct prng *prng = prng_create(70);
-  struct lstm_cell *cell = lstm_cell_create(4, 2, 1, 4, 0.25, test_uniform, prng);
+  const struct lstm_cell_options options = {.input_size = 2, .states_size = 4, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.25};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
   struct test_sequence *sequence = (cell == NULL) ? NULL : test_sequence_create(cell, 4, 1, prng);
   prng_destroy(prng);
   if (sequence == NULL) {
@@ -678,32 +980,41 @@ static int check_training(void) {
 }
 
 /**
- * Check updates at the end of the range of a double. The number that matters is the last one of its block.
+ * Check updates at the end of the range of a double, for the last number of each layer's weights and of
+ * its bias.
  *
  * @return int
  *   The number of failed checks.
  */
 static int check_update_range(void) {
-  struct prng prng;
-  prng_seed(&prng, 43);
-  struct lstm_cell *cell = lstm_cell_create(1, 1, 1, 2, 1.0, test_uniform, &prng);
+  struct test_generator generator = {.seed = 43, .given_count = 0};
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 1.0};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_generator_next, &generator);
   if (cell == NULL) {
     return unit_test_report("an update at the end of the range", 0, "the cell can be created");
   }
+  int failures = 0;
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    struct lstm_number_list weights = lstm_internal_parameters_list(cell->params, index);
+    struct lstm_number_list gradient = lstm_internal_parameters_list(cell->gradients, index);
+    double *weight = &weights.values[weights.count - 1];
+    double *slope = &gradient.values[gradient.count - 1];
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "list %d of the weights and biases", index);
 
-  // 1.5e308 + 1.5e308 is too large for a double.
-  struct vector *bias = cell->params->b_o;
-  struct vector *gradient = cell->gradients->b_o;
-  bias->items[1] = 1.5e308;
-  gradient->items[1] = -1.5e308;
-  int status = lstm_cell_update_trainable_params(cell, cell->gradients);
-  int failures = test_log_expect("an update over the end of the range", status, "An update would make a weight");
-  failures += unit_test_report("an update over the end of the range", bias->items[1] == 1.5e308, "the weight stays");
+    // 1.5e308 + 1.5e308 is too large for a double.
+    *weight = 1.5e308;
+    *slope = -1.5e308;
+    int status = lstm_cell_update_trainable_params(cell, cell->gradients);
+    failures += test_log_expect(name, status, "An update would make a weight");
+    failures += unit_test_report("an update over the end of the range leaves the weight", *weight == 1.5e308, name);
 
-  // 1.5e308 - 1.5e308 is 0.
-  gradient->items[1] = 1.5e308;
-  status = lstm_cell_update_trainable_params(cell, cell->gradients);
-  failures += unit_test_report("an update from the end of the range", status == 0 && bias->items[1] == 0.0, "it is done");
+    // 1.5e308 - 1.5e308 is 0.
+    *slope = 1.5e308;
+    status = lstm_cell_update_trainable_params(cell, cell->gradients);
+    failures += unit_test_report("an update from the end of the range is done", status == 0 && *weight == 0.0, name);
+    *slope = 0.0;
+  }
   lstm_cell_destroy(cell);
   return failures;
 }
@@ -715,14 +1026,14 @@ static int check_update_range(void) {
  *   The number of failed checks.
  */
 static int check_mean_of_answers(void) {
-  struct lstm_cell *cell = lstm_internal_cell_create_zeros(1, 1, 1, 1, 0.0);
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_YES_NO, .learning_rate = 0.0};
+  struct lstm_cell *cell = lstm_internal_cell_create_zeros(&options);
   struct vector *input = vector_create(1);
   struct vector *yes = vector_create_with_value(1, 1.0);
   struct vector *no = vector_create(1);
   struct lstm_cell_training_result *result = NULL;
   if (cell != NULL && input != NULL) {
     // Three of the four answers are a yes, and one step has none.
-    cell->output_kind = LSTM_OUTPUT_YES_NO;
     struct vector *const inputs[] = {input, input, input, input, input};
     struct vector *const outputs[] = {yes, no, NULL, yes, yes};
     result = lstm_cell_train(cell, inputs, outputs, 5);
@@ -743,6 +1054,7 @@ static int check_mean_of_answers(void) {
 /** {@inheritdoc} */
 int run_lstm_cell_unit_tests(void) {
   int failures = check_starting_weights();
+  failures += check_drawing_order();
   failures += check_drawn_weights();
   failures += check_starting_gates();
   failures += check_same_seed();
@@ -757,7 +1069,13 @@ int run_lstm_cell_unit_tests(void) {
   for (size_t i = 0; i < sizeof(refused_trainings) / sizeof(refused_trainings[0]); i++) {
     failures += check_refused_training(&refused_trainings[i]);
   }
+  failures += check_wrong_generators();
   failures += check_other_refusals();
+  failures += check_empty_structs();
+  failures += check_forgotten_sequence();
+  failures += check_backward_after_update();
+  failures += check_infinite_gradient();
+  failures += check_own_vectors_as_inputs();
   failures += check_other_sizes();
   failures += check_update_range();
   test_log_stop();

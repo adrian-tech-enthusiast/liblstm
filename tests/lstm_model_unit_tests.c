@@ -175,11 +175,9 @@ static struct lstm_cell *create_cell(enum lstm_output output) {
   if (prng == NULL) {
     return NULL;
   }
-  struct lstm_cell *cell = lstm_cell_create(1, INPUT_SIZE, OUTPUT_SIZE, STATES_SIZE, 0.0, test_uniform, prng);
+  const struct lstm_cell_options options = {.input_size = INPUT_SIZE, .states_size = STATES_SIZE, .output_size = OUTPUT_SIZE, .output = output, .learning_rate = 0.0};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
   prng_destroy(prng);
-  if (cell != NULL) {
-    cell->output_kind = output;
-  }
   return cell;
 }
 
@@ -381,20 +379,20 @@ static int check_extreme_gradients(void) {
   }
   struct lstm_cell_trainable_params *params = model->cell->params;
   lstm_internal_parameters_clear(params);
-  params->w_y->items[0] = 1.0;
+  params->layers[LSTM_CELL_OUTPUT].weights->items[0] = 1.0;
   input->items[0] = 1e200;
 
   // First the right answer: no loss, and no gradient.
   double loss = UNTOUCHED_LOSS;
   int status = lstm_model_train(model, &input, &expected, 1, &loss);
-  int failures = unit_test_report("a gradient of zeros", status == 0 && loss == 0.0 && params->w_c->items[0] == 0.0, "it changes nothing");
+  int failures = unit_test_report("a gradient of zeros", status == 0 && loss == 0.0 && params->layers[LSTM_CANDIDATE].weights->items[0] == 0.0, "it changes nothing");
 
   // Then the wrong one. The bias of the output has a gradient of 2, which is nothing beside the other.
   expected->items[0] = 1.0;
   status = lstm_model_train(model, &input, &expected, 1, &loss);
   failures += unit_test_report("a gradient of 5e199", status == 0 && loss == 1.0, "the training works");
-  failures += unit_test_value("a gradient of 5e199: the candidate's weight", params->w_c->items[0], 0.5, TOLERANCE);
-  failures += unit_test_value("a gradient of 5e199: the output's bias", params->b_y->items[0], 0.0, TOLERANCE);
+  failures += unit_test_value("a gradient of 5e199: the candidate's weight", params->layers[LSTM_CANDIDATE].weights->items[0], 0.5, TOLERANCE);
+  failures += unit_test_value("a gradient of 5e199: the output's bias", params->layers[LSTM_CELL_OUTPUT].bias->items[0], 0.0, TOLERANCE);
   matrix_destroy(input);
   matrix_destroy(expected);
   lstm_model_destroy(model);
@@ -437,7 +435,7 @@ static int check_prediction(enum lstm_output output, const char *name) {
       break;
     }
     for (int step = 0; step < prediction->rows; step++) {
-      failures += unit_test_identical(name, &prediction->items[(size_t)step * OUTPUT_SIZE], cell->timestamps[step]->output->items, OUTPUT_SIZE);
+      failures += unit_test_identical(name, &prediction->items[(size_t)step * OUTPUT_SIZE], cell->steps[step]->output->items, OUTPUT_SIZE);
     }
     matrix_destroy(prediction);
   }
@@ -474,7 +472,7 @@ static int check_refused_options(void) {
   cases[7].gradient_limit = (double)INFINITY;
   cases[8].output = (enum lstm_output)3;
   const char *const names[] = {"no input", "no states", "a negative number of outputs", "a negative learning rate", "a learning rate that isn't a number", "a negative limit", "a limit that isn't a number", "an infinite limit", "an unknown kind of output"};
-  const char *const reasons[] = {sizes_reason, sizes_reason, sizes_reason, rate_reason, rate_reason, limit_reason, limit_reason, limit_reason, "The model's kind of output isn't one of"};
+  const char *const reasons[] = {sizes_reason, sizes_reason, sizes_reason, rate_reason, rate_reason, limit_reason, limit_reason, limit_reason, "The cell's kind of output isn't one of"};
   int failures = 0;
   for (size_t i = 0; i < case_count; i++) {
     struct lstm_model *model = create_model(&cases[i]);
@@ -489,6 +487,11 @@ static int check_refused_options(void) {
   const struct lstm_model_options options = get_options();
   model = lstm_model_create(&options, NULL, NULL);
   failures += test_log_expect("a model without a generator", model == NULL, "A new model needs a generator");
+  lstm_model_destroy(model);
+  const double numbers[] = {0.5, 0.25, NAN};
+  struct unit_test_planned_numbers wrong = {.numbers = numbers, .count = 3, .given_count = 0};
+  model = lstm_model_create(&options, unit_test_next_number, &wrong);
+  failures += test_log_expect("a model whose generator gives NaN", model == NULL && wrong.given_count == 3, "The generator for the first weights");
   lstm_model_destroy(model);
   return failures;
 }
@@ -688,20 +691,20 @@ static int check_infinite_results(struct refusal_scene *scene) {
   struct lstm_cell *cell = scene->model->cell;
 
   // An output of 1e200: its squared error is too large for a double.
-  cell->params->b_y->items[0] = 1e200;
-  scene->untouched->params->b_y->items[0] = 1e200;
+  cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 1e200;
+  scene->untouched->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 1e200;
   int failures = expect_refused_training(scene, "an infinite loss", "The loss of a training isn't a finite number");
 
   // An output that is infinite itself.
-  cell->params->b_y->items[0] = (double)INFINITY;
-  scene->untouched->params->b_y->items[0] = (double)INFINITY;
+  cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = (double)INFINITY;
+  scene->untouched->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = (double)INFINITY;
   failures += expect_refused_training(scene, "an infinite output", "The output of a step isn't a finite number");
   const struct matrix *prediction = lstm_model_predict(scene->model, scene->batch.inputs[0]);
   failures += test_log_expect("the prediction of an infinite output", prediction == NULL, "The output of a step isn't a finite number");
 
   // An error of about 1e10, and the largest learning rate: the new weights would be infinite.
-  cell->params->b_y->items[0] = 1e10;
-  scene->untouched->params->b_y->items[0] = 1e10;
+  cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 1e10;
+  scene->untouched->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 1e10;
   cell->learning_rate = DBL_MAX;
   failures += expect_refused_training(scene, "an infinite weight", "An update would make a weight that isn't a finite number");
   return failures;

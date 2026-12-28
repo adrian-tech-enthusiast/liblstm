@@ -15,7 +15,7 @@
 
 /** {@inheritdoc} */
 void lstm_internal_log_refusal(const char *reason) {
-  logger_log(LOGGER_ERROR, "lstm", reason, 0);
+  logger_log(LOGGER_ERROR, "lstm", reason);
 }
 
 /** {@inheritdoc} */

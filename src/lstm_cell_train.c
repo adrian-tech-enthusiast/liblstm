@@ -7,6 +7,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <allocator.h>
+#include "lstm_cell.h"
 #include "lstm_cell_backward.h"
 #include "lstm_cell_forward.h"
 #include "lstm_log.h"
@@ -34,6 +35,13 @@ static int learn_sequence(struct lstm_cell *cell, struct vector *const *outputs,
 
 /** {@inheritdoc} */
 struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs, int step_count) {
+  if (lstm_internal_cell_is_missing(cell)) {
+    lstm_internal_log_refusal("There is no cell to train.");
+    return NULL;
+  }
+
+  // Whatever happens, the cell holds no sequence after this.
+  cell->step_count = 0;
   if (lstm_internal_cell_check_inputs(cell, inputs, step_count) != 0 || lstm_internal_cell_check_outputs(cell, outputs, step_count) != 0) {
     return NULL;
   }
@@ -51,6 +59,7 @@ struct lstm_cell_training_result *lstm_cell_train(struct lstm_cell *cell, struct
   if (status == 0) {
     status = learn_sequence(cell, outputs, result);
   }
+  cell->step_count = 0;
   if (status != 0) {
     lstm_cell_training_result_destroy(result);
     return NULL;

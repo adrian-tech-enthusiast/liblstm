@@ -31,14 +31,14 @@
 struct training_job {
 
   /**
-   * The short one, for which the cell has room.
+   * The short one, which is longer than the one step that a new cell has.
    *
    * @var struct test_sequence *short_sequence.
    */
   struct test_sequence *short_sequence;
 
   /**
-   * The long one, for which it needs more steps.
+   * The long one, which needs more steps still.
    *
    * @var struct test_sequence *long_sequence.
    */
@@ -53,9 +53,9 @@ struct training_job {
  */
 static struct lstm_cell *create_cell(void) {
   // The generator needs no memory, so every request is the library's.
-  struct prng prng;
-  prng_seed(&prng, 5);
-  return lstm_cell_create(SHORT_STEPS, 2, 1, 3, 0.5, test_uniform, &prng);
+  struct test_generator generator = {.seed = 5, .given_count = 0};
+  const struct lstm_cell_options options = {.input_size = 2, .states_size = 3, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
+  return lstm_cell_create(&options, test_generator_next, &generator);
 }
 
 /**
@@ -220,9 +220,8 @@ struct model_job {
  */
 static struct lstm_model *create_model(void) {
   const struct lstm_model_options options = {.input_size = 2, .states_size = 3, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5, .gradient_limit = 0.01};
-  struct prng prng;
-  prng_seed(&prng, 5);
-  return lstm_model_create(&options, test_uniform, &prng);
+  struct test_generator generator = {.seed = 5, .given_count = 0};
+  return lstm_model_create(&options, test_generator_next, &generator);
 }
 
 /**

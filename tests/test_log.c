@@ -61,7 +61,7 @@ static const struct logger_destination destination = {.write_message = keep_mess
 int test_log_start(void) {
   kept.count = 0;
   kept.text[0] = '\0';
-  return logger_add(&destination);
+  return logger_add_destination(&destination);
 }
 
 /** {@inheritdoc} */
@@ -87,5 +87,5 @@ int test_log_take(void) {
 
 /** {@inheritdoc} */
 void test_log_stop(void) {
-  (void)logger_remove(&destination);
+  (void)logger_remove_destination(&destination);
 }

@@ -144,7 +144,7 @@ static void draw_numbers(struct prng *prng, int *a, int *b) {
 // Write a number as a column, one bit in each row, the lowest first.
 static void write_bits(struct matrix *matrix, int column, int number) {
   for (int step = 0; step < STEPS; step++) {
-    matrix_set(matrix, step, column, (number >> step) & 1);
+    (void)matrix_set(matrix, step, column, (number >> step) & 1); // It refuses only a place outside of the matrix.
   }
 }
 
@@ -257,11 +257,11 @@ sums of two numbers from 0 to 99, and then answers the other 1,000. With the see
 29+44 =  73
 84+28 = 112
 4+67 =  71
-996 of 1000 sums that it has never seen are right.
+988 of 1000 sums that it has never seen are right.
 ```
 
-Another seed gives other first weights: `./add_text 2` gets 972 right. Of the seeds 1 to 10, nine get at
-least 970, and the seed 5 gets 910. Each run takes about 20 seconds on one core of the same processor.
+Another seed gives other first weights: `./add_text 2` gets 975 right. Each of the seeds 1 to 10 gets
+from 975 to 996. A run takes about 20 seconds on one core of the same processor.
 
 ### Compiling
 
@@ -287,15 +287,14 @@ Each function is described in [`include/lstm.h`](include/lstm.h):
 | `lstm_pair_train()` | does one update with some questions and their answers, and gives their mean loss before it |
 | `lstm_pair_predict()` | gives the answer to a question, as many steps as you ask for |
 | `lstm_pair_save()`, `lstm_pair_open()` | write an encoder-decoder into one file, and make an encoder-decoder of the file |
-| `lstm_cell_create()`, `lstm_cell_reset()`, `lstm_cell_destroy()` | make a cell, set the states before its first step to zero, and free it |
+| `lstm_cell_create()`, `lstm_cell_reset()`, `lstm_cell_destroy()` | make a cell from its options, set the states before its first step to zero, and free it |
 | `lstm_cell_forward()` | runs a sequence through the cell |
 | `lstm_cell_backward()`, `lstm_cell_update_trainable_params()` | compute the gradients, and apply them |
 | `lstm_cell_train()`, `lstm_cell_training_result_print()`, `lstm_cell_training_result_destroy()` | do one training step, and print and free its result |
 | `lstm_cell_print()` | prints a cell |
 
-A model's options say what its output is: `LSTM_OUTPUT_NUMBER`, `LSTM_OUTPUT_YES_NO` or
-`LSTM_OUTPUT_CLASS`. A new cell gives numbers; set its `output_kind` before the first sequence for
-another kind.
+The options of a model or a cell say what its output is: `LSTM_OUTPUT_NUMBER`, `LSTM_OUTPUT_YES_NO` or
+`LSTM_OUTPUT_CLASS`.
 
 ### The file of a model
 

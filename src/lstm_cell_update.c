@@ -5,6 +5,7 @@
  */
 
 #include <math.h>
+#include "lstm_cell.h"
 #include "lstm_cell_parameters.h"
 #include "lstm_cell_update.h"
 #include "lstm_log.h"
@@ -32,8 +33,18 @@ static int have_same_sizes(const struct lstm_cell_trainable_params *first, const
   return 1;
 }
 
-/** {@inheritdoc} */
-int lstm_internal_cell_is_update_finite(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
+/**
+ * Tell whether an update would give finite weights only.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell.
+ * @param const struct lstm_cell_trainable_params *gradients
+ *   The gradient, from a cell of the same sizes.
+ *
+ * @return int
+ *   1 when it would; otherwise 0.
+ */
+static int is_update_finite(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
     struct lstm_number_list weights = lstm_internal_parameters_list(cell->params, index);
     struct lstm_number_list gradient = lstm_internal_parameters_list(gradients, index);
@@ -47,15 +58,19 @@ int lstm_internal_cell_is_update_finite(const struct lstm_cell *cell, const stru
   return 1;
 }
 
-/**
- * Subtract the gradient times the learning rate from every weight and bias.
- *
- * @param struct lstm_cell *cell
- *   The cell.
- * @param const struct lstm_cell_trainable_params *gradients
- *   The gradient, from a cell of the same sizes.
- */
-static void subtract_gradients(struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
+/** {@inheritdoc} */
+int lstm_internal_cell_check_update(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
+  if (!lstm_internal_is_finite_non_negative(cell->learning_rate)) {
+    return lstm_internal_refuse(LSTM_LEARNING_RATE_REASON);
+  }
+  if (!is_update_finite(cell, gradients)) {
+    return lstm_internal_refuse("An update would make a weight that isn't a finite number. The learning rate may be too high.");
+  }
+  return 0;
+}
+
+/** {@inheritdoc} */
+void lstm_internal_cell_subtract_gradients(struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
     struct lstm_number_list weights = lstm_internal_parameters_list(cell->params, index);
     struct lstm_number_list gradient = lstm_internal_parameters_list(gradients, index);
@@ -64,21 +79,23 @@ static void subtract_gradients(struct lstm_cell *cell, const struct lstm_cell_tr
       weights.values[i] -= change;
     }
   }
+
+  // The steps belong to the weights before, and the backward pass would mix the two.
+  cell->step_count = 0;
 }
 
 /** {@inheritdoc} */
 int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients) {
-  if (cell == NULL || gradients == NULL) {
+  if (lstm_internal_cell_is_missing(cell) || !lstm_internal_parameters_are_complete(gradients)) {
     return lstm_internal_refuse("An update needs a cell and a gradient.");
   }
   if (!have_same_sizes(cell->params, gradients)) {
     return lstm_internal_refuse("The gradient comes from a cell of other sizes.");
   }
-
-  // All of them are looked at first, so that a refusal leaves no weight changed.
-  if (!lstm_internal_cell_is_update_finite(cell, gradients)) {
-    return lstm_internal_refuse("An update would make a weight that isn't a finite number. The learning rate may be too high.");
+  // All new weights are looked at first, so that a refusal leaves no weight changed.
+  if (lstm_internal_cell_check_update(cell, gradients) != 0) {
+    return 1;
   }
-  subtract_gradients(cell, gradients);
+  lstm_internal_cell_subtract_gradients(cell, gradients);
   return 0;
 }

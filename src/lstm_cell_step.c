@@ -13,17 +13,17 @@
  *
  * @param const struct lstm_cell *cell
  *   The cell, whose sizes are set.
- * @param struct lstm_cell_timestamp *step
+ * @param struct lstm_cell_step *step
  *   The step.
  *
  * @return int
  *   0 on success; otherwise 1, when the memory is missing.
  */
-static int create_step_vectors(const struct lstm_cell *cell, struct lstm_cell_timestamp *step) {
-  struct vector **const states[] = {&step->in_h, &step->in_c, &step->out_h, &step->out_c};
+static int create_step_vectors(const struct lstm_cell *cell, struct lstm_cell_step *step) {
+  struct vector **const states[] = {&step->hidden_state_before, &step->cell_state_before, &step->hidden_state_after, &step->cell_state_after};
   struct vector **const outputs[] = {&step->output, &step->raw_output, &step->error};
-  struct vector **const gates[] = {&step->cache_f, &step->cache_i, &step->cache_c, &step->cache_o};
-  struct vector **const gate_inputs[] = {&step->cache_x};
+  struct vector **const gates[] = {&step->forget_gate, &step->input_gate, &step->candidate, &step->output_gate};
+  struct vector **const gate_inputs[] = {&step->gate_input};
   int status = lstm_internal_create_vectors(states, sizeof(states) / sizeof(states[0]), cell->states_size);
   status |= lstm_internal_create_vectors(outputs, sizeof(outputs) / sizeof(outputs[0]), cell->output_size);
   status |= lstm_internal_create_vectors(gates, sizeof(gates) / sizeof(gates[0]), cell->states_size);
@@ -32,8 +32,8 @@ static int create_step_vectors(const struct lstm_cell *cell, struct lstm_cell_ti
 }
 
 /** {@inheritdoc} */
-struct lstm_cell_timestamp *lstm_internal_cell_step_create(const struct lstm_cell *cell) {
-  struct lstm_cell_timestamp *step = allocator_allocate_zeroed(1, sizeof *step);
+struct lstm_cell_step *lstm_internal_cell_step_create(const struct lstm_cell *cell) {
+  struct lstm_cell_step *step = allocator_allocate_zeroed(1, sizeof *step);
   if (step == NULL) {
     return NULL;
   }
@@ -45,19 +45,19 @@ struct lstm_cell_timestamp *lstm_internal_cell_step_create(const struct lstm_cel
 }
 
 /** {@inheritdoc} */
-void lstm_internal_cell_step_destroy(struct lstm_cell_timestamp *step) {
+void lstm_internal_cell_step_destroy(struct lstm_cell_step *step) {
   // vector_destroy() does nothing for NULL.
-  vector_destroy(step->in_h);
-  vector_destroy(step->in_c);
-  vector_destroy(step->out_h);
-  vector_destroy(step->out_c);
+  vector_destroy(step->hidden_state_before);
+  vector_destroy(step->cell_state_before);
+  vector_destroy(step->hidden_state_after);
+  vector_destroy(step->cell_state_after);
   vector_destroy(step->output);
   vector_destroy(step->raw_output);
   vector_destroy(step->error);
-  vector_destroy(step->cache_f);
-  vector_destroy(step->cache_i);
-  vector_destroy(step->cache_c);
-  vector_destroy(step->cache_o);
-  vector_destroy(step->cache_x);
+  vector_destroy(step->forget_gate);
+  vector_destroy(step->input_gate);
+  vector_destroy(step->candidate);
+  vector_destroy(step->output_gate);
+  vector_destroy(step->gate_input);
   allocator_free(step);
 }
