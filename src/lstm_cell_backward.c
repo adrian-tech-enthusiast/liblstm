@@ -21,6 +21,7 @@
 
 #include <math.h>
 #include <activation.h>
+#include <num.h>
 #include "lstm_cell.h"
 #include "lstm_cell_backward.h"
 #include "lstm_cell_parameters.h"
@@ -92,14 +93,11 @@ double lstm_internal_cell_compare_step(struct lstm_cell *cell, int index, const 
  *   The gradient of the layer.
  */
 static void add_layer_gradient(const struct vector *d, const struct vector *x, struct lstm_layer gradient) {
-  int columns = gradient.weights->columns;
-  const double *values = x->items;
+  size_t columns = (size_t)gradient.weights->columns;
   for (int row = 0; row < gradient.weights->rows; row++) {
-    double *row_gradient = &gradient.weights->items[(size_t)row * (size_t)columns];
+    double *row_gradient = &gradient.weights->items[(size_t)row * columns];
     double by_sum = d->items[row];
-    for (int column = 0; column < columns; column++) {
-      row_gradient[column] += by_sum * values[column];
-    }
+    num_add_multiple(by_sum, x->items, row_gradient, columns);
     gradient.bias->items[row] += by_sum;
   }
 }
@@ -118,13 +116,9 @@ static void add_layer_gradient(const struct vector *d, const struct vector *x, s
 static void add_input_gradient(const struct matrix *w, const struct vector *d, struct vector *d_x) {
   int count = d_x->count;
   int first_column = w->columns - count;
-  double *gradient = d_x->items;
   for (int row = 0; row < w->rows; row++) {
     const double *weights = &w->items[((size_t)row * (size_t)w->columns) + (size_t)first_column];
-    double by_sum = d->items[row];
-    for (int column = 0; column < count; column++) {
-      gradient[column] += weights[column] * by_sum;
-    }
+    num_add_multiple(d->items[row], weights, d_x->items, (size_t)count);
   }
 }
 
@@ -174,9 +168,7 @@ static void compute_gate_gradients(const struct lstm_cell_step *step, struct lst
  */
 static void add_output_part(struct lstm_cell *cell, const struct lstm_cell_step *step, double scale, const struct lstm_cell_trainable_params *sum) {
   struct vector *d_y = cell->workspace->d_y;
-  for (int i = 0; i < d_y->count; i++) {
-    d_y->items[i] = scale * step->error->items[i];
-  }
+  num_scale(scale, step->error->items, d_y->items, (size_t)d_y->count);
   add_layer_gradient(d_y, step->hidden_state_after, sum->layers[LSTM_CELL_OUTPUT]);
   add_input_gradient(cell->params->layers[LSTM_CELL_OUTPUT].weights, d_y, cell->workspace->d_h);
 }
@@ -207,9 +199,7 @@ static void add_gates_part(const struct lstm_cell_workspace *workspace, const st
  *   The workspace, with the gradients by the sums of the gates. Its d_h is written.
  */
 static void compute_hidden_gradient(const struct lstm_cell_trainable_params *parameters, struct lstm_cell_workspace *workspace) {
-  for (int j = 0; j < workspace->d_h->count; j++) {
-    workspace->d_h->items[j] = 0.0;
-  }
+  num_fill(0.0, workspace->d_h->items, (size_t)workspace->d_h->count);
   add_input_gradient(parameters->layers[LSTM_FORGET_GATE].weights, workspace->d_f, workspace->d_h);
   add_input_gradient(parameters->layers[LSTM_INPUT_GATE].weights, workspace->d_i, workspace->d_h);
   add_input_gradient(parameters->layers[LSTM_CANDIDATE].weights, workspace->d_g, workspace->d_h);

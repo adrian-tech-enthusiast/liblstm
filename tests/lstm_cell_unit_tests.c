@@ -7,7 +7,6 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <allocator.h>
 #include <test.h>
 #include "../include/lstm.h"
 #include "../src/lstm_cell.h"
@@ -122,7 +121,7 @@ static int check_drawing_order(void) {
     int wrong_count = 0;
     for (int i = 0; i < weights->rows * weights->columns; i++) {
       double expected = limit * ((number / 16.0) - 1.0);
-      wrong_count += fabs(weights->items[i] - expected) > TOLERANCE;
+      wrong_count += unit_test_is_close(weights->items[i], expected, TOLERANCE) ? 0 : 1;
       number++;
     }
     failures += unit_test_report("the weights are drawn in the order of the layers", wrong_count == 0, names[place]);
@@ -786,6 +785,52 @@ static int check_infinite_gradient(void) {
 }
 
 /**
+ * Check that a gradient is refused when a single number of it is infinite: the bias of the candidate.
+ *
+ * The input gate and the output gate are open, the forget gate is closed, and every other number of the
+ * cell is 0 but for the output's weight. So each of the two steps adds 1.6e308 to this bias, and 0 to
+ * everything else in the gates.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_one_infinite_number(void) {
+  struct test_generator generator = {.seed = 47, .given_count = 0};
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_generator_next, &generator);
+  struct vector *input = vector_create(1);
+  struct vector *expected = vector_create_with_value(1, -4e307);
+  if (cell == NULL || input == NULL || expected == NULL) {
+    lstm_cell_destroy(cell);
+    vector_destroy(input);
+    vector_destroy(expected);
+    return unit_test_report("a gradient with one infinite number", 0, "the cell can be created");
+  }
+  lstm_internal_parameters_clear(cell->params);
+  cell->params->layers[LSTM_INPUT_GATE].bias->items[0] = 40.0;
+  cell->params->layers[LSTM_OUTPUT_GATE].bias->items[0] = 40.0;
+  cell->params->layers[LSTM_FORGET_GATE].bias->items[0] = -800.0;
+  cell->params->layers[LSTM_CELL_OUTPUT].weights->items[0] = 4.0;
+  struct vector *const inputs[] = {input, input};
+  struct vector *const outputs[] = {expected, expected};
+  int status = lstm_cell_forward(cell, inputs, 2);
+  const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, outputs);
+  int failures = test_log_expect("a gradient with one infinite number", status == 0 && gradient == NULL, "The gradient isn't finite");
+  int infinite_count = 0;
+  for (int index = 0; index < LSTM_LIST_COUNT; index++) {
+    struct lstm_number_list list = lstm_internal_parameters_list(cell->gradients, index);
+    for (size_t i = 0; i < list.count; i++) {
+      infinite_count += isfinite(list.values[i]) ? 0 : 1;
+    }
+  }
+  failures += unit_test_report("a gradient with one infinite number", infinite_count == 1, "all the others are finite");
+  lstm_cell_destroy(cell);
+  vector_destroy(input);
+  vector_destroy(expected);
+  return failures;
+}
+
+/**
  * Check that the vectors of the cell itself can be the next inputs: the sequence reads what stands in them
  * at the call, and not what the first steps write there.
  *
@@ -891,6 +936,20 @@ static int check_reused_steps(void) {
 }
 
 /**
+ * Give a cell with two states a memory from before its first step.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell.
+ */
+static void set_first_states(const struct lstm_cell *cell) {
+  const struct lstm_cell_step *first = cell->steps[0];
+  first->hidden_state_before->items[0] = 0.5;
+  first->hidden_state_before->items[1] = 0.25;
+  first->cell_state_before->items[0] = -0.75;
+  first->cell_state_before->items[1] = 0.5;
+}
+
+/**
  * Check that a sequence starts from the states before the first step, and that a reset and a training
  * make them zero.
  *
@@ -909,8 +968,7 @@ static int check_first_states(void) {
   }
   int status = lstm_cell_forward(cell, sequence->inputs, 2);
   double without_memory = cell->steps[1]->output->items[0];
-  cell->steps[0]->cell_state_before->items[1] = 0.5;
-  cell->steps[0]->hidden_state_before->items[0] = 0.5;
+  set_first_states(cell);
   status += lstm_cell_forward(cell, sequence->inputs, 2);
   double with_memory = cell->steps[1]->output->items[0];
   status += lstm_cell_reset(cell);
@@ -918,8 +976,7 @@ static int check_first_states(void) {
   double after_reset = cell->steps[1]->output->items[0];
 
   // A training runs the sequence with the weights from before its update.
-  cell->steps[0]->cell_state_before->items[1] = 0.5;
-  cell->steps[0]->hidden_state_before->items[0] = 0.5;
+  set_first_states(cell);
   struct lstm_cell_training_result *result = lstm_cell_train(cell, sequence->inputs, sequence->outputs, 2);
   double in_training = cell->steps[1]->output->items[0];
   int is_trained = result != NULL;
@@ -1080,6 +1137,7 @@ int run_lstm_cell_unit_tests(void) {
   failures += check_forgotten_sequence();
   failures += check_backward_after_update();
   failures += check_infinite_gradient();
+  failures += check_one_infinite_number();
   failures += check_own_vectors_as_inputs();
   failures += check_other_sizes();
   failures += check_update_range();

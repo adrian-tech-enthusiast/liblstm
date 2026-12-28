@@ -4,6 +4,7 @@
  *   sequences here, and run them through a cell.
  */
 
+#include <num.h>
 #include "lstm_cell_forward.h"
 #include "lstm_log.h"
 #include "lstm_output.h"
@@ -21,7 +22,9 @@ int lstm_internal_batch_check_lists(const struct lstm_batch *batch) {
 int lstm_internal_sequence_find_most_rows(struct matrix *const *matrices, size_t count) {
   int most_rows = 0;
   for (size_t i = 0; i < count; i++) {
-    most_rows = (matrices[i]->rows > most_rows) ? matrices[i]->rows : most_rows;
+    if (matrices[i]->rows > most_rows) {
+      most_rows = matrices[i]->rows;
+    }
   }
   return most_rows;
 }
@@ -34,9 +37,7 @@ const double* lstm_internal_sequence_row(const struct matrix *matrix, int row) {
 /** {@inheritdoc} */
 void lstm_internal_sequence_write_row(struct matrix *matrix, int row, const struct vector *values) {
   double *place = &matrix->items[(size_t)row * (size_t)matrix->columns];
-  for (int i = 0; i < matrix->columns; i++) {
-    place[i] = values->items[i];
-  }
+  num_copy(values->items, place, (size_t)matrix->columns);
 }
 
 /** {@inheritdoc} */
@@ -46,7 +47,7 @@ int lstm_internal_sequence_check_input(const struct lstm_cell *cell, const struc
   }
   for (int row = 0; row < input->rows; row++) {
     const double *numbers = lstm_internal_sequence_row(input, row);
-    if (!lstm_internal_are_finite(numbers, cell->input_size)) {
+    if (!num_are_finite(numbers, (size_t)cell->input_size)) {
       return lstm_internal_refuse("An input of a sequence isn't a finite number.");
     }
   }

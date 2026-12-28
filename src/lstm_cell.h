@@ -9,17 +9,6 @@
 #include "../include/lstm.h"
 
 /**
- * Tell whether a setting, such as the learning rate, is a finite number that isn't negative.
- *
- * @param double value
- *   The setting.
- *
- * @return int
- *   1 when it is; otherwise 0, also for NaN.
- */
-int lstm_internal_is_finite_non_negative(double value);
-
-/**
  * Tell whether a cell isn't there. One that is only set to zero is missing too.
  *
  * @param const struct lstm_cell *cell

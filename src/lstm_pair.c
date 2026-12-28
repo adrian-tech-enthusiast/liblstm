@@ -7,6 +7,7 @@
 #include <limits.h>
 #include <math.h>
 #include <allocator.h>
+#include <num.h>
 #include "lstm_cell.h"
 #include "lstm_cell_backward.h"
 #include "lstm_cell_forward.h"
@@ -15,7 +16,6 @@
 #include "lstm_gradient_limit.h"
 #include "lstm_log.h"
 #include "lstm_model.h"
-#include "lstm_output.h"
 #include "lstm_pair.h"
 #include "lstm_sequence.h"
 
@@ -128,9 +128,7 @@ void lstm_pair_destroy(struct lstm_pair *pair) {
  *   The pair.
  */
 static void clear_class_input(struct lstm_pair *pair) {
-  for (int i = 0; i < pair->class_input->count; i++) {
-    pair->class_input->items[i] = 0.0;
-  }
+  num_fill(0.0, pair->class_input->items, (size_t)pair->class_input->count);
 }
 
 /**
@@ -151,10 +149,9 @@ static int read_question(struct lstm_pair *pair, const struct matrix *input) {
   }
   const struct lstm_cell_step *last = encoder->steps[input->rows - 1];
   struct lstm_cell_step *first = pair->decoder->cell->steps[0];
-  for (int j = 0; j < encoder->states_size; j++) {
-    first->hidden_state_before->items[j] = last->hidden_state_after->items[j];
-    first->cell_state_before->items[j] = last->cell_state_after->items[j];
-  }
+  size_t count = (size_t)encoder->states_size;
+  num_copy(last->hidden_state_after->items, first->hidden_state_before->items, count);
+  num_copy(last->cell_state_after->items, first->cell_state_before->items, count);
   clear_class_input(pair);
   return 0;
 }
@@ -362,7 +359,7 @@ static int write_step(struct lstm_pair *pair, int step, struct matrix *answer) {
   }
   const struct vector *probabilities = decoder->steps[step]->output;
   lstm_internal_sequence_write_row(answer, step, probabilities);
-  int likeliest = lstm_internal_output_find_largest(probabilities->items, probabilities->count);
+  size_t likeliest = num_find_largest(probabilities->items, (size_t)probabilities->count);
   clear_class_input(pair);
   pair->class_input->items[likeliest] = 1.0;
   return 0;

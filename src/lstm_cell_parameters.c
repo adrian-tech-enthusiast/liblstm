@@ -7,6 +7,7 @@
 
 #include <math.h>
 #include <allocator.h>
+#include <num.h>
 #include "lstm_cell_parameters.h"
 #include "lstm_log.h"
 
@@ -119,10 +120,8 @@ struct lstm_number_list lstm_internal_parameters_list(const struct lstm_cell_tra
 int lstm_internal_parameters_are_finite(const struct lstm_cell_trainable_params *parameters) {
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
     struct lstm_number_list list = lstm_internal_parameters_list(parameters, index);
-    for (size_t i = 0; i < list.count; i++) {
-      if (!isfinite(list.values[i])) {
-        return 0;
-      }
+    if (!num_are_finite(list.values, list.count)) {
+      return 0;
     }
   }
   return 1;
@@ -132,8 +131,6 @@ int lstm_internal_parameters_are_finite(const struct lstm_cell_trainable_params 
 void lstm_internal_parameters_clear(const struct lstm_cell_trainable_params *parameters) {
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
     struct lstm_number_list list = lstm_internal_parameters_list(parameters, index);
-    for (size_t i = 0; i < list.count; i++) {
-      list.values[i] = 0.0;
-    }
+    num_fill(0.0, list.values, list.count);
   }
 }

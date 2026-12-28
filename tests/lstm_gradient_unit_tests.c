@@ -35,6 +35,11 @@
 #define TOLERANCE 1e-14
 
 /**
+ * The most numbers of one block of weights here: 3 states, each with 2 inputs and 3 states before.
+ */
+#define LARGEST_BLOCK 15
+
+/**
  * The step of the finite differences.
  */
 #define DIFFERENCE_STEP 1e-3
@@ -279,18 +284,38 @@ static int check_known_cases(void) {
 }
 
 /**
- * Compute the loss of a sequence, and leave the weights as they are.
+ * A cell and its sequence, for the loss whose slopes are measured.
+ */
+struct slope_place {
+
+  /**
+   * The cell. Its learning rate is 0, so that a training changes no weight.
+   *
+   * @var struct lstm_cell *cell.
+   */
+  struct lstm_cell *cell;
+
+  /**
+   * The sequence.
+   *
+   * @var const struct test_sequence *sequence.
+   */
+  const struct test_sequence *sequence;
+};
+
+/**
+ * Calculate the loss of the sequence.
  *
- * @param struct lstm_cell *cell
- *   The cell, whose learning rate is 0.
- * @param const struct test_sequence *sequence
- *   The sequence.
+ * @param void *context
+ *   The struct slope_place.
  *
  * @return double
- *   The loss; NAN when it can't be computed.
+ *   The loss, or NAN when it can't be calculated.
  */
-static double compute_loss(struct lstm_cell *cell, const struct test_sequence *sequence) {
-  struct lstm_cell_training_result *result = lstm_cell_train(cell, sequence->inputs, sequence->outputs, sequence->step_count);
+static double calculate_loss(void *context) {
+  const struct slope_place *place = context;
+  const struct test_sequence *sequence = place->sequence;
+  struct lstm_cell_training_result *result = lstm_cell_train(place->cell, sequence->inputs, sequence->outputs, sequence->step_count);
   if (result == NULL) {
     return NAN;
   }
@@ -300,67 +325,62 @@ static double compute_loss(struct lstm_cell *cell, const struct test_sequence *s
 }
 
 /**
- * Compute the gradient of the loss by one weight with finite differences, from four losses. Their error
- * shrinks with the fourth power of the step.
+ * Compare one block of the gradient with the slopes of the loss.
  *
- * @param struct lstm_cell *cell
- *   The cell, whose learning rate is 0.
- * @param const struct test_sequence *sequence
- *   The sequence.
- * @param double *weight
- *   The weight, which has its value again at the end.
+ * @param struct slope_place *place
+ *   The cell and its sequence.
+ * @param int index
+ *   The number of the block.
  *
- * @return double
- *   The gradient.
+ * @return int
+ *   How many of its numbers are wrong; -1 when they can't be compared.
  */
-static double compute_difference(struct lstm_cell *cell, const struct test_sequence *sequence, double *weight) {
-  double value = *weight;
-  *weight = value + DIFFERENCE_STEP;
-  double loss_above = compute_loss(cell, sequence);
-  *weight = value - DIFFERENCE_STEP;
-  double loss_below = compute_loss(cell, sequence);
-  *weight = value + (2.0 * DIFFERENCE_STEP);
-  double loss_far_above = compute_loss(cell, sequence);
-  *weight = value - (2.0 * DIFFERENCE_STEP);
-  double loss_far_below = compute_loss(cell, sequence);
-  *weight = value;
-  double near_difference = loss_above - loss_below;
-  double far_difference = loss_far_above - loss_far_below;
-  return ((8.0 * near_difference) - far_difference) / (12.0 * DIFFERENCE_STEP);
+static int count_wrong_numbers(struct slope_place *place, int index) {
+  struct lstm_number_list weights = lstm_internal_parameters_list(place->cell->params, index);
+  double slopes[LARGEST_BLOCK];
+  if (weights.count > LARGEST_BLOCK || unit_test_measure_slopes(weights.values, weights.count, DIFFERENCE_STEP, calculate_loss, place, slopes) != 0) {
+    return -1;
+  }
+
+  // The gradient comes after the slopes, because each training there writes its own one.
+  const struct test_sequence *sequence = place->sequence;
+  int status = lstm_cell_forward(place->cell, sequence->inputs, sequence->step_count);
+  const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(place->cell, sequence->outputs);
+  if (status != 0 || gradient == NULL) {
+    return -1;
+  }
+  const double *computed = lstm_internal_parameters_list(gradient, index).values;
+  int wrong_count = 0;
+  for (size_t i = 0; i < weights.count; i++) {
+    double tolerance = (RELATIVE_TOLERANCE * fabs(slopes[i])) + DIFFERENCE_NOISE;
+    if (!unit_test_is_close(computed[i], slopes[i], tolerance)) {
+      printf("  block %d, number %zu: %.12g, but the slope is %.12g\n", index, i, computed[i], slopes[i]);
+      wrong_count++;
+    }
+  }
+  return wrong_count;
 }
 
 /**
- * Compare each number of a gradient with its finite difference.
+ * Compare the gradient by each weight with the slopes of the loss.
  *
  * @param struct lstm_cell *cell
- *   The cell, whose learning rate is 0.
+ *   The cell, with a learning rate of 0.
  * @param const struct test_sequence *sequence
  *   The sequence.
  *
  * @return int
- *   How many numbers are too far away, or -1 when there is no gradient.
+ *   How many numbers of the gradient are wrong; -1 when they can't be compared.
  */
 static int count_wrong_gradients(struct lstm_cell *cell, const struct test_sequence *sequence) {
-  int forward_status = lstm_cell_forward(cell, sequence->inputs, sequence->step_count);
-  const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, sequence->outputs);
-  if (forward_status != 0 || gradient == NULL) {
-    return -1;
-  }
-
-  // The training inside compute_difference() writes a gradient too, so each number is read first.
+  struct slope_place place = {.cell = cell, .sequence = sequence};
   int wrong_count = 0;
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
-    struct lstm_number_list weights = lstm_internal_parameters_list(cell->params, index);
-    for (size_t i = 0; i < weights.count; i++) {
-      (void)compute_loss(cell, sequence);
-      double computed = lstm_internal_parameters_list(cell->gradients, index).values[i];
-      double difference = compute_difference(cell, sequence, &weights.values[i]);
-      double limit = (RELATIVE_TOLERANCE * fabs(difference)) + DIFFERENCE_NOISE;
-      if (!(fabs(computed - difference) <= limit)) {
-        printf("  block %d, number %zu: %.12g, but the finite difference is %.12g\n", index, i, computed, difference);
-        wrong_count++;
-      }
+    int count = count_wrong_numbers(&place, index);
+    if (count < 0) {
+      return -1;
     }
+    wrong_count += count;
   }
   return wrong_count;
 }

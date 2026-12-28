@@ -9,19 +9,6 @@
 #include "../include/lstm.h"
 
 /**
- * Tell whether all of some numbers are finite.
- *
- * @param const double *values
- *   The numbers.
- * @param int count
- *   How many there are.
- *
- * @return int
- *   1 when they are; 0 when one is infinite or not a number.
- */
-int lstm_internal_are_finite(const double *values, int count);
-
-/**
  * Check what a sequence is run with, and log the reason when it is refused.
  *
  * @param const struct lstm_cell *cell

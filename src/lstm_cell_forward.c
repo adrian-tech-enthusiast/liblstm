@@ -4,23 +4,12 @@
  *   keeps what the way back needs. The formulas of a step stand at lstm_cell_forward() in the header.
  */
 
-#include <math.h>
 #include <activation.h>
+#include <num.h>
 #include "lstm_cell.h"
 #include "lstm_cell_forward.h"
-#include "lstm_cell_parameters.h"
 #include "lstm_log.h"
 #include "lstm_output.h"
-
-/** {@inheritdoc} */
-int lstm_internal_are_finite(const double *values, int count) {
-  for (int i = 0; i < count; i++) {
-    if (!isfinite(values[i])) {
-      return 0;
-    }
-  }
-  return 1;
-}
 
 /**
  * Check the input of one step, and log the reason when it is refused.
@@ -37,7 +26,7 @@ static int check_input(const struct lstm_cell *cell, const struct vector *input)
   if (input == NULL || input->count != cell->input_size) {
     return lstm_internal_refuse("Each step needs a vector with input_size numbers.");
   }
-  if (!lstm_internal_are_finite(input->items, cell->input_size)) {
+  if (!num_are_finite(input->items, (size_t)cell->input_size)) {
     return lstm_internal_refuse("An input isn't a finite number.");
   }
   return 0;
@@ -72,15 +61,10 @@ int lstm_internal_cell_check_inputs(const struct lstm_cell *cell, struct vector 
  *   Where the result is written, a number for each row.
  */
 static void compute_layer(struct lstm_layer layer, const struct vector *x, vector_walk_function activation, struct vector *result) {
-  // The compiler can do several numbers at once when the ends and the addresses can't change in the loop.
-  int columns = layer.weights->columns;
-  const double *values = x->items;
+  size_t columns = (size_t)layer.weights->columns;
   for (int row = 0; row < layer.weights->rows; row++) {
-    const double *weights = &layer.weights->items[(size_t)row * (size_t)columns];
-    double sum = 0.0;
-    for (int column = 0; column < columns; column++) {
-      sum += weights[column] * values[column];
-    }
+    const double *weights = &layer.weights->items[(size_t)row * columns];
+    double sum = num_sum_products(0.0, weights, x->items, columns);
     result->items[row] = activation(sum + layer.bias->items[row]);
   }
 }
@@ -94,19 +78,15 @@ static void compute_layer(struct lstm_layer layer, const struct vector *x, vecto
  *   The step.
  */
 static void take_states(const struct lstm_cell_step *previous, struct lstm_cell_step *step) {
-  for (int j = 0; j < step->hidden_state_before->count; j++) {
-    step->hidden_state_before->items[j] = previous->hidden_state_after->items[j];
-    step->cell_state_before->items[j] = previous->cell_state_after->items[j];
-  }
+  size_t count = (size_t)step->hidden_state_before->count;
+  num_copy(previous->hidden_state_after->items, step->hidden_state_before->items, count);
+  num_copy(previous->cell_state_after->items, step->cell_state_before->items, count);
 }
 
 /** {@inheritdoc} */
 void lstm_internal_cell_take_input(struct lstm_cell *cell, int index, const double *input) {
   // It stands in front of the hidden state, which run_step() adds.
-  struct vector *gate_input = cell->steps[index]->gate_input;
-  for (int k = 0; k < cell->input_size; k++) {
-    gate_input->items[k] = input[k];
-  }
+  num_copy(input, cell->steps[index]->gate_input->items, (size_t)cell->input_size);
 }
 
 /**
@@ -118,9 +98,8 @@ void lstm_internal_cell_take_input(struct lstm_cell *cell, int index, const doub
  *   The step, whose hidden_state_before is set.
  */
 static void add_hidden_state(const struct lstm_cell *cell, struct lstm_cell_step *step) {
-  for (int j = 0; j < cell->states_size; j++) {
-    step->gate_input->items[cell->input_size + j] = step->hidden_state_before->items[j];
-  }
+  double *place = &step->gate_input->items[cell->input_size];
+  num_copy(step->hidden_state_before->items, place, (size_t)cell->states_size);
 }
 
 /**
@@ -167,7 +146,7 @@ int lstm_internal_cell_run_step(struct lstm_cell *cell, int index) {
   compute_layer(cell->params->layers[LSTM_CELL_OUTPUT], step->hidden_state_after, activation_identity, step->raw_output);
 
   // Whatever went wrong on the way, such as a sum that is too large, reaches the raw output.
-  if (!lstm_internal_are_finite(step->raw_output->items, cell->output_size)) {
+  if (!num_are_finite(step->raw_output->items, (size_t)cell->output_size)) {
     return lstm_internal_refuse("The output of a step isn't a finite number.");
   }
   lstm_internal_output_show(cell->output_kind, step->raw_output, step->output);

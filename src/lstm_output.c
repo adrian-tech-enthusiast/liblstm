@@ -8,6 +8,7 @@
 #include <math.h>
 #include <activation.h>
 #include <loss.h>
+#include <num.h>
 #include "lstm_output.h"
 
 /**
@@ -54,7 +55,7 @@ int lstm_internal_output_is_allowed(enum lstm_output kind, const double *expecte
     if (!isfinite(expected[i])) {
       return 0;
     }
-    if (kind != LSTM_OUTPUT_NUMBER && (expected[i] < 0.0 || expected[i] > 1.0)) {
+    if (kind != LSTM_OUTPUT_NUMBER && !num_is_probability(expected[i])) {
       return 0;
     }
     sum += expected[i];
@@ -115,7 +116,7 @@ static double compare_yes_no(double raw, double expected, double *gradient_out) 
  *   The index of the class with the probability 1. It is -1 when several classes have a share.
  */
 static int find_only_class(const double *expected, int count) {
-  int likeliest = lstm_internal_output_find_largest(expected, count);
+  int likeliest = (int)num_find_largest(expected, (size_t)count);
   if (expected[likeliest] != 1.0) {
     return -1;
   }
@@ -172,17 +173,6 @@ double lstm_internal_output_loss(enum lstm_output kind, const struct vector *raw
   return loss_sum / count;
 }
 
-/** {@inheritdoc} */
-int lstm_internal_output_find_largest(const double *values, int count) {
-  int largest = 0;
-  for (int i = 1; i < count; i++) {
-    if (values[i] > values[largest]) {
-      largest = i;
-    }
-  }
-  return largest;
-}
-
 /**
  * Tell whether one number or one yes or no is right.
  *
@@ -209,8 +199,8 @@ double lstm_internal_output_accuracy(enum lstm_output kind, const struct vector 
 
   // Classes are one answer together: the likeliest one.
   if (kind == LSTM_OUTPUT_CLASS) {
-    int given_class = lstm_internal_output_find_largest(output->items, count);
-    int expected_class = lstm_internal_output_find_largest(expected, count);
+    size_t given_class = num_find_largest(output->items, (size_t)count);
+    size_t expected_class = num_find_largest(expected, (size_t)count);
     return (given_class == expected_class) ? 1.0 : 0.0;
   }
 
