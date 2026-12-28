@@ -785,37 +785,76 @@ static int check_infinite_gradient(void) {
 }
 
 /**
- * Check that a gradient is refused when a single number of it is infinite: the bias of the candidate.
+ * A gradient in which one number alone is infinite, and where it stands.
+ */
+struct infinite_number_case {
+
+  /**
+   * The case, for the line of the test.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * How many numbers each input has.
+   *
+   * @var int input_size.
+   */
+  int input_size;
+
+  /**
+   * The last number of each input. The others are 0.
+   *
+   * @var double last_input.
+   */
+  double last_input;
+
+  /**
+   * What is expected of each step.
+   *
+   * @var double expected_output.
+   */
+  double expected_output;
+};
+
+/**
+ * Check that a gradient is refused when a single number of it is infinite.
  *
  * The input gate and the output gate are open, the forget gate is closed, and every other number of the
- * cell is 0 but for the output's weight. So each of the two steps adds 1.6e308 to this bias, and 0 to
- * everything else in the gates.
+ * cell is 0 but for the output's weight. So each of the two steps adds -4 times the expected output to the
+ * bias of the candidate, the same times an input to the weight of that input, and 0 to everything else in
+ * the gates.
+ *
+ * @param const struct infinite_number_case *test
+ *   The case.
  *
  * @return int
  *   The number of failed checks.
  */
-static int check_one_infinite_number(void) {
+static int check_one_infinite_number(const struct infinite_number_case *test) {
   struct test_generator generator = {.seed = 47, .given_count = 0};
-  const struct lstm_cell_options options = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
+  const struct lstm_cell_options options = {.input_size = test->input_size, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
   struct lstm_cell *cell = lstm_cell_create(&options, test_generator_next, &generator);
-  struct vector *input = vector_create(1);
-  struct vector *expected = vector_create_with_value(1, -4e307);
+  struct vector *input = vector_create(test->input_size);
+  struct vector *expected = vector_create_with_value(1, test->expected_output);
   if (cell == NULL || input == NULL || expected == NULL) {
     lstm_cell_destroy(cell);
     vector_destroy(input);
     vector_destroy(expected);
-    return unit_test_report("a gradient with one infinite number", 0, "the cell can be created");
+    return unit_test_report(test->name, 0, "the cell can be created");
   }
   lstm_internal_parameters_clear(cell->params);
   cell->params->layers[LSTM_INPUT_GATE].bias->items[0] = 40.0;
   cell->params->layers[LSTM_OUTPUT_GATE].bias->items[0] = 40.0;
   cell->params->layers[LSTM_FORGET_GATE].bias->items[0] = -800.0;
   cell->params->layers[LSTM_CELL_OUTPUT].weights->items[0] = 4.0;
+  input->items[test->input_size - 1] = test->last_input;
   struct vector *const inputs[] = {input, input};
   struct vector *const outputs[] = {expected, expected};
   int status = lstm_cell_forward(cell, inputs, 2);
   const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, outputs);
-  int failures = test_log_expect("a gradient with one infinite number", status == 0 && gradient == NULL, "The gradient isn't finite");
+  int failures = test_log_expect(test->name, status == 0 && gradient == NULL, "The gradient isn't finite");
   int infinite_count = 0;
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
     struct lstm_number_list list = lstm_internal_parameters_list(cell->gradients, index);
@@ -823,10 +862,31 @@ static int check_one_infinite_number(void) {
       infinite_count += isfinite(list.values[i]) ? 0 : 1;
     }
   }
-  failures += unit_test_report("a gradient with one infinite number", infinite_count == 1, "all the others are finite");
+  failures += unit_test_report(test->name, infinite_count == 1, "all the others are finite");
   lstm_cell_destroy(cell);
   vector_destroy(input);
   vector_destroy(expected);
+  return failures;
+}
+
+/**
+ * Check a gradient with one infinite number: the only number of a list, and one behind the first of a list.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_infinite_numbers(void) {
+  static const struct infinite_number_case tests[] = {
+    // The bias of the candidate gets 1.6e308 twice.
+    {"a gradient with an infinite bias", 1, 0.0, -4e307},
+
+    // The bias gets 8e307 twice, which is finite, and the weight of the second input twice as much.
+    {"a gradient with an infinite second weight", 2, 2.0, -2e307},
+  };
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
+    failures += check_one_infinite_number(&tests[i]);
+  }
   return failures;
 }
 
@@ -1137,7 +1197,7 @@ int run_lstm_cell_unit_tests(void) {
   failures += check_forgotten_sequence();
   failures += check_backward_after_update();
   failures += check_infinite_gradient();
-  failures += check_one_infinite_number();
+  failures += check_infinite_numbers();
   failures += check_own_vectors_as_inputs();
   failures += check_other_sizes();
   failures += check_update_range();
