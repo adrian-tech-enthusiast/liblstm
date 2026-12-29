@@ -32,8 +32,8 @@ int lstm_internal_output_is_known(enum lstm_output kind);
 void lstm_internal_output_show(enum lstm_output kind, const struct vector *raw_output, struct vector *output);
 
 /**
- * Tell whether numbers can be the expected output of a step: finite ones, for a yes or no from 0 to 1,
- * and for classes probabilities that add up to 1.
+ * Tell whether numbers can be the expected output of a step: finite ones, for a yes or no from 0 to
+ * 1, and for classes probabilities that add up to 1.
  *
  * @param enum lstm_output kind
  *   The kind of output, a known one.
@@ -50,8 +50,8 @@ int lstm_internal_output_is_allowed(enum lstm_output kind, const double *expecte
 /**
  * Compute the loss of one step, and its gradient by the raw output.
  *
- * It is the mean squared error, the mean binary cross-entropy, or the cross-entropy, which is a sum over
- * the classes. The last two come from the raw output, so a very sure answer doesn't overflow.
+ * It is the mean squared error, the mean binary cross-entropy, or the cross-entropy, which is a sum
+ * over the classes. The last two come from the raw output, so a very sure answer doesn't overflow.
  *
  * @param enum lstm_output kind
  *   The kind of output, a known one.
@@ -63,7 +63,8 @@ int lstm_internal_output_is_allowed(enum lstm_output kind, const double *expecte
  *   Where the gradient is written, as many numbers.
  *
  * @return double
- *   The loss. NaN when the classes have no gradient, because the expected output is the error itself.
+ *   The loss. NaN when the classes have no gradient, because the expected output is the error
+ *   itself.
  */
 double lstm_internal_output_loss(enum lstm_output kind, const struct vector *raw_output, const double *expected, struct vector *error);
 

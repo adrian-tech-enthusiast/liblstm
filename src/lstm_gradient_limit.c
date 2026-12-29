@@ -1,7 +1,7 @@
 /**
  * @file lstm_gradient_limit.c
- * @brief The limit of a gradient's length: one unlucky sequence can't undo a training. A model has one
- *   gradient, and a pair has two, whose length is taken together.
+ * @brief The limit of a gradient's length: one unlucky sequence can't undo a training. A model has
+ *   one gradient, and a pair has two, whose length is taken together.
  *
  * Every number is divided by the largest one before it is squared, so that no square overflows.
  */

@@ -45,8 +45,9 @@ static double give_quarters(void *state) {
 /**
  * Check the starting weights against those worked out by hand.
  *
- * With 1 input and 2 states, a gate has 2 rows and 3 columns, so r = sqrt(6 / 5). The output has 1 row and
- * 2 columns, so r = sqrt(6 / 3). The generator's 0, 1/4, 1/2 and 3/4 become -r, -r/2, 0 and r/2.
+ * With 1 input and 2 states, a gate has 2 rows and 3 columns, so r = sqrt(6 / 5). The output has 1
+ * row and 2 columns, so r = sqrt(6 / 3). The generator's 0, 1/4, 1/2 and 3/4 become -r, -r/2, 0 and
+ * r/2.
  *
  * @return int
  *   The number of failed checks.
@@ -98,9 +99,9 @@ static double give_rising_numbers(void *state) {
 }
 
 /**
- * Check the order in which the first weights are drawn: layer after layer, and row after row. A saved seed
- * gives the same cell only when it stays. The cell has the 26 weights of the check above, and the k-th
- * number, k / 32, becomes r * (k / 16 - 1).
+ * Check the order in which the first weights are drawn: layer after layer, and row after row. A
+ * saved seed gives the same cell only when it stays. The cell has the 26 weights of the check
+ * above, and the k-th number, k / 32, becomes r * (k / 16 - 1).
  *
  * @return int
  *   The number of failed checks.
@@ -133,8 +134,9 @@ static int check_drawing_order(void) {
 }
 
 /**
- * Check 1,000 drawn weights: all lie between -r and r, and their mean is within five standard errors of 0.
- * The standard deviation of a number that is drawn evenly between -r and r is r / sqrt(3).
+ * Check 1,000 drawn weights: all lie between -r and r, and their mean is within five standard
+ * errors of 0. The standard deviation of a number that is drawn evenly between -r and r is r /
+ * sqrt(3).
  *
  * @return int
  *   The number of failed checks.
@@ -169,8 +171,8 @@ static int check_drawn_weights(void) {
 }
 
 /**
- * Check that the gates of a new cell with 50 inputs and 50 states aren't all open or all closed when each
- * input is 1. A sigmoid above 0.99 or below 0.01 is flat, and the cell wouldn't learn.
+ * Check that the gates of a new cell with 50 inputs and 50 states aren't all open or all closed
+ * when each input is 1. A sigmoid above 0.99 or below 0.01 is flat, and the cell wouldn't learn.
  *
  * @return int
  *   The number of failed checks.
@@ -226,7 +228,8 @@ static int check_same_seed(void) {
 }
 
 /**
- * A call of lstm_cell_create() that is refused. Each differs in one thing from a call that is accepted.
+ * A call of lstm_cell_create() that is refused. Each differs in one thing from a call that is
+ * accepted.
  */
 struct refused_cell {
 
@@ -288,8 +291,8 @@ static int check_refused_cells(void) {
   lstm_cell_destroy(no_options);
   failures += unit_test_report("the refused cells", given_count == 0, "the generator gave no number for them");
 
-  // The largest sum that fits is no reason to refuse. Every request after the first one fails, so the
-  // cell never gets that much memory.
+  // The largest sum that fits is no reason to refuse. Every request after the first one fails, so
+  // the cell never gets that much memory.
   struct allocator_counter *counter = allocator_counter_of_program();
   allocator_counter_fail_from(counter, 2);
   const struct lstm_cell_options largest_options = {.input_size = INT_MAX - 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
@@ -305,15 +308,15 @@ static int check_refused_cells(void) {
 }
 
 /**
- * Check that a generator that leaves its range gives no cell. Every weight is drawn, and the last number
- * is asked for like the first one.
+ * Check that a generator that leaves its range gives no cell. Every weight is drawn, and the last
+ * number is asked for like the first one.
  *
  * @return int
  *   The number of failed checks.
  */
 static int check_wrong_generators(void) {
-  // The gates and the candidate have 1 * 2 weights each, and the output has 1: 9 numbers. The wrong one is
-  // the last, and then the first.
+  // The gates and the candidate have 1 * 2 weights each, and the output has 1: 9 numbers. The wrong
+  // one is the last, and then the first.
   static const double wrong_numbers[] = {NAN, 1.0, -0.25, 5.0, INFINITY};
   static const char *const names[] = {"a generator that gives NaN", "that gives 1", "that gives a negative number", "that gives 5", "that gives an infinity"};
   static const char *const first_names[] = {"a generator whose first number is NaN", "whose first number is 1", "whose first number is negative", "whose first number is 5", "whose first number is an infinity"};
@@ -491,7 +494,8 @@ static void bring_fault(enum sequence_fault fault, struct lstm_cell *cell, struc
   } else if (fault == FAULT_LOSS_TOO_LARGE) {
     cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 1e200;
   } else if (fault == FAULT_GRADIENT_TOO_LARGE) {
-    // The gates are half open. So an error of 1e10 at an input of 1e300 is too much, and the loss is 1e20 only.
+    // The gates are half open. So an error of 1e10 at an input of 1e300 is too much, and the loss
+    // is 1e20 only.
     lstm_internal_parameters_clear(cell->params);
     (void)matrix_fill(cell->params->layers[LSTM_CELL_OUTPUT].weights, 1.0);
     sequence->inputs[last]->items[1] = 1e300;
@@ -505,8 +509,8 @@ static void bring_fault(enum sequence_fault fault, struct lstm_cell *cell, struc
 }
 
 /**
- * Check one training that is refused: it says why, and no weight changes. Without the fault, the same
- * training is accepted. The cell holds a sequence before the refusal, and none after it.
+ * Check one training that is refused: it says why, and no weight changes. Without the fault, the
+ * same training is accepted. The cell holds a sequence before the refusal, and none after it.
  *
  * @param const struct refused_training *refused
  *   The training.
@@ -565,8 +569,8 @@ static int check_refused_training(const struct refused_training *refused) {
 }
 
 /**
- * Check the refusals of the other functions: a missing cell or gradient, and a backward pass without a
- * forward pass.
+ * Check the refusals of the other functions: a missing cell or gradient, and a backward pass
+ * without a forward pass.
  *
  * @return int
  *   The number of failed checks.
@@ -620,8 +624,8 @@ static int check_other_refusals(void) {
 }
 
 /**
- * Check that states before the first step that aren't finite are refused, and that a reset and a training
- * repair the cell.
+ * Check that states before the first step that aren't finite are refused, and that a reset and a
+ * training repair the cell.
  *
  * @return int
  *   The number of failed checks.
@@ -661,7 +665,8 @@ static int check_infinite_first_states(void) {
 }
 
 /**
- * Check that a cell and a gradient that are only set to zero are refused, or do nothing, as missing ones.
+ * Check that a cell and a gradient that are only set to zero are refused, or do nothing, as missing
+ * ones.
  *
  * @return int
  *   The number of failed checks.
@@ -697,8 +702,8 @@ static int check_empty_structs(void) {
 }
 
 /**
- * Check that no refused sequence leaves the one before it in the cell: the backward pass would give the
- * gradient of a sequence that the program doesn't mean.
+ * Check that no refused sequence leaves the one before it in the cell: the backward pass would give
+ * the gradient of a sequence that the program doesn't mean.
  *
  * @return int
  *   The number of failed checks.
@@ -739,8 +744,9 @@ static int check_forgotten_sequence(void) {
 }
 
 /**
- * Check that the steps of a sequence belong to the weights that they were computed with: after an update
- * or a training, the backward pass needs a new forward pass, and after a refused update it doesn't.
+ * Check that the steps of a sequence belong to the weights that they were computed with: after an
+ * update or a training, the backward pass needs a new forward pass, and after a refused update it
+ * doesn't.
  *
  * @return int
  *   The number of failed checks.
@@ -794,7 +800,8 @@ static int check_backward_after_update(void) {
 }
 
 /**
- * Check that the backward pass gives finite numbers or nothing, and that the cell learns afterwards.
+ * Check that the backward pass gives finite numbers or nothing, and that the cell learns
+ * afterwards.
  *
  * @return int
  *   The number of failed checks.
@@ -882,10 +889,10 @@ struct infinite_number_case {
 /**
  * Check that a gradient is refused when a single number of it is infinite.
  *
- * The input gate and the output gate are open, the forget gate is closed, and every other number of the
- * cell is 0 but for the output's weight. So each of the two steps adds -4 times the expected output to the
- * bias of the candidate, the same times an input to the weight of that input, and 0 to everything else in
- * the gates.
+ * The input gate and the output gate are open, the forget gate is closed, and every other number of
+ * the cell is 0 but for the output's weight. So each of the two steps adds -4 times the expected
+ * output to the bias of the candidate, the same times an input to the weight of that input, and 0
+ * to everything else in the gates.
  *
  * @param const struct infinite_number_case *test
  *   The case.
@@ -931,7 +938,8 @@ static int check_one_infinite_number(const struct infinite_number_case *test) {
 }
 
 /**
- * Check a gradient with one infinite number: the only number of a list, and one behind the first of a list.
+ * Check a gradient with one infinite number: the only number of a list, and one behind the first of
+ * a list.
  *
  * @return int
  *   The number of failed checks.
@@ -952,8 +960,8 @@ static int check_infinite_numbers(void) {
 }
 
 /**
- * Check that the vectors of the cell itself can be the next inputs: the sequence reads what stands in them
- * at the call, and not what the first steps write there.
+ * Check that the vectors of the cell itself can be the next inputs: the sequence reads what stands
+ * in them at the call, and not what the first steps write there.
  *
  * @return int
  *   The number of failed checks.
@@ -1023,8 +1031,8 @@ static int check_other_sizes(void) {
 }
 
 /**
- * Check that the steps are used again: a cell with room for one step and one with room for all give the
- * same weights, bit for bit, after sequences that get longer and shorter.
+ * Check that the steps are used again: a cell with room for one step and one with room for all give
+ * the same weights, bit for bit, after sequences that get longer and shorter.
  *
  * @return int
  *   The number of failed checks.
@@ -1071,8 +1079,8 @@ static void set_first_states(const struct lstm_cell *cell) {
 }
 
 /**
- * Check that a sequence starts from the states before the first step, and that a reset and a training
- * make them zero.
+ * Check that a sequence starts from the states before the first step, and that a reset and a
+ * training make them zero.
  *
  * @return int
  *   The number of failed checks.
@@ -1144,7 +1152,8 @@ static int check_training(void) {
   }
   int failures = unit_test_identical("a weight is the old one minus the gradient times the learning rate", after, expected, LSTM_LIST_COUNT);
 
-  // Three random numbers are easy to learn by heart. The first step has no answer, and doesn't count.
+  // Three random numbers are easy to learn by heart. The first step has no answer, and doesn't
+  // count.
   struct lstm_cell_training_result *last = NULL;
   for (int i = 0; i < 2000; i++) {
     lstm_cell_training_result_destroy(last);
@@ -1163,8 +1172,8 @@ static int check_training(void) {
 }
 
 /**
- * Check updates at the end of the range of a double, for the last number of each layer's weights and of
- * its bias.
+ * Check updates at the end of the range of a double, for the last number of each layer's weights
+ * and of its bias.
  *
  * @return int
  *   The number of failed checks.

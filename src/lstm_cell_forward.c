@@ -1,7 +1,8 @@
 /**
  * @file lstm_cell_forward.c
- * @brief The forward pass: a sequence goes through the cell, one step after the other, and each step
- *   keeps what the way back needs. The formulas of a step stand at lstm_cell_forward() in the header.
+ * @brief The forward pass: a sequence goes through the cell, one step after the other, and each
+ *   step keeps what the way back needs. The formulas of a step stand at lstm_cell_forward() in the
+ *   header.
  */
 
 #include <activation.h>
@@ -49,8 +50,8 @@ int lstm_internal_cell_check_inputs(const struct lstm_cell *cell, struct vector 
 }
 
 /**
- * Check the two states that the first step starts from, which a program may have set, and log the reason
- * when they are refused.
+ * Check the two states that the first step starts from, which a program may have set, and log the
+ * reason when they are refused.
  *
  * @param const struct lstm_cell *cell
  *   The cell.
@@ -109,8 +110,8 @@ void lstm_internal_cell_take_input(struct lstm_cell *cell, int index, const doub
 }
 
 /**
- * Complete what the gates and the candidate read: the hidden state before the step stands behind the
- * input.
+ * Complete what the gates and the candidate read: the hidden state before the step stands behind
+ * the input.
  *
  * @param const struct lstm_cell *cell
  *   The cell.
@@ -165,8 +166,8 @@ int lstm_internal_cell_run_step(struct lstm_cell *cell, int index) {
   compute_states(step);
   compute_layer(cell->params->layers[LSTM_CELL_OUTPUT], step->hidden_state_after, activation_identity, step->raw_output);
 
-  // The states before the step are finite, so a sum that isn't a number reaches the raw output. One that is
-  // infinite only opens or closes its gate.
+  // The states before the step are finite, so a sum that isn't a number reaches the raw output. One
+  // that is infinite only opens or closes its gate.
   if (!num_are_finite(step->raw_output->items, (size_t)cell->output_size)) {
     return lstm_internal_refuse("The output of a step isn't a finite number.");
   }

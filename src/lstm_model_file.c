@@ -13,8 +13,8 @@
 #include "lstm_model_file.h"
 
 /**
- * The format of the files that this version writes and reads. A change that an older version can't read
- * gets the next number.
+ * The format of the files that this version writes and reads. A change that an older version can't
+ * read gets the next number.
  */
 #define FILE_FORMAT 1
 
@@ -44,7 +44,8 @@ struct layer_names {
 };
 
 /**
- * The names in the file, each at its place of enum lstm_layer_index. The candidate is called c there.
+ * The names in the file, each at its place of enum lstm_layer_index. The candidate is called c
+ * there.
  */
 static const struct layer_names layer_names[LSTM_LAYER_COUNT] = {
   [LSTM_FORGET_GATE] = {.weights = "w_f", .bias = "b_f"},
@@ -78,8 +79,8 @@ static int add_options(struct json *object, const struct lstm_model *model) {
 }
 
 /**
- * Add the weights and the bias of each layer. Each number gets as many digits as it needs to be read back
- * exactly.
+ * Add the weights and the bias of each layer. Each number gets as many digits as it needs to be
+ * read back exactly.
  *
  * @param struct json *object
  *   The object, or NULL when its memory was missing.
@@ -202,8 +203,8 @@ static int read_layer(const struct lstm_file_part *part, const struct lstm_model
  * @param const struct lstm_model_options *options
  *   The file's options.
  * @param struct lstm_layer *layers
- *   Where the LSTM_LAYER_COUNT layers are written, all of them NULL before. free_layers() frees them,
- *   also after a failure.
+ *   Where the LSTM_LAYER_COUNT layers are written, all of them NULL before. free_layers() frees
+ *   them, also after a failure.
  *
  * @return int
  *   0 on success; otherwise 1, and the reason is logged.
@@ -271,8 +272,8 @@ struct lstm_model* lstm_internal_model_file_read_object(const struct lstm_file_p
     return NULL;
   }
 
-  // The layers are read before the model exists. So a file with wrong sizes takes no more memory than its
-  // own numbers need.
+  // The layers are read before the model exists. So a file with wrong sizes takes no more memory
+  // than its own numbers need.
   struct lstm_layer layers[LSTM_LAYER_COUNT] = {{.weights = NULL, .bias = NULL}};
   struct lstm_model *model = NULL;
   if (read_layers(part, &options, layers) == 0) {

@@ -1,7 +1,8 @@
 /**
  * @file lstm_model.c
- * @brief The model that most programs use: a cell that learns from many sequences at once, and predicts.
- *   One update is one step of gradient descent, against the gradient of the mean of all losses.
+ * @brief The model that most programs use: a cell that learns from many sequences at once, and
+ *   predicts. One update is one step of gradient descent, against the gradient of the mean of all
+ *   losses.
  */
 
 #include <allocator.h>

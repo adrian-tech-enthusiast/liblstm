@@ -3,7 +3,8 @@
 # @file examples.sh
 # @brief Compiles examples/add_text.c with the library, and runs it with two seeds at the same time.
 #
-# The example fails when fewer than 950 of its 1,000 sums are right, or when it takes longer than a minute.
+# The example fails when fewer than 950 of its 1,000 sums are right, or when it takes longer than
+# a minute.
 # Run .github/build.sh first: it builds the library, and gets the libraries of .github/deps.txt.
 #
 # @usage

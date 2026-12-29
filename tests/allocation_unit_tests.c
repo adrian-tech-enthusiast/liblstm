@@ -1,7 +1,7 @@
 /**
  * @file allocation_unit_tests.c
- * @brief The tests of missing memory: each request of a training fails once, and a training after the longest
- *   sequence asks for none.
+ * @brief The tests of missing memory: each request of a training fails once, and a training after
+ *   the longest sequence asks for none.
  */
 
 #include <stdlib.h>
@@ -98,8 +98,8 @@ static int check_each_request(struct training_job *job) {
 }
 
 /**
- * Check that a training that fails for a lack of memory changes no weight, and that the cell can still be
- * trained as if nothing had happened.
+ * Check that a training that fails for a lack of memory changes no weight, and that the cell can
+ * still be trained as if nothing had happened.
  *
  * @param const struct training_job *job
  *   The sequences.
@@ -268,8 +268,8 @@ static enum allocator_job_result use_model(void *context) {
 }
 
 /**
- * Check that a model's training that fails for a lack of memory changes no weight, and that the next one
- * works as if nothing had happened.
+ * Check that a model's training that fails for a lack of memory changes no weight, and that the
+ * next one works as if nothing had happened.
  *
  * @param const struct model_job *job
  *   The sequences.
@@ -305,7 +305,8 @@ static int check_failed_model_training(const struct model_job *job) {
 }
 
 /**
- * Check that a model asks for no memory in any training after the first one with the longest sequence.
+ * Check that a model asks for no memory in any training after the first one with the longest
+ * sequence.
  *
  * @param const struct model_job *job
  *   The sequences.

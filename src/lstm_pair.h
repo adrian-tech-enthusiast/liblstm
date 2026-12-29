@@ -1,7 +1,7 @@
 /**
  * @file lstm_pair.h
- * @brief What an encoder-decoder holds, and what its file asks of it: the rules for its two models, and
- *   how they become a pair.
+ * @brief What an encoder-decoder holds, and what its file asks of it: the rules for its two models,
+ *   and how they become a pair.
  */
 
 #ifndef LSTM_PAIR_H
@@ -29,8 +29,8 @@ struct lstm_pair {
   struct lstm_model *decoder;
 
   /**
-   * What the decoder reads at one step: zeros at the first one, and then the class before, as a 1 among
-   * zeros.
+   * What the decoder reads at one step: zeros at the first one, and then the class before, as a 1
+   * among zeros.
    *
    * @var struct vector *class_input.
    */

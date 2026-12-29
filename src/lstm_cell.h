@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell.h
- * @brief What the models ask of a cell's life beyond the public header: the rules for its options, a cell
- *   without weights, and room for a sequence.
+ * @brief What the models ask of a cell's life beyond the public header: the rules for its options,
+ *   a cell without weights, and room for a sequence.
  */
 
 #ifndef LSTM_CELL_H

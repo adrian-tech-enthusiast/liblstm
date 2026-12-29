@@ -1,7 +1,7 @@
 /**
  * @file lstm_gradient_limit.h
- * @brief The limit of a gradient's length, which stands between the backward pass and the change of the
- *   weights.
+ * @brief The limit of a gradient's length, which stands between the backward pass and the change of
+ *   the weights.
  */
 
 #ifndef LSTM_GRADIENT_LIMIT_H

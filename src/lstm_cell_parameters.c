@@ -1,8 +1,8 @@
 /**
  * @file lstm_cell_parameters.c
- * @brief The weights and biases of a cell, and its gradient, which has a number for each of them. A cell
- *   creates both, its update and the gradient's limit walk through them, and the files write and read
- *   them.
+ * @brief The weights and biases of a cell, and its gradient, which has a number for each of them. A
+ *   cell creates both, its update and the gradient's limit walk through them, and the files write
+ *   and read them.
  */
 
 #include <math.h>
@@ -12,8 +12,8 @@
 #include "lstm_log.h"
 
 /**
- * The forget gate's bias in a new cell: the gate starts at sigmoid(1) = 0.73, and the cell remembers
- * before it has learned anything.
+ * The forget gate's bias in a new cell: the gate starts at sigmoid(1) = 0.73, and the cell
+ * remembers before it has learned anything.
  */
 #define FORGET_GATE_BIAS 1.0
 
@@ -68,8 +68,8 @@ void lstm_internal_parameters_destroy(struct lstm_cell_trainable_params *paramet
 }
 
 /**
- * Draw a layer's weights evenly between -r and r, with r = sqrt(6 / (inputs + outputs)). The inputs are
- * the columns, and the outputs the rows.
+ * Draw a layer's weights evenly between -r and r, with r = sqrt(6 / (inputs + outputs)). The inputs
+ * are the columns, and the outputs the rows.
  *
  * @param struct matrix *weights
  *   The weights.

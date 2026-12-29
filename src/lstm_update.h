@@ -1,7 +1,7 @@
 /**
  * @file lstm_update.h
- * @brief The end of every training: from the loss and the gradients of the cells that learn together to
- *   their new weights.
+ * @brief The end of every training: from the loss and the gradients of the cells that learn
+ *   together to their new weights.
  */
 
 #ifndef LSTM_UPDATE_H
@@ -47,8 +47,8 @@ struct lstm_update {
 /**
  * Take one step of gradient descent with all cells, or with none.
  *
- * Each training goes through its sequences itself, because a pair runs two cells for each of them: one
- * loop for all would need a function pointer, and be longer than the two that it replaces.
+ * Each training goes through its sequences itself, because a pair runs two cells for each of them:
+ * one loop for all would need a function pointer, and be longer than the two that it replaces.
  *
  * @param const struct lstm_update *update
  *   The cells, with what the training has computed. Their gradients are shortened to the limit.

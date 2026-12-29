@@ -29,8 +29,8 @@
 #define OUTPUT_SIZE 2
 
 /**
- * How many weights and biases such a model has: 4 gates of 3 rows with 5 weights and a bias, and 2 outputs
- * with 3 weights and a bias.
+ * How many weights and biases such a model has: 4 gates of 3 rows with 5 weights and a bias, and 2
+ * outputs with 3 weights and a bias.
  */
 #define WEIGHT_COUNT 80
 
@@ -45,7 +45,8 @@
 #define WEIGHT_SEED 31
 
 /**
- * How far a result may be from the one worked out here. Both add up the same numbers, in another order.
+ * How far a result may be from the one worked out here. Both add up the same numbers, in another
+ * order.
  */
 #define TOLERANCE 1e-14
 
@@ -226,8 +227,8 @@ static void free_batch(struct model_batch *batch) {
 }
 
 /**
- * Create the sequences of an update: 3 steps with an answer at the last one, 7 steps with answers at the
- * last four, and 5 steps with an answer at each.
+ * Create the sequences of an update: 3 steps with an answer at the last one, 7 steps with answers
+ * at the last four, and 5 steps with an answer at each.
  *
  * @param const struct lstm_cell *cell
  *   A cell that they fit.
@@ -372,10 +373,10 @@ static int check_updates(void) {
  * Check that the limit also holds for a gradient whose square is too large for a double, and that a
  * gradient of zeros stays one.
  *
- * With every weight 0 but the output's, which is 1, each gate is open by half and the output is 0. The
- * expected output is 1, so the loss is 1 and its gradient by the output is -2. By the candidate's weight,
- * it is -2 * 0.5 * 0.5 * x, and with x = 1e200 nothing else counts. So the limit of 1 leaves -1 for this
- * weight, and the learning rate of 0.5 makes it 0.5.
+ * With every weight 0 but the output's, which is 1, each gate is open by half and the output is 0.
+ * The expected output is 1, so the loss is 1 and its gradient by the output is -2. By the
+ * candidate's weight, it is -2 * 0.5 * 0.5 * x, and with x = 1e200 nothing else counts. So the
+ * limit of 1 leaves -1 for this weight, and the learning rate of 0.5 makes it 0.5.
  *
  * @return int
  *   The number of failed checks.
@@ -401,7 +402,8 @@ static int check_extreme_gradients(void) {
   int status = lstm_model_train(model, &input, &expected, 1, &loss);
   int failures = unit_test_report("a gradient of zeros", status == 0 && loss == 0.0 && params->layers[LSTM_CANDIDATE].weights->items[0] == 0.0, "it changes nothing");
 
-  // Then the wrong one. The bias of the output has a gradient of 2, which is nothing beside the other.
+  // Then the wrong one. The bias of the output has a gradient of 2, which is nothing beside the
+  // other.
   expected->items[0] = 1.0;
   status = lstm_model_train(model, &input, &expected, 1, &loss);
   failures += unit_test_report("a gradient of 5e199", status == 0 && loss == 1.0, "the training works");
@@ -414,7 +416,8 @@ static int check_extreme_gradients(void) {
 }
 
 /**
- * Check that a gradient that isn't finite is refused as such, and not as a learning rate that is too high.
+ * Check that a gradient that isn't finite is refused as such, and not as a learning rate that is
+ * too high.
  *
  * @param double learning_rate
  *   The learning rate, which may be 0.
@@ -517,7 +520,8 @@ static int check_learning_rate(void) {
 }
 
 /**
- * Check that a prediction is what the cell gives, twice, and that it leaves the weights as they are.
+ * Check that a prediction is what the cell gives, twice, and that it leaves the weights as they
+ * are.
  *
  * @param enum lstm_output output
  *   The kind of output.
@@ -616,8 +620,8 @@ static int check_refused_options(void) {
 }
 
 /**
- * A model, two sequences that it accepts, and a copy of its weights: what every refused training is made
- * from.
+ * A model, two sequences that it accepts, and a copy of its weights: what every refused training is
+ * made from.
  */
 struct refusal_scene {
 
@@ -716,8 +720,8 @@ static int expect_refused_number(struct refusal_scene *scene, double *place, dou
 }
 
 /**
- * Check what a training refuses in its sequences. The last one of them is wrong each time, so the ones
- * before it must not have changed anything.
+ * Check what a training refuses in its sequences. The last one of them is wrong each time, so the
+ * ones before it must not have changed anything.
  *
  * @param struct refusal_scene *scene
  *   The scene.

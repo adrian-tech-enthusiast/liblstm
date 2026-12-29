@@ -1,7 +1,7 @@
 /**
  * @file lstm_log.c
- * @brief The refusals: hands the reason to liblogger, which does nothing until the program says where
- *   messages go.
+ * @brief The refusals: hands the reason to liblogger, which does nothing until the program says
+ *   where messages go.
  */
 
 #include <stdio.h>

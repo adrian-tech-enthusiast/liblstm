@@ -1,7 +1,7 @@
 /**
  * @file lstm_file.h
- * @brief What the file of a model and the file of an encoder-decoder have in common: named numbers, and
- *   an object that is written or read as a whole.
+ * @brief What the file of a model and the file of an encoder-decoder have in common: named numbers,
+ *   and an object that is written or read as a whole.
  */
 
 #ifndef LSTM_FILE_H
@@ -10,8 +10,8 @@
 #include <json.h>
 
 /**
- * What the file of an encoder-decoder says about itself, in its member "kind". The file of a model has no
- * such member.
+ * What the file of an encoder-decoder says about itself, in its member "kind". The file of a model
+ * has no such member.
  */
 #define LSTM_PAIR_FILE_KIND "encoder-decoder"
 
@@ -28,8 +28,8 @@ struct lstm_file_part {
   const struct json *object;
 
   /**
-   * What a message says before the name of a member: nothing in the file of a model, and "encoder." or
-   * "decoder." in the file of an encoder-decoder.
+   * What a message says before the name of a member: nothing in the file of a model, and "encoder."
+   * or "decoder." in the file of an encoder-decoder.
    *
    * @var const char *path.
    */
@@ -120,8 +120,8 @@ int lstm_internal_file_is_pair(const struct json *file);
 int lstm_internal_file_add_number(struct json *object, const char *name, double value);
 
 /**
- * Write an object into a file, and free the object. An earlier file with this name stays as it was until
- * the new one is complete.
+ * Write an object into a file, and free the object. An earlier file with this name stays as it was
+ * until the new one is complete.
  *
  * @param struct json *object
  *   The object. NULL when it couldn't be made: that is logged here.

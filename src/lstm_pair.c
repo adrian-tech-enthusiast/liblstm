@@ -1,7 +1,8 @@
 /**
  * @file lstm_pair.c
- * @brief The encoder-decoder: one model reads a question, and another one starts from its last states and
- *   writes the answer. The two learn together, and nothing but the two states goes between them.
+ * @brief The encoder-decoder: one model reads a question, and another one starts from its last
+ *   states and writes the answer. The two learn together, and nothing but the two states goes
+ *   between them.
  */
 
 #include <limits.h>
@@ -23,7 +24,8 @@ int lstm_internal_pair_check_options(const struct lstm_model_options *encoder, c
     return lstm_internal_refuse("A new pair needs the options of both models.");
   }
 
-  // Each model alone comes first, so that the rules between the two compare numbers that are allowed.
+  // Each model alone comes first, so that the rules between the two compare numbers that are
+  // allowed.
   if (lstm_internal_model_check_options(encoder) != 0 || lstm_internal_model_check_options(decoder) != 0) {
     return 1;
   }
@@ -68,8 +70,8 @@ struct lstm_pair* lstm_internal_pair_join(struct lstm_model *encoder, struct lst
  *   The caller's state for the generator.
  *
  * @return int
- *   0 on success; otherwise 1, when the generator gives a number outside of [0, 1), and the reason is
- *   logged.
+ *   0 on success; otherwise 1, when the generator gives a number outside of [0, 1), and the reason
+ *   is logged.
  */
 static int draw_models(struct lstm_pair *pair, vector_uniform_function uniform, void *state) {
   if (lstm_internal_parameters_draw(pair->encoder->cell->params, uniform, state) != 0) {
@@ -191,8 +193,8 @@ static int read_question(struct lstm_pair *pair, const struct matrix *input) {
 }
 
 /**
- * Let the decoder write the right answer to the question that the encoder has read, and compare each
- * step with it.
+ * Let the decoder write the right answer to the question that the encoder has read, and compare
+ * each step with it.
  *
  * @param struct lstm_pair *pair
  *   The pair, after read_question().
@@ -224,8 +226,8 @@ static int write_right_answer(struct lstm_pair *pair, const struct matrix *expec
 }
 
 /**
- * Add the gradient of the answer's loss to those of both models: back through the decoder, and from its
- * first states through the encoder.
+ * Add the gradient of the answer's loss to those of both models: back through the decoder, and from
+ * its first states through the encoder.
  *
  * @param struct lstm_pair *pair
  *   The pair, after write_right_answer().

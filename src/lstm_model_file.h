@@ -16,8 +16,8 @@
  *   The model.
  *
  * @return struct json*
- *   The object, which json_destroy() frees; otherwise NULL, when the memory is missing or a number isn't
- *   finite.
+ *   The object, which json_destroy() frees; otherwise NULL, when the memory is missing or a number
+ *   isn't finite.
  */
 struct json* lstm_internal_model_file_create_object(const struct lstm_model *model);
 

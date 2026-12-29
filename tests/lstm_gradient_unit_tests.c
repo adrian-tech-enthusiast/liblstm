@@ -1,7 +1,7 @@
 /**
  * @file lstm_gradient_unit_tests.c
- * @brief The tests of the gradient: against numbers that are known, against small differences of the loss, and
- *   at its limit.
+ * @brief The tests of the gradient: against numbers that are known, against small differences of
+ *   the loss, and at its limit.
  */
 
 #include <math.h>
@@ -24,8 +24,8 @@
 #define STEP_COUNT 3
 
 /**
- * How many weights and biases that cell has: three gates and a candidate with 2 x 4 weights and 2 biases,
- * and an output with 2 x 2 weights and 2 biases.
+ * How many weights and biases that cell has: three gates and a candidate with 2 x 4 weights and 2
+ * biases, and an output with 2 x 2 weights and 2 biases.
  */
 #define PARAMS_COUNT 46
 
@@ -50,8 +50,8 @@
 #define RELATIVE_TOLERANCE 1e-6
 
 /**
- * The error of the finite difference itself: a loss near 1 is rounded to about 1e-16, and divided by the
- * step.
+ * The error of the finite difference itself: a loss near 1 is rounded to about 1e-16, and divided
+ * by the step.
  */
 #define DIFFERENCE_NOISE 1e-12
 
@@ -61,13 +61,14 @@
 #define NAME_SIZE 128
 
 /**
- * The numbers of the tables come from a second program, written in Python with numbers of 60 decimal digits.
- * It has no backward pass, so it can't share a mistake with this library's. From the weights, the inputs and
- * the expected outputs below it calculates:
+ * The numbers of the tables come from a second program, written in Python with numbers of 60
+ * decimal digits. It has no backward pass, so it can't share a mistake with this library's. From
+ * the weights, the inputs and the expected outputs below it calculates:
  *
  * - the outputs with the formulas at lstm_cell_forward() in the header, from first states of 0;
- * - the loss: the mean over the steps with an answer, of (y - e)^2, of -(e * log(y) + (1 - e) * log(1 - y)),
- *   each as the mean over the outputs, or of the sum of -e * log(y), with the output y and the expected e;
+ * - the loss: the mean over the steps with an answer, of (y - e)^2, of -(e * log(y) + (1 - e) *
+ *   log(1 - y)), each as the mean over the outputs, or of the sum of -e * log(y), with the output y
+ *   and the expected e;
  * - the gradient by each weight w as (loss(w + h) - loss(w - h)) / 2h, with h = 1e-20.
  *
  * Each result is then rounded to a double.
@@ -197,7 +198,8 @@ static const struct known_case known_cases[] = {
  * Copy numbers into every weight and bias.
  *
  * @param const struct lstm_cell_trainable_params *params
- *   The weights and biases. The struct itself stays as it is, and only the numbers of its layers are written.
+ *   The weights and biases. The struct itself stays as it is, and only the numbers of its layers
+ *   are written.
  * @param const double *values
  *   The numbers, in the order of the struct.
  */
@@ -516,8 +518,8 @@ static const struct limit_case limit_cases[] = {
 };
 
 /**
- * Check the limit of a gradient alone, with its numbers in one block and with the last one in another
- * cell.
+ * Check the limit of a gradient alone, with its numbers in one block and with the last one in
+ * another cell.
  *
  * @return int
  *   The number of failed checks.

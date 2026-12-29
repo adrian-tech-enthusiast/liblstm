@@ -38,8 +38,8 @@ struct test_sequence {
 };
 
 /**
- * Create a sequence of random numbers that fits a cell. An expected number is between -1 and 1, a yes or
- * no is 1 or 0, and a class is drawn evenly.
+ * Create a sequence of random numbers that fits a cell. An expected number is between -1 and 1, a
+ * yes or no is 1 or 0, and a class is drawn evenly.
  *
  * @param const struct lstm_cell *cell
  *   The cell.
@@ -109,8 +109,8 @@ void test_sequence_destroy(struct test_sequence *sequence);
 double test_uniform(void *state);
 
 /**
- * A generator that needs no memory, for a test that counts what the library asks for. It also knows how
- * many numbers it gave.
+ * A generator that needs no memory, for a test that counts what the library asks for. It also knows
+ * how many numbers it gave.
  */
 struct test_generator {
 

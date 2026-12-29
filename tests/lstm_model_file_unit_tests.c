@@ -69,7 +69,8 @@ struct file_member {
 };
 
 /**
- * The members of a model with one input, one state and one output. Every number was written by hand.
+ * The members of a model with one input, one state and one output. Every number was written by
+ * hand.
  */
 static const struct file_member small_members[MEMBER_COUNT] = {
   {"format", "1"},
@@ -336,12 +337,12 @@ static int check_round_trip(enum lstm_output output, const char *name) {
 }
 
 /**
- * Check a file that was written by hand: it is read as it says, and saved as the same text. So a change
- * of the format doesn't stay unseen.
+ * Check a file that was written by hand: it is read as it says, and saved as the same text. So a
+ * change of the format doesn't stay unseen.
  *
- * With x = 0.5 at its only step, each gate is open by half, and the candidate is tanh(0.5). So the cell
- * state is tanh(0.5) / 2, the hidden state is tanh(tanh(0.5) / 2) / 2, and the output is twice this,
- * plus 0.25. A calculator with 30 digits gives 0.477033...
+ * With x = 0.5 at its only step, each gate is open by half, and the candidate is tanh(0.5). So the
+ * cell state is tanh(0.5) / 2, the hidden state is tanh(tanh(0.5) / 2) / 2, and the output is twice
+ * this, plus 0.25. A calculator with 30 digits gives 0.477033...
  *
  * @return int
  *   The number of failed checks.
@@ -372,13 +373,15 @@ static int check_known_file(void) {
 }
 
 /**
- * What version 1.0.0 wrote for a model that had learned a little, with one input, one state and one output.
+ * What version 1.0.0 wrote for a model that had learned a little, with one input, one state and one
+ * output.
  */
 static const char first_version_text[] = "{\"format\":1,\"input_size\":1,\"states_size\":1,\"output_size\":1,\"output\":1,\"learning_rate\":0.10000000000000001,\"gradient_limit\":0.33333333333333331,\"w_f\":[[0.44697113592646093,0.53887334672027121]],\"b_f\":[1.0002366276734342],\"w_i\":[[1.2421445941988267,1.3222177259811023]],\"b_i\":[0.001237346653906943],\"w_c\":[[0.47795596618097536,1.2487933658033941]],\"b_c\":[0.012982884800727935],\"w_o\":[[1.0476952385324088,1.0830535351504544]],\"b_o\":[0.0014003316189513156],\"w_y\":[[0.17371249605330027]],\"b_y\":[0.07626708331626092]}";
 
 /**
- * Check that a file of version 1 is opened, and that the same bytes come out when the model is saved again.
- * Another order of the layers, of the members, or another way to write a number would show here.
+ * Check that a file of version 1 is opened, and that the same bytes come out when the model is
+ * saved again. Another order of the layers, of the members, or another way to write a number would
+ * show here.
  *
  * @return int
  *   The number of failed checks.
@@ -459,8 +462,8 @@ static int check_cut_files(void) {
 }
 
 /**
- * Check that a file is refused when a member is missing, when it stands twice, and when another one is
- * there.
+ * Check that a file is refused when a member is missing, when it stands twice, and when another one
+ * is there.
  *
  * @return int
  *   The number of failed checks.
@@ -526,8 +529,8 @@ static int check_wrong_values(void) {
     failures += expect_refused_text(name, text, reason);
   }
 
-  // Each matrix with one row too many, and each gate with one column too few. A gate has two columns, and
-  // the output one.
+  // Each matrix with one row too many, and each gate with one column too few. A gate has two
+  // columns, and the output one.
   for (int i = 7; i < MEMBER_COUNT; i++) {
     const char *member = small_members[i].name;
     if (member[0] != 'w') {
@@ -544,7 +547,8 @@ static int check_wrong_values(void) {
     }
   }
 
-  // A list with one number too few. It needs a model with two states, and nothing behind the list is read.
+  // A list with one number too few. It needs a model with two states, and nothing behind the list
+  // is read.
   const char *short_list = "{\"format\":1,\"input_size\":1,\"states_size\":2,\"output_size\":1,\"output\":0,\"learning_rate\":0,\"gradient_limit\":0,\"w_f\":[[0,0,0],[0,0,0]],\"b_f\":[0]}";
   failures += expect_refused_text("b_f with one number too few", short_list, LIST_REASON ", with this name: b_f");
 

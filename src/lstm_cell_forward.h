@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell_forward.h
- * @brief The forward pass: a whole sequence for lstm_cell_train(), and a single step for the models,
- *   whose sequences stand in matrices.
+ * @brief The forward pass: a whole sequence for lstm_cell_train(), and a single step for the
+ *   models, whose sequences stand in matrices.
  */
 
 #ifndef LSTM_CELL_FORWARD_H

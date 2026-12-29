@@ -1,7 +1,8 @@
 /**
  * @file lstm_cell_backward.h
- * @brief The backward pass in two halves, the comparison with the expected outputs and the way back: for
- *   the one sequence of a cell, and for the models, which add up the gradients of several sequences.
+ * @brief The backward pass in two halves, the comparison with the expected outputs and the way
+ *   back: for the one sequence of a cell, and for the models, which add up the gradients of several
+ *   sequences.
  */
 
 #ifndef LSTM_CELL_BACKWARD_H
@@ -25,7 +26,8 @@
 int lstm_internal_cell_check_outputs(const struct lstm_cell *cell, struct vector *const *outputs, int step_count);
 
 /**
- * Compare each step of the last sequence with its expected output, and keep the errors for the way back.
+ * Compare each step of the last sequence with its expected output, and keep the errors for the way
+ * back.
  *
  * @param struct lstm_cell *cell
  *   The cell.
@@ -53,8 +55,8 @@ void lstm_internal_cell_compute_gradient(struct lstm_cell *cell);
  * @param int index
  *   The step, counted from 0.
  * @param const double *expected
- *   The expected output: output_size numbers that lstm_internal_output_is_allowed() allows. NULL when no
- *   answer is expected.
+ *   The expected output: output_size numbers that lstm_internal_output_is_allowed() allows. NULL
+ *   when no answer is expected.
  *
  * @return double
  *   The step's loss, or 0 when no answer is expected.
@@ -73,8 +75,8 @@ double lstm_internal_cell_compare_step(struct lstm_cell *cell, int index, const 
 void lstm_internal_cell_add_gradients(struct lstm_cell *cell, double scale);
 
 /**
- * Go back through a sequence that went on in another cell, and add the gradient of that one's loss to the
- * cell's gradients.
+ * Go back through a sequence that went on in another cell, and add the gradient of that one's loss
+ * to the cell's gradients.
  *
  * @param struct lstm_cell *cell
  *   The cell, whose step_count is set. Its own outputs have no part in the loss.

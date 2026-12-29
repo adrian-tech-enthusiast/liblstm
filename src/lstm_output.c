@@ -1,8 +1,8 @@
 /**
  * @file lstm_output.c
- * @brief What the three kinds of output mean: how a number, a yes or no and a class are shown, what may be
- *   expected of them, and what their loss and their accuracy are. The forward and the backward pass ask
- *   here.
+ * @brief What the three kinds of output mean: how a number, a yes or no and a class are shown, what
+ *   may be expected of them, and what their loss and their accuracy are. The forward and the
+ *   backward pass ask here.
  */
 
 #include <math.h>
@@ -145,7 +145,8 @@ static double compare_classes(const struct vector *raw_output, const double *exp
   const double *raw = raw_output->items;
   int count = raw_output->count;
 
-  // A single right class has a function of its own, whose gradient keeps the digits of a sure answer.
+  // A single right class has a function of its own, whose gradient keeps the digits of a sure
+  // answer.
   int right_class = find_only_class(expected, count);
   if (right_class >= 0) {
     (void)loss_softmax_cross_entropy_derivative(raw, count, right_class, error->items); // It refuses only numbers that aren't finite.

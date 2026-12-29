@@ -96,9 +96,11 @@ struct loss_case {
 };
 
 /**
- * The cases. The sigmoid of log(3) is 3/4, and the softmax of 0, log(2) and log(5) is 1/8, 2/8 and 5/8.
+ * The cases. The sigmoid of log(3) is 3/4, and the softmax of 0, log(2) and log(5) is 1/8, 2/8 and
+ * 5/8.
  *
- * The gradient tells a raw output from an expected one that stands in its place: it changes its sign.
+ * The gradient tells a raw output from an expected one that stands in its place: it changes its
+ * sign.
  */
 static const struct loss_case loss_cases[] = {
   {"numbers: (0.5^2 + 1^2) / 2", LSTM_OUTPUT_NUMBER, 2, {1.5, -1.0}, {1.0, 0.0}, {1.5, -1.0}, {0.5, -1.0}, 0.625, 0.0},
@@ -207,9 +209,9 @@ static int check_loss(const struct loss_case *known) {
 }
 
 /**
- * Check that a sure and right answer still has a loss and a gradient. For a raw output of 40, the loss is
- * log(1 + exp(-40)) = 4.248e-18, and so is the size of the gradient but for its last digits. Next to 1,
- * both would be lost.
+ * Check that a sure and right answer still has a loss and a gradient. For a raw output of 40, the
+ * loss is log(1 + exp(-40)) = 4.248e-18, and so is the size of the gradient but for its last
+ * digits. Next to 1, both would be lost.
  *
  * @param enum lstm_output kind
  *   The kind of output: a yes, or one of two classes.
@@ -251,8 +253,8 @@ static int check_sure_answer(enum lstm_output kind, int right_class, const char 
 }
 
 /**
- * Check two answers that are nearly one class. Their numbers are allowed, and the loss has to use them as
- * they are: with the class alone, each loss would have another size or other digits.
+ * Check two answers that are nearly one class. Their numbers are allowed, and the loss has to use
+ * them as they are: with the class alone, each loss would have another size or other digits.
  *
  * @return int
  *   The number of failed checks.

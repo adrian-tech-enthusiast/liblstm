@@ -1,7 +1,7 @@
 /**
  * @file lstm_sequence.c
- * @brief A matrix as a sequence, with a row for each step. The model and the encoder-decoder check their
- *   sequences here, and run them through a cell.
+ * @brief A matrix as a sequence, with a row for each step. The model and the encoder-decoder check
+ *   their sequences here, and run them through a cell.
  */
 
 #include <num.h>
