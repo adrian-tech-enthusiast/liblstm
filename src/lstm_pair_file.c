@@ -1,7 +1,7 @@
 /**
  * @file lstm_pair_file.c
- * @brief The file of an encoder-decoder: what it is, and its two models as objects. The README describes
- *   it.
+ * @brief The file of an encoder-decoder: what it is, and its two models as objects. The README
+ *   describes it.
  */
 
 #include <json.h>
@@ -12,8 +12,8 @@
 #include "lstm_pair.h"
 
 /**
- * The format of the files that this version writes and reads. A change that an older version can't read
- * gets the next number. The two models have their own.
+ * The format of the files that this version writes and reads. A change that an older version can't
+ * read gets the next number. The two models have their own.
  */
 #define FILE_FORMAT 1
 

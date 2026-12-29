@@ -2,9 +2,9 @@
  * @file add_text.c
  * @brief Learns to add two numbers that are written as text: it reads `12+30` and writes ` 42`.
  *
- * The question has from three to five characters, and the answer always three. So the program needs a
- * pair: the encoder reads the whole question, and then the decoder writes the answer. A tenth of the
- * 10,000 questions is kept out of the training, and at the end the pair answers them.
+ * The question has from three to five characters, and the answer always three. So the program needs
+ * a pair: the encoder reads the whole question, and then the decoder writes the answer. A tenth of
+ * the 10,000 questions is kept out of the training, and at the end the pair answers them.
  *
  * Compile it with:
  *   gcc -O2 -o add_text add_text.c -llstm -lprng -lmatrixmath_serializer -ljson -lfile -lstr \
@@ -167,8 +167,8 @@ static int train_once(struct lstm_pair *pair, const struct question *questions, 
  * @param struct question question
  *   The question.
  * @param char *answer
- *   Where the answer is written: ANSWER_LENGTH characters, and the zero byte behind them. It is empty when
- *   the pair can't answer.
+ *   Where the answer is written: ANSWER_LENGTH characters, and the zero byte behind them. It is
+ *   empty when the pair can't answer.
  */
 static void ask(struct lstm_pair *pair, struct question question, char *answer) {
   char text[32];

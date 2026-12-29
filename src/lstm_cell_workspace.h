@@ -9,8 +9,8 @@
 #include "../include/lstm.h"
 
 /**
- * What the backward pass keeps from one step to the one before it. The names are those of the formulas at
- * the top of lstm_cell_backward.c.
+ * What the backward pass keeps from one step to the one before it. The names are those of the
+ * formulas at the top of lstm_cell_backward.c.
  */
 struct lstm_cell_workspace {
 
@@ -71,8 +71,8 @@ struct lstm_cell_workspace {
  *   The cell, whose sizes are set.
  *
  * @return struct lstm_cell_workspace*
- *   The workspace, which lstm_internal_workspace_destroy() frees; otherwise NULL, when the memory is
- *   missing.
+ *   The workspace, which lstm_internal_workspace_destroy() frees; otherwise NULL, when the memory
+ *   is missing.
  */
 struct lstm_cell_workspace* lstm_internal_workspace_create(const struct lstm_cell *cell);
 

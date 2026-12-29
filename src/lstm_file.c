@@ -1,7 +1,7 @@
 /**
  * @file lstm_file.c
- * @brief The JSON behind both files. It reads single members and says which one is wrong, and it writes a
- *   file so that an earlier one stays until the new one is complete.
+ * @brief The JSON behind both files. It reads single members and says which one is wrong, and it
+ *   writes a file so that an earlier one stays until the new one is complete.
  */
 
 #include <stdio.h>

@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell_workspace.c
- * @brief The memory that the backward pass works in: a gradient for each state, for each gate and for the
- *   output. A cell creates it once, so that a training asks for none.
+ * @brief The memory that the backward pass works in: a gradient for each state, for each gate and
+ *   for the output. A cell creates it once, so that a training asks for none.
  */
 
 #include <allocator.h>

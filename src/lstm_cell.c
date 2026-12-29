@@ -55,15 +55,15 @@ int lstm_internal_cell_check_options(const struct lstm_cell_options *options) {
 }
 
 /**
- * Create the parts of a cell whose size doesn't depend on the sequence: the weights, their gradient, and
- * what the backward pass works in.
+ * Create the parts of a cell whose size doesn't depend on the sequence: the weights, their
+ * gradient, and what the backward pass works in.
  *
  * @param struct lstm_cell *cell
  *   The cell, whose sizes are set.
  *
  * @return int
- *   0 on success; otherwise 1, and the reason is logged. lstm_cell_destroy() frees the parts, also after
- *   a failure.
+ *   0 on success; otherwise 1, and the reason is logged. lstm_cell_destroy() frees the parts, also
+ *   after a failure.
  */
 static int create_parts(struct lstm_cell *cell) {
   cell->params = lstm_internal_parameters_create(cell);

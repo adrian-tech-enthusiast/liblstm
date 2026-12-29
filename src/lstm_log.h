@@ -7,13 +7,15 @@
 #define LSTM_LOG_H
 
 /**
- * Room for a message. A detail needs no more room than this, because the message is cut where it is.
+ * Room for a message. A detail needs no more room than this, because the message is cut where it
+ * is.
  */
 #define LSTM_MESSAGE_SIZE 512
 
 /**
- * What is wrong with an unknown kind of output, and with a learning rate that isn't allowed. A new cell is
- * refused for them, and so is a call that changes them, or uses them after the program has changed them.
+ * What is wrong with an unknown kind of output, and with a learning rate that isn't allowed. A new
+ * cell is refused for them, and so is a call that changes them, or uses them after the program has
+ * changed them.
  */
 #define LSTM_UNKNOWN_OUTPUT_REASON "The cell's kind of output isn't one of enum lstm_output."
 #define LSTM_LEARNING_RATE_REASON "A cell's learning rate must be a finite number that isn't negative."

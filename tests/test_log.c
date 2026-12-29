@@ -1,6 +1,7 @@
 /**
  * @file test_log.c
- * @brief The messages of the library, kept for a test: a refusal has to log one, with the right reason.
+ * @brief The messages of the library, kept for a test: a refusal has to log one, with the right
+ *   reason.
  */
 
 #include <stdio.h>
@@ -119,7 +120,8 @@ struct logged_job {
 };
 
 /**
- * Run a job, and look whether it logs one message when its memory is missing, and none when it works.
+ * Run a job, and look whether it logs one message when its memory is missing, and none when it
+ * works.
  *
  * @param void *context
  *   The job, a struct logged_job.

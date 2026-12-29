@@ -1,6 +1,7 @@
 /**
  * @file test_log.h
- * @brief The messages of the library, kept for a test: a refusal has to log one, with the right reason.
+ * @brief The messages of the library, kept for a test: a refusal has to log one, with the right
+ *   reason.
  */
 
 #ifndef TEST_LOG_H
@@ -17,8 +18,8 @@
 int test_log_start(void);
 
 /**
- * Check that exactly one message came since the last call of this function, or since the start, and what
- * it says.
+ * Check that exactly one message came since the last call of this function, or since the start, and
+ * what it says.
  *
  * @param const char *name
  *   What was refused, for the pass or fail line.
@@ -48,7 +49,8 @@ int test_log_expect(const char *name, int was_refused, const char *reason);
 int test_log_expect_cut(const char *name, int was_refused, const char *reason);
 
 /**
- * Tell whether exactly one message came since the last call of this function or of test_log_expect().
+ * Tell whether exactly one message came since the last call of this function or of
+ * test_log_expect().
  *
  * @return int
  *   1 when it did; otherwise 0.
@@ -61,8 +63,9 @@ int test_log_take_one(void);
 void test_log_stop(void);
 
 /**
- * Let each request for memory of a job fail, alone and with all after it, and check that the library
- * logs one message each time, no more and no less. It starts to keep the messages, and stops it.
+ * Let each request for memory of a job fail, alone and with all after it, and check that the
+ * library logs one message each time, no more and no less. It starts to keep the messages, and
+ * stops it.
  *
  * @param const char *name
  *   What the job does, for the pass or fail line.

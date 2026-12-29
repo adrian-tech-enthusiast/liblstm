@@ -1,6 +1,7 @@
 /**
  * @file main.c
- * @brief The program of the tests: runs every group, counts its memory, and gives it a folder of its own.
+ * @brief The program of the tests: runs every group, counts its memory, and gives it a folder of
+ *   its own.
  */
 
 #include <stdlib.h>

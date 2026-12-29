@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell_step.c
- * @brief The memory of one step of a sequence: its states, its gates and its output. The cell makes one
- *   for each step of its longest sequence, and uses it again for every later sequence.
+ * @brief The memory of one step of a sequence: its states, its gates and its output. The cell makes
+ *   one for each step of its longest sequence, and uses it again for every later sequence.
  */
 
 #include <allocator.h>

@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell_backward.c
- * @brief The backward pass, backpropagation through time: the error of each step goes back through the
- *   steps before it, from the last one to the first, and gives the gradient of every weight.
+ * @brief The backward pass, backpropagation through time: the error of each step goes back through
+ *   the steps before it, from the last one to the first, and gives the gradient of every weight.
  *
  * With dh and dc, the gradients by the two states after a step, one step back computes:
  *
@@ -110,8 +110,8 @@ static void add_layer_gradient(const struct vector *d, const struct vector *x, s
  * @param const struct vector *d
  *   The gradient by the layer's sum, a number for each row.
  * @param struct vector *d_x
- *   The gradient that it is added to. Its numbers belong to the last columns, as many as it has. The
- *   columns before them read the input, whose gradient nobody needs.
+ *   The gradient that it is added to. Its numbers belong to the last columns, as many as it has.
+ *   The columns before them read the input, whose gradient nobody needs.
  */
 static void add_input_gradient(const struct matrix *w, const struct vector *d, struct vector *d_x) {
   int count = d_x->count;
@@ -123,14 +123,14 @@ static void add_input_gradient(const struct matrix *w, const struct vector *d, s
 }
 
 /**
- * Compute the gradients by the sums of the gates and of the candidate, and the one by the cell state
- * before the step.
+ * Compute the gradients by the sums of the gates and of the candidate, and the one by the cell
+ * state before the step.
  *
  * @param const struct lstm_cell_step *step
  *   The step.
  * @param struct lstm_cell_workspace *workspace
- *   The workspace. Its d_h is h_ of the formulas, and its d_c the gradient by the cell state after the
- *   step, which becomes the one before it.
+ *   The workspace. Its d_h is h_ of the formulas, and its d_c the gradient by the cell state after
+ *   the step, which becomes the one before it.
  */
 static void compute_gate_gradients(const struct lstm_cell_step *step, struct lstm_cell_workspace *workspace) {
   for (int j = 0; j < step->cell_state_after->count; j++) {
@@ -156,7 +156,8 @@ static void compute_gate_gradients(const struct lstm_cell_step *step, struct lst
 }
 
 /**
- * Add the part of a step's own output to the cell's gradient, and to the gradient by its hidden state.
+ * Add the part of a step's own output to the cell's gradient, and to the gradient by its hidden
+ * state.
  *
  * @param struct lstm_cell *cell
  *   The cell. The d_h of its workspace is dh of the formulas, and becomes h_.
@@ -190,8 +191,8 @@ static void add_gates_part(const struct lstm_cell *cell, const struct lstm_cell_
 }
 
 /**
- * Compute the gradient by the hidden state before a step, which reached the loss through all three gates
- * and the candidate.
+ * Compute the gradient by the hidden state before a step, which reached the loss through all three
+ * gates and the candidate.
  *
  * @param const struct lstm_cell_trainable_params *parameters
  *   The cell's weights and biases.
@@ -207,12 +208,12 @@ static void compute_hidden_gradient(const struct lstm_cell_trainable_params *par
 }
 
 /**
- * Go one step back: add the part of its gates and its candidate to the cell's gradient, and take the
- * gradients by the states from after the step to before it.
+ * Go one step back: add the part of its gates and its candidate to the cell's gradient, and take
+ * the gradients by the states from after the step to before it.
  *
  * @param struct lstm_cell *cell
- *   The cell. Its workspace holds dh and dc, first those after the step and then those before it. The
- *   step's own output is in dh already.
+ *   The cell. Its workspace holds dh and dc, first those after the step and then those before it.
+ *   The step's own output is in dh already.
  * @param const struct lstm_cell_step *step
  *   The step, after its forward pass.
  */

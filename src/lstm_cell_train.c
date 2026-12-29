@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell_train.c
- * @brief One training step of a cell with one sequence: forward, backward and update. Its result says
- *   how well the cell did, and a program prints it and frees it here.
+ * @brief One training step of a cell with one sequence: forward, backward and update. Its result
+ *   says how well the cell did, and a program prints it and frees it here.
  */
 
 #include <math.h>
@@ -38,7 +38,8 @@ static double compute_accuracy(const struct lstm_cell *cell, struct vector *cons
 }
 
 /**
- * Measure how well the cell did on the sequence that it has run, and keep the errors for the way back.
+ * Measure how well the cell did on the sequence that it has run, and keep the errors for the way
+ * back.
  *
  * @param struct lstm_cell *cell
  *   The cell.

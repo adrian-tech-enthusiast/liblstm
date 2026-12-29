@@ -1,6 +1,7 @@
 /**
  * @file lstm_pair_unit_tests.c
- * @brief The tests of the encoder-decoder: its answers, its gradient, its update, and what it refuses.
+ * @brief The tests of the encoder-decoder: its answers, its gradient, its update, and what it
+ *   refuses.
  */
 
 #include <float.h>
@@ -68,10 +69,10 @@
 /**
  * The weights and biases of the encoder, in the order of the struct.
  *
- * The loss and the answer below come from the second program that lstm_gradient_unit_tests.c describes: it
- * runs the encoder over a question, and the decoder from the encoder's last states over the answer. The
- * decoder reads zeros first, and then the right class of the step before for the loss, or its own likeliest
- * class for the answer.
+ * The loss and the answer below come from the second program that lstm_gradient_unit_tests.c
+ * describes: it runs the encoder over a question, and the decoder from the encoder's last states
+ * over the answer. The decoder reads zeros first, and then the right class of the step before for
+ * the loss, or its own likeliest class for the answer.
  */
 static const double encoder_weights[] = {
   -0.53, -0.84, -0.45, -0.24, 0.43, -0.88, -0.75, -0.68,
@@ -108,8 +109,8 @@ static const double decoder_weights[] = {
 static const double known_loss = 2.498447532148112;
 
 /**
- * The answer to the first question: four steps, each with the probabilities of three classes. The likeliest
- * ones are 0, 1, 2 and 1.
+ * The answer to the first question: four steps, each with the probabilities of three classes. The
+ * likeliest ones are 0, 1, 2 and 1.
  */
 static const double greedy_answer[] = {
   0.4924685775233023, 0.4306525833209736, 0.0768788391557241,
@@ -469,8 +470,8 @@ static int check_gradient(void) {
 }
 
 /**
- * Check one update against the one worked out here: one limit for both models, and a learning rate for
- * each.
+ * Check one update against the one worked out here: one limit for both models, and a learning rate
+ * for each.
  *
  * @param double gradient_limit
  *   The limit.
@@ -519,8 +520,8 @@ static int check_update(double gradient_limit, int is_limited, const char *name)
 }
 
 /**
- * Check that the first weights are drawn for the encoder first and then for the decoder: they are those of
- * two models that are created one after the other with the same generator.
+ * Check that the first weights are drawn for the encoder first and then for the decoder: they are
+ * those of two models that are created one after the other with the same generator.
  *
  * @return int
  *   The number of failed checks.
@@ -544,8 +545,8 @@ static int check_first_weights(void) {
 }
 
 /**
- * Check that options are refused with their reason when one of them is missing, or when the two models
- * don't fit each other.
+ * Check that options are refused with their reason when one of them is missing, or when the two
+ * models don't fit each other.
  *
  * @return int
  *   The number of failed checks.
@@ -598,8 +599,8 @@ static int check_unfit_options(void) {
 }
 
 /**
- * Check that a pair is refused with the reason when one of its models refuses its options, or when the
- * generator gives a wrong number. No refused options have drawn a number.
+ * Check that a pair is refused with the reason when one of its models refuses its options, or when
+ * the generator gives a wrong number. No refused options have drawn a number.
  *
  * @return int
  *   The number of failed checks.
@@ -636,8 +637,8 @@ static int check_refused_models(void) {
 }
 
 /**
- * Check that the options of each model are looked at before the two are compared: limits that are both NaN
- * aren't different, but wrong.
+ * Check that the options of each model are looked at before the two are compared: limits that are
+ * both NaN aren't different, but wrong.
  *
  * @return int
  *   The number of failed checks.
@@ -701,12 +702,12 @@ struct infinite_gradient_case {
 };
 
 /**
- * Check that a pair is refused when the gradient of one model alone isn't finite, and that neither model
- * changes.
+ * Check that a pair is refused when the gradient of one model alone isn't finite, and that neither
+ * model changes.
  *
- * The input gates and the output gates are open, and all other weights are 0, so every state is 0. The first
- * class is sure and wrong: the loss is 100, and the gradient by the candidate's bias is twice the output's
- * weight.
+ * The input gates and the output gates are open, and all other weights are 0, so every state is 0.
+ * The first class is sure and wrong: the loss is 100, and the gradient by the candidate's bias is
+ * twice the output's weight.
  *
  * @param const struct infinite_gradient_case *test
  *   The case.
@@ -775,9 +776,10 @@ static int check_infinite_gradients(void) {
 }
 
 /**
- * Check that the decoder reads the first of several classes that are equally likely. All weights are 0 but
- * those of its candidate, 1, 2 and -3 by class, and those of its output, 4, -2 and 1. So the first step,
- * which reads zeros, gives all classes alike, and the second one shows which class it has read.
+ * Check that the decoder reads the first of several classes that are equally likely. All weights
+ * are 0 but those of its candidate, 1, 2 and -3 by class, and those of its output, 4, -2 and 1. So
+ * the first step, which reads zeros, gives all classes alike, and the second one shows which class
+ * it has read.
  *
  * @return int
  *   The number of failed checks.
@@ -786,7 +788,8 @@ static int check_equal_classes(void) {
   static const double candidate_weights[CLASS_COUNT] = {1.0, 2.0, -3.0};
   static const double output_weights[CLASS_COUNT] = {4.0, -2.0, 1.0};
 
-  // From the program behind the tables: the softmax of 4h, -2h and h, with h = tanh(tanh(1) / 2) / 2.
+  // From the program behind the tables: the softmax of 4h, -2h and h, with h = tanh(tanh(1) / 2) /
+  // 2.
   static const double second_step[CLASS_COUNT] = {0.5219386396441698, 0.175449557375736, 0.3026118029800942};
   const struct lstm_model_options encoder = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER};
   const struct lstm_model_options decoder = {.input_size = CLASS_COUNT, .states_size = 1, .output_size = CLASS_COUNT, .output = LSTM_OUTPUT_CLASS};
@@ -818,7 +821,8 @@ static int check_equal_classes(void) {
 }
 
 /**
- * Check that one learning rate that isn't allowed changes neither model, and what happens without a pair.
+ * Check that one learning rate that isn't allowed changes neither model, and what happens without a
+ * pair.
  *
  * @return int
  *   The number of failed checks.
@@ -858,8 +862,8 @@ static int check_refused_rates(void) {
 }
 
 /**
- * Check what a program can see and change in a pair: the options of the two models that it lends, and their
- * learning rates.
+ * Check what a program can see and change in a pair: the options of the two models that it lends,
+ * and their learning rates.
  *
  * @return int
  *   The number of failed checks.
@@ -1037,8 +1041,8 @@ static int check_infinite_results(struct pair_scene *scene) {
   decoder_bias[0] = kept;
   decoder_bias[1] = kept;
 
-  // A learning rate that makes the weights of one model infinite. The other one doesn't change either.
-  // Steep output weights make both gradients larger than 1.
+  // A learning rate that makes the weights of one model infinite. The other one doesn't change
+  // either. Steep output weights make both gradients larger than 1.
   struct matrix *output_weights = decoder_output.weights;
   for (int i = 0; i < output_weights->rows * output_weights->columns; i++) {
     output_weights->items[i] *= 1000.0;

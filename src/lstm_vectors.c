@@ -1,7 +1,7 @@
 /**
  * @file lstm_vectors.c
- * @brief Several vectors that are created together. A step has twelve of them, and the backward pass
- *   seven: both ask here, and look once whether one is missing.
+ * @brief Several vectors that are created together. A step has twelve of them, and the backward
+ *   pass seven: both ask here, and look once whether one is missing.
  */
 
 #include "lstm_vectors.h"

@@ -148,8 +148,8 @@ struct batch {
 /**
  * Write a sequence of the memory task.
  *
- * A step reads a random bit, and a mark that is 1 at the first step only. The answer, at the last step, is
- * the marked bit.
+ * A step reads a random bit, and a mark that is 1 at the first step only. The answer, at the last
+ * step, is the marked bit.
  *
  * @param const struct learning_task *task
  *   The task.
@@ -174,7 +174,8 @@ static void write_memory_sequence(const struct learning_task *task, int is_quest
 }
 
 /**
- * Write a sequence of the addition task: two numbers and their sum, one bit a step, the lowest first.
+ * Write a sequence of the addition task: two numbers and their sum, one bit a step, the lowest
+ * first.
  *
  * @param const struct learning_task *task
  *   The task.

@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell_update.c
- * @brief The update, one step of gradient descent: every weight and bias of a cell moves against its
- *   gradient, or none does.
+ * @brief The update, one step of gradient descent: every weight and bias of a cell moves against
+ *   its gradient, or none does.
  */
 
 #include <math.h>
@@ -12,8 +12,8 @@
 #include "lstm_log.h"
 
 /**
- * Tell whether two groups of parameters belong to cells of the same sizes. A bias has as many numbers as
- * its weights have rows, so the counts also tell the columns.
+ * Tell whether two groups of parameters belong to cells of the same sizes. A bias has as many
+ * numbers as its weights have rows, so the counts also tell the columns.
  *
  * @param const struct lstm_cell_trainable_params *first
  *   The first group.

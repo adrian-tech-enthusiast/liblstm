@@ -14,7 +14,8 @@
 struct lstm_model {
 
   /**
-   * The cell, with the model's weights. Its gradients hold the sum over the sequences of one update.
+   * The cell, with the model's weights. Its gradients hold the sum over the sequences of one
+   * update.
    *
    * @var struct lstm_cell *cell.
    */

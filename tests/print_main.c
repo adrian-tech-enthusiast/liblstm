@@ -1,6 +1,7 @@
 /**
  * @file print_main.c
- * @brief The program that prints a cell and a result, for the comparison with tests/expected/print.txt.
+ * @brief The program that prints a cell and a result, for the comparison with
+ *   tests/expected/print.txt.
  */
 
 #include <stdlib.h>
@@ -25,8 +26,8 @@ static double give_quarters(void *state) {
 /**
  * Print a small cell and a training result. tests/expected/print.txt has what they must print.
  *
- * A gate has 5 columns and 1 row, and the output 1 column and 5 rows. So r = sqrt(6 / 6) is 1 for each of
- * them, and the generator makes the weights -1, -0.5, 0 and 0.5.
+ * A gate has 5 columns and 1 row, and the output 1 column and 5 rows. So r = sqrt(6 / 6) is 1 for
+ * each of them, and the generator makes the weights -1, -0.5, 0 and 0.5.
  *
  * @return int
  *   EXIT_SUCCESS when the cell was created; otherwise EXIT_FAILURE.

@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell_update.h
- * @brief The two halves of an update: the check and the change. A training checks each of its cells before
- *   the first one changes.
+ * @brief The two halves of an update: the check and the change. A training checks each of its cells
+ *   before the first one changes.
  */
 
 #ifndef LSTM_CELL_UPDATE_H
@@ -23,8 +23,8 @@
 int lstm_internal_cell_check_update(const struct lstm_cell *cell, const struct lstm_cell_trainable_params *gradients);
 
 /**
- * Subtract the gradient times the learning rate from every weight and bias. The cell holds no sequence
- * then.
+ * Subtract the gradient times the learning rate from every weight and bias. The cell holds no
+ * sequence then.
  *
  * @param struct lstm_cell *cell
  *   The cell.

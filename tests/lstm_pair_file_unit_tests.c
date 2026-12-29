@@ -40,8 +40,8 @@
 #define ANSWER_STEPS 3
 
 /**
- * An encoder with one input, one state and one output, and a decoder with one state and two classes. Every
- * number was written by hand.
+ * An encoder with one input, one state and one output, and a decoder with one state and two
+ * classes. Every number was written by hand.
  */
 #define ENCODER_TEXT "{\"format\":1,\"input_size\":1,\"states_size\":1,\"output_size\":1,\"output\":0,\"learning_rate\":0.5,\"gradient_limit\":0,\"w_f\":[[0,0]],\"b_f\":[0],\"w_i\":[[0,0]],\"b_i\":[0],\"w_c\":[[1,0]],\"b_c\":[0],\"w_o\":[[0,0]],\"b_o\":[0],\"w_y\":[[2]],\"b_y\":[0.25]}"
 #define DECODER_TEXT "{\"format\":1,\"input_size\":2,\"states_size\":1,\"output_size\":2,\"output\":2,\"learning_rate\":0.25,\"gradient_limit\":0,\"w_f\":[[0,0,0]],\"b_f\":[0],\"w_i\":[[0,0,0]],\"b_i\":[0],\"w_c\":[[-4,1,0.5]],\"b_c\":[0],\"w_o\":[[0,0,0]],\"b_o\":[0],\"w_y\":[[3],[-3]],\"b_y\":[0,0.125]}"
@@ -58,8 +58,8 @@
 static const char small_pair[] = "{\"kind\":\"encoder-decoder\",\"format\":1,\"encoder\":" ENCODER_TEXT ",\"decoder\":" DECODER_TEXT "}";
 
 /**
- * Its answer to the question 0.5, a row for each step, from the second program. The likeliest classes are
- * 0, 1 and 0.
+ * Its answer to the question 0.5, a row for each step, from the second program. The likeliest
+ * classes are 0, 1 and 0.
  */
 static const double small_answer[ANSWER_STEPS * 2] = {
   0.5753418397280327, 0.42465816027196734,
@@ -165,8 +165,8 @@ static struct lstm_pair* open_text(const char *text) {
 }
 
 /**
- * Check a file that was written by hand: its answer is the one of the second program, and it is saved as
- * the same text.
+ * Check a file that was written by hand: its answer is the one of the second program, and it is
+ * saved as the same text.
  *
  * @return int
  *   The number of failed checks.
@@ -412,7 +412,8 @@ static enum allocator_job_result open_and_save(void *context) {
 }
 
 /**
- * Check that each request for memory that fails is noticed and logged, and that nothing is left then.
+ * Check that each request for memory that fails is noticed and logged, and that nothing is left
+ * then.
  *
  * @return int
  *   The number of failed checks.
