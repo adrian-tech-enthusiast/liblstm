@@ -1,7 +1,7 @@
 /**
  * @file lstm_cell_update.c
  * @brief The update, one step of gradient descent: every weight and bias of a cell moves against its
- *   gradient. It is the last part of every training, and changes all of them or none.
+ *   gradient, or none does.
  */
 
 #include <math.h>

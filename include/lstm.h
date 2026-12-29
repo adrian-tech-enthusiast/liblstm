@@ -7,9 +7,10 @@
  * Two of them make a pair, which turns a sequence into another one: lstm_pair_create() and so on. A model
  * works with one cell, whose functions are here too, for a program that wants to see each step.
  *
- * The cell has a forget, an input, a candidate and an output gate, and a dense layer that turns its
- * hidden state into the output of each step. It trains with the gradient of the whole sequence, sent
- * back through every step, and plain gradient descent.
+ * The cell has a forget gate, an input gate and an output gate, a candidate for its memory, and a dense
+ * layer that turns its hidden state into the output of each step. It trains with the gradient of the whole
+ * sequence, sent back through every step, and plain gradient descent. Its weights and biases are its
+ * parameters, "params" in the names here.
  *
  * - **Refusals:** a function that refuses its arguments returns 1 or NULL, changes no weight, and draws no
  *   random number. A struct that is only set to zero is refused like a missing one. The reason is logged
@@ -79,7 +80,7 @@ struct lstm_layer {
 /**
  * The layers of a cell, in the order in which a step needs them. The forget gate is the first one,
  * because a step begins with what it keeps of its memory. The output is the last one, because it reads
- * the hidden state, which the four gates make.
+ * the hidden state, which the gates and the candidate make.
  *
  * This order never changes: a new cell draws its weights in it, so the same generator gives the same
  * cell, and the file of a model has its members in it.
@@ -97,7 +98,9 @@ enum lstm_layer_index {
   LSTM_INPUT_GATE = 1,
 
   /**
-   * The candidate: what can go into the cell state.
+   * The candidate: what can go into the cell state. It isn't a gate, because it has the new values
+   * themselves, and the input gate decides how much of them counts. It is g in the formulas of
+   * lstm_cell_forward(), and its weights and bias are `w_c` and `b_c` in the file of a model.
    */
   LSTM_CANDIDATE = 2,
 
@@ -155,7 +158,7 @@ struct lstm_cell_step {
   struct vector *cell_state_before;
 
   /**
-   * What the four gates read: the step's input, followed by the hidden state before the step.
+   * What the gates and the candidate read: the step's input, followed by the hidden state before the step.
    *
    * @var struct vector *gate_input.
    */
@@ -383,7 +386,8 @@ struct lstm_cell_training_result {
 
   /**
    * For classes, the exponential of the loss: among how many equally likely classes a cell that is as
-   * unsure as this one would have to choose. For the other kinds it has no meaning, and is NAN.
+   * unsure as this one would have to choose. It is infinite from a loss of 709.8 on, whose exponential
+   * is too large for a double. For the other kinds it has no meaning, and is NAN.
    *
    * @var double perplexity.
    */
@@ -466,7 +470,7 @@ int lstm_cell_reset(struct lstm_cell *cell);
  *
  * @param struct lstm_cell *cell
  *   The cell. It starts from the states before its first step, which are zero unless the program sets
- *   others.
+ *   others. Those must be finite.
  * @param struct vector *const *inputs
  *   One vector for each step, with input_size finite numbers. All of them are copied before the first
  *   step runs, so one can be a vector of the cell itself, such as the output of an earlier step.
@@ -476,8 +480,8 @@ int lstm_cell_reset(struct lstm_cell *cell);
  *
  * @return int
  *   0 on success; otherwise 1, when an argument is refused, the cell's output_kind isn't one of enum
- *   lstm_output, the memory is missing, or a step's output isn't a finite number. The cell then holds no
- *   sequence, and its weights are as they were.
+ *   lstm_output, the memory is missing, or a state before the first step or a step's output isn't a finite
+ *   number. The cell then holds no sequence, and its weights are as they were.
  */
 int lstm_cell_forward(struct lstm_cell *cell, struct vector *const *inputs, int step_count);
 
@@ -538,8 +542,9 @@ int lstm_cell_update_trainable_params(struct lstm_cell *cell, const struct lstm_
  *
  * @return struct lstm_cell_training_result*
  *   How well the cell did before the update, which lstm_cell_training_result_destroy() frees. NULL when
- *   one of the three functions refuses, or the memory is missing. Every weight is then as it was. The
- *   cell holds no sequence after the call, but the numbers of its steps are still there to be read.
+ *   one of the three functions refuses, the memory is missing, or the loss isn't a finite number. Every
+ *   weight is then as it was. The cell holds no sequence after the call, but the numbers of its steps are
+ *   still there to be read.
  */
 struct lstm_cell_training_result* lstm_cell_train(struct lstm_cell *cell, struct vector *const *inputs, struct vector *const *outputs, int step_count);
 
@@ -665,8 +670,8 @@ struct lstm_model* lstm_model_create(const struct lstm_model_options *options, v
  *   Where the mean loss before the step is written, or NULL.
  *
  * @return int
- *   0 on success; otherwise 1, when an argument is refused, the memory is missing, or an output, the loss
- *   or a new weight isn't a finite number. The model and loss_out are then as they were.
+ *   0 on success; otherwise 1, when an argument is refused, the memory is missing, or an output, the loss,
+ *   the gradient or a new weight isn't a finite number. The model and loss_out are then as they were.
  *
  * @see https://proceedings.mlr.press/v28/pascanu13.html
  *   Pascanu, R., Mikolov, T. and Bengio, Y. (2013). On the difficulty of training recurrent neural
@@ -692,6 +697,33 @@ int lstm_model_train(struct lstm_model *model, struct matrix *const *inputs, str
 struct matrix* lstm_model_predict(struct lstm_model *model, const struct matrix *input);
 
 /**
+ * Give the options of a model, as they are now.
+ *
+ * @param const struct lstm_model *model
+ *   The model.
+ *
+ * @return struct lstm_model_options
+ *   The options: those that it was created with, but for a learning rate that has changed. All of them are
+ *   0 when the model is NULL, and no model can have those.
+ */
+struct lstm_model_options lstm_model_get_options(const struct lstm_model *model);
+
+/**
+ * Change a model's learning rate, such as to a lower one when the loss doesn't fall any more. The next
+ * update uses it, and lstm_model_save() writes it.
+ *
+ * @param struct lstm_model *model
+ *   The model.
+ * @param double learning_rate
+ *   How far one update follows the gradient, finite and not negative.
+ *
+ * @return int
+ *   0 on success; otherwise 1, when the model is NULL or the number isn't allowed. The model is then as it
+ *   was.
+ */
+int lstm_model_set_learning_rate(struct lstm_model *model, double learning_rate);
+
+/**
  * Free a model and everything in it.
  *
  * @param struct lstm_model *model
@@ -713,8 +745,8 @@ void lstm_model_destroy(struct lstm_model *model);
  *   The path of the file. A file that is there is replaced.
  *
  * @return int
- *   0 on success; otherwise 1, when a pointer is NULL, the memory is missing, or the file can't be
- *   written.
+ *   0 on success; otherwise 1, when a pointer is NULL, a weight isn't a finite number, the memory is
+ *   missing, or the file can't be written. An earlier file with this name is then as it was.
  */
 int lstm_model_save(const struct lstm_model *model, const char *filepath);
 
@@ -769,8 +801,10 @@ struct lstm_pair* lstm_pair_create(const struct lstm_model_options *encoder_opti
 /**
  * Take one step of gradient descent with some questions and their answers, as lstm_model_train() does.
  *
- * At its first step the decoder reads zeros, and then the right class of the step before. The gradient of
- * its loss goes back through the decoder, into the encoder's last step and through the encoder.
+ * At its first step the decoder reads zeros, and then the row of the answer for the step before: the right
+ * class, or the shares of several classes. When it predicts, it always reads a single class, so an answer
+ * with shares lets it train with inputs that it never gets there. The gradient of its loss goes back
+ * through the decoder, into the encoder's last step and through the encoder.
  *
  * @param struct lstm_pair *pair
  *   The pair.
@@ -788,8 +822,8 @@ struct lstm_pair* lstm_pair_create(const struct lstm_model_options *encoder_opti
  *   Where the mean loss before the step is written, or NULL.
  *
  * @return int
- *   0 on success; otherwise 1, when an argument is refused, the memory is missing, or an output, the loss
- *   or a new weight isn't a finite number. Both models and loss_out are then as they were.
+ *   0 on success; otherwise 1, when an argument is refused, the memory is missing, or an output, the loss,
+ *   the gradient or a new weight isn't a finite number. Both models and loss_out are then as they were.
  */
 int lstm_pair_train(struct lstm_pair *pair, struct matrix *const *inputs, struct matrix *const *expected, size_t sequence_count, double *loss_out);
 
@@ -812,6 +846,49 @@ int lstm_pair_train(struct lstm_pair *pair, struct matrix *const *inputs, struct
  *   when an argument is refused, the memory is missing, or an output isn't a finite number.
  */
 struct matrix* lstm_pair_predict(struct lstm_pair *pair, const struct matrix *input, int step_count);
+
+/**
+ * Lend the model that reads the questions, so that lstm_model_get_options() can show its options and
+ * lstm_model_save() can save it alone.
+ *
+ * @param const struct lstm_pair *pair
+ *   The pair.
+ *
+ * @return const struct lstm_model*
+ *   The encoder, or NULL when the pair is NULL. It belongs to the pair, and is there until
+ *   lstm_pair_destroy(). It is const, so that nobody trains or frees it alone.
+ */
+const struct lstm_model* lstm_pair_get_encoder(const struct lstm_pair *pair);
+
+/**
+ * Lend the model that writes the answers, as lstm_pair_get_encoder() lends the other one.
+ *
+ * It is const for one more reason: it begins each sequence with the states of the pair's last question. So
+ * a program that ran it alone would get outputs that depend on that question.
+ *
+ * @param const struct lstm_pair *pair
+ *   The pair.
+ *
+ * @return const struct lstm_model*
+ *   The decoder, or NULL when the pair is NULL. It belongs to the pair.
+ */
+const struct lstm_model* lstm_pair_get_decoder(const struct lstm_pair *pair);
+
+/**
+ * Change the learning rates of both models, as lstm_model_set_learning_rate() does for one.
+ *
+ * @param struct lstm_pair *pair
+ *   The pair.
+ * @param double encoder_rate
+ *   The encoder's learning rate, finite and not negative.
+ * @param double decoder_rate
+ *   The decoder's learning rate, finite and not negative.
+ *
+ * @return int
+ *   0 on success; otherwise 1, when the pair is NULL or one of the numbers isn't allowed. Both rates are
+ *   then as they were.
+ */
+int lstm_pair_set_learning_rates(struct lstm_pair *pair, double encoder_rate, double decoder_rate);
 
 /**
  * Save a pair into a file, as lstm_model_save() does. lstm_pair_open() makes the same pair of it again.

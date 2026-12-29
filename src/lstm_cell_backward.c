@@ -12,7 +12,7 @@
  *   df = c_ * (the c before) * f * (1 - f)
  *   di = c_ * g * i * (1 - i)
  *   dg = c_ * i * (1 - g^2)
- *   dW += d * x'  and  db += d          for each of the four gates
+ *   dW += d * x'  and  db += d          for each of the three gates and for the candidate, g
  *   dc = c_ * f
  *   dh = the states' part of Wf' * df + Wi' * di + Wc' * dg + Wo' * do
  *
@@ -110,8 +110,8 @@ static void add_layer_gradient(const struct vector *d, const struct vector *x, s
  * @param const struct vector *d
  *   The gradient by the layer's sum, a number for each row.
  * @param struct vector *d_x
- *   The gradient that it is added to. Its numbers belong to the last columns, as many as it has. A gate
- *   reads the input first, whose gradient nobody needs.
+ *   The gradient that it is added to. Its numbers belong to the last columns, as many as it has. The
+ *   columns before them read the input, whose gradient nobody needs.
  */
 static void add_input_gradient(const struct matrix *w, const struct vector *d, struct vector *d_x) {
   int count = d_x->count;
@@ -123,7 +123,8 @@ static void add_input_gradient(const struct matrix *w, const struct vector *d, s
 }
 
 /**
- * Compute the gradients by the sums of the four gates, and the one by the cell state before the step.
+ * Compute the gradients by the sums of the gates and of the candidate, and the one by the cell state
+ * before the step.
  *
  * @param const struct lstm_cell_step *step
  *   The step.
@@ -143,7 +144,7 @@ static void compute_gate_gradients(const struct lstm_cell_step *step, struct lst
     double by_h = workspace->d_h->items[j];
     double by_c = workspace->d_c->items[j] + (by_h * o * (1.0 - (state_tanh * state_tanh)));
 
-    // By the sum of each gate.
+    // By the sum of each gate, and of the candidate.
     workspace->d_o->items[j] = by_h * state_tanh * o * (1.0 - o);
     workspace->d_f->items[j] = by_c * step->cell_state_before->items[j] * f * (1.0 - f);
     workspace->d_i->items[j] = by_c * g * i * (1.0 - i);
@@ -155,7 +156,7 @@ static void compute_gate_gradients(const struct lstm_cell_step *step, struct lst
 }
 
 /**
- * Add the part of a step's own output to the gradient, and to the gradient by its hidden state.
+ * Add the part of a step's own output to the cell's gradient, and to the gradient by its hidden state.
  *
  * @param struct lstm_cell *cell
  *   The cell. The d_h of its workspace is dh of the formulas, and becomes h_.
@@ -163,40 +164,39 @@ static void compute_gate_gradients(const struct lstm_cell_step *step, struct lst
  *   The step, which has an answer and its error.
  * @param double scale
  *   What the step's error is multiplied with.
- * @param const struct lstm_cell_trainable_params *sum
- *   The gradient that the part is added to.
  */
-static void add_output_part(struct lstm_cell *cell, const struct lstm_cell_step *step, double scale, const struct lstm_cell_trainable_params *sum) {
+static void add_output_part(struct lstm_cell *cell, const struct lstm_cell_step *step, double scale) {
   struct vector *d_y = cell->workspace->d_y;
   num_scale(scale, step->error->items, d_y->items, (size_t)d_y->count);
-  add_layer_gradient(d_y, step->hidden_state_after, sum->layers[LSTM_CELL_OUTPUT]);
+  add_layer_gradient(d_y, step->hidden_state_after, cell->gradients->layers[LSTM_CELL_OUTPUT]);
   add_input_gradient(cell->params->layers[LSTM_CELL_OUTPUT].weights, d_y, cell->workspace->d_h);
 }
 
 /**
- * Add the part of a step's four gates to the gradient.
+ * Add the part of a step's gates and of its candidate to the cell's gradient.
  *
- * @param const struct lstm_cell_workspace *workspace
- *   The workspace, with the gradients by the sums of the gates.
+ * @param const struct lstm_cell *cell
+ *   The cell. Its workspace has the gradients by their sums.
  * @param const struct lstm_cell_step *step
  *   The step.
- * @param const struct lstm_cell_trainable_params *sum
- *   The gradient that the part is added to.
  */
-static void add_gates_part(const struct lstm_cell_workspace *workspace, const struct lstm_cell_step *step, const struct lstm_cell_trainable_params *sum) {
-  add_layer_gradient(workspace->d_f, step->gate_input, sum->layers[LSTM_FORGET_GATE]);
-  add_layer_gradient(workspace->d_i, step->gate_input, sum->layers[LSTM_INPUT_GATE]);
-  add_layer_gradient(workspace->d_g, step->gate_input, sum->layers[LSTM_CANDIDATE]);
-  add_layer_gradient(workspace->d_o, step->gate_input, sum->layers[LSTM_OUTPUT_GATE]);
+static void add_gates_part(const struct lstm_cell *cell, const struct lstm_cell_step *step) {
+  const struct lstm_cell_workspace *workspace = cell->workspace;
+  const struct lstm_layer *gradients = cell->gradients->layers;
+  add_layer_gradient(workspace->d_f, step->gate_input, gradients[LSTM_FORGET_GATE]);
+  add_layer_gradient(workspace->d_i, step->gate_input, gradients[LSTM_INPUT_GATE]);
+  add_layer_gradient(workspace->d_g, step->gate_input, gradients[LSTM_CANDIDATE]);
+  add_layer_gradient(workspace->d_o, step->gate_input, gradients[LSTM_OUTPUT_GATE]);
 }
 
 /**
- * Compute the gradient by the hidden state before a step, which reached the loss through all four gates.
+ * Compute the gradient by the hidden state before a step, which reached the loss through all three gates
+ * and the candidate.
  *
  * @param const struct lstm_cell_trainable_params *parameters
  *   The cell's weights and biases.
  * @param struct lstm_cell_workspace *workspace
- *   The workspace, with the gradients by the sums of the gates. Its d_h is written.
+ *   The workspace, with the gradients by their sums. Its d_h is written.
  */
 static void compute_hidden_gradient(const struct lstm_cell_trainable_params *parameters, struct lstm_cell_workspace *workspace) {
   num_fill(0.0, workspace->d_h->items, (size_t)workspace->d_h->count);
@@ -207,60 +207,79 @@ static void compute_hidden_gradient(const struct lstm_cell_trainable_params *par
 }
 
 /**
- * Go one step back: add the step's part to the gradient, and take the gradients by the states from after
- * the step to before it.
+ * Go one step back: add the part of its gates and its candidate to the cell's gradient, and take the
+ * gradients by the states from after the step to before it.
  *
  * @param struct lstm_cell *cell
- *   The cell. Its workspace holds dh and dc, first those after the step and then those before it.
+ *   The cell. Its workspace holds dh and dc, first those after the step and then those before it. The
+ *   step's own output is in dh already.
  * @param const struct lstm_cell_step *step
- *   The step, after its forward pass, with its error when an answer was expected.
- * @param double scale
- *   What the step's error is multiplied with, such as 1 divided by the number of answers.
- * @param const struct lstm_cell_trainable_params *sum
- *   The gradient that the step's part is added to.
+ *   The step, after its forward pass.
  */
-static void go_back_one_step(struct lstm_cell *cell, const struct lstm_cell_step *step, double scale, const struct lstm_cell_trainable_params *sum) {
-  if (step->has_answer != 0) {
-    add_output_part(cell, step, scale, sum);
-  }
+static void go_back_one_step(struct lstm_cell *cell, const struct lstm_cell_step *step) {
   compute_gate_gradients(step, cell->workspace);
-  add_gates_part(cell->workspace, step, sum);
+  add_gates_part(cell, step);
   compute_hidden_gradient(cell->params, cell->workspace);
 }
 
 /** {@inheritdoc} */
-void lstm_internal_cell_add_gradients(struct lstm_cell *cell, double scale, const struct lstm_cell *next, const struct lstm_cell_trainable_params *sum) {
-  // When nothing comes after the last step, its states have no gradient from there.
-  for (int j = 0; j < cell->states_size; j++) {
-    cell->workspace->d_h->items[j] = (next == NULL) ? 0.0 : next->workspace->d_h->items[j];
-    cell->workspace->d_c->items[j] = (next == NULL) ? 0.0 : next->workspace->d_c->items[j];
-  }
+void lstm_internal_cell_add_gradients(struct lstm_cell *cell, double scale) {
+  // Nothing comes after the last step, so its states have no gradient from there.
+  size_t count = (size_t)cell->states_size;
+  num_fill(0.0, cell->workspace->d_h->items, count);
+  num_fill(0.0, cell->workspace->d_c->items, count);
   for (int i = cell->step_count - 1; i >= 0; i--) {
-    go_back_one_step(cell, cell->steps[i], scale, sum);
+    const struct lstm_cell_step *step = cell->steps[i];
+    if (step->has_answer != 0) {
+      add_output_part(cell, step, scale);
+    }
+    go_back_one_step(cell, step);
   }
 }
 
 /** {@inheritdoc} */
-struct lstm_cell_training_result lstm_internal_cell_measure(struct lstm_cell *cell, struct vector *const *outputs) {
-  double loss_sum = 0.0;
-  double accuracy_sum = 0.0;
+void lstm_internal_cell_add_gradients_before(struct lstm_cell *cell, const struct lstm_cell *next) {
+  size_t count = (size_t)cell->states_size;
+  num_copy(next->workspace->d_h->items, cell->workspace->d_h->items, count);
+  num_copy(next->workspace->d_c->items, cell->workspace->d_c->items, count);
+  for (int i = cell->step_count - 1; i >= 0; i--) {
+    go_back_one_step(cell, cell->steps[i]);
+  }
+}
+
+/**
+ * Count the steps of the last sequence that have an expected output.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell, after lstm_internal_cell_compare_step() for each step.
+ *
+ * @return int
+ *   How many there are.
+ */
+static int count_answers(const struct lstm_cell *cell) {
   int answer_count = 0;
+  for (int i = 0; i < cell->step_count; i++) {
+    answer_count += (cell->steps[i]->has_answer != 0) ? 1 : 0;
+  }
+  return answer_count;
+}
+
+/** {@inheritdoc} */
+double lstm_internal_cell_compare_steps(struct lstm_cell *cell, struct vector *const *outputs) {
+  double loss_sum = 0.0;
   for (int i = 0; i < cell->step_count; i++) {
     const double *expected = (outputs[i] == NULL) ? NULL : outputs[i]->items;
     loss_sum += lstm_internal_cell_compare_step(cell, i, expected);
-    if (expected != NULL) {
-      accuracy_sum += lstm_internal_output_accuracy(cell->output_kind, cell->steps[i]->output, expected);
-      answer_count++;
-    }
   }
+  return loss_sum / count_answers(cell);
+}
 
+/** {@inheritdoc} */
+void lstm_internal_cell_compute_gradient(struct lstm_cell *cell) {
   // The loss is the mean over the answers, and so is its gradient.
+  double scale = 1.0 / count_answers(cell);
   lstm_internal_parameters_clear(cell->gradients);
-  lstm_internal_cell_add_gradients(cell, 1.0 / answer_count, NULL, cell->gradients);
-  double loss = loss_sum / answer_count;
-  double perplexity = (cell->output_kind == LSTM_OUTPUT_CLASS) ? exp(loss) : (double)NAN;
-  struct lstm_cell_training_result result = {.loss = loss, .perplexity = perplexity, .accuracy = accuracy_sum / answer_count};
-  return result;
+  lstm_internal_cell_add_gradients(cell, scale);
 }
 
 /**
@@ -289,13 +308,14 @@ struct lstm_cell_trainable_params* lstm_cell_backward(struct lstm_cell *cell, st
   if (check_backward(cell, outputs) != 0) {
     return NULL;
   }
-  struct lstm_cell_training_result result = lstm_internal_cell_measure(cell, outputs);
-  if (isnan(result.loss)) {
+  double loss = lstm_internal_cell_compare_steps(cell, outputs);
+  if (isnan(loss)) {
     lstm_internal_log_refusal("An expected output is the error of a step, which the backward pass writes.");
     return NULL;
   }
+  lstm_internal_cell_compute_gradient(cell);
   if (!lstm_internal_parameters_are_finite(cell->gradients)) {
-    lstm_internal_log_refusal("The gradient isn't finite. An expected output or a weight may be too large.");
+    lstm_internal_log_refusal(LSTM_GRADIENT_REASON);
     return NULL;
   }
   return cell->gradients;

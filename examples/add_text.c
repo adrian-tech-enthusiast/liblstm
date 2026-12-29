@@ -215,7 +215,7 @@ static int learn_to_add(uint64_t seed) {
   for (int update = 1; update <= UPDATE_COUNT && status == 0; update++) {
     double loss = 0.0;
     status = train_once(pair, questions, prng, &loss);
-    if (update % 1000 == 0) {
+    if (status == 0 && update % 1000 == 0) {
       printf("update %5d: loss %.3f\n", update, loss);
     }
   }

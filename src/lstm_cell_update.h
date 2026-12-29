@@ -1,6 +1,6 @@
 /**
  * @file lstm_cell_update.h
- * @brief The two halves of an update: the check and the change. A pair checks both of its cells before
+ * @brief The two halves of an update: the check and the change. A training checks each of its cells before
  *   the first one changes.
  */
 

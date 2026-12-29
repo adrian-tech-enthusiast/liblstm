@@ -109,10 +109,10 @@ struct wrong_text {
 #define MODELS_REASON "The file of a pair needs two objects"
 #define COUNT_REASON "The file of a pair has a member"
 #define DECODER_REASON "The decoder of a pair gives classes"
-#define NUMBER_REASON "The file of a model needs a number with this name"
-#define WHOLE_REASON "The file of a model needs a whole number with this name"
-#define MATRIX_REASON "The file of a model needs a matrix that fits its sizes, with this name"
-#define LIST_REASON "The file of a model needs a list of numbers that fits its sizes, with this name"
+#define NUMBER_REASON "The file needs a number with this name"
+#define WHOLE_REASON "The file needs a whole number with this name"
+#define MATRIX_REASON "The file needs a matrix that fits the model's sizes, with this name"
+#define LIST_REASON "The file needs a list of numbers that fits the model's sizes, with this name"
 
 /**
  * The changes, one for each kind of mistake.
@@ -197,24 +197,6 @@ static int check_known_file(void) {
 }
 
 /**
- * Compare the options of two models.
- *
- * @param const struct lstm_model_options *first
- *   The one.
- * @param const struct lstm_model_options *second
- *   The other.
- *
- * @return int
- *   1 when all are the same; otherwise 0.
- */
-static int are_options_same(const struct lstm_model_options *first, const struct lstm_model_options *second) {
-  if (first->input_size != second->input_size || first->states_size != second->states_size || first->output_size != second->output_size) {
-    return 0;
-  }
-  return first->output == second->output && first->learning_rate == second->learning_rate && first->gradient_limit == second->gradient_limit;
-}
-
-/**
  * Compare the weights of two pairs.
  *
  * @param const struct lstm_pair *first
@@ -245,12 +227,21 @@ static int check_round_trip(void) {
   struct test_generator generator = {.seed = 91, .given_count = 0};
   struct matrix *input = matrix_from_array(questions, 3, 2);
   struct matrix *expected = matrix_from_array(answers, 2, 3);
-  struct lstm_pair *pair = lstm_pair_create(&encoder, &decoder, test_generator_next, &generator);
+  struct lstm_model_options first_encoder = encoder;
+  struct lstm_model_options first_decoder = decoder;
+  first_encoder.learning_rate = 0.4;
+  first_decoder.learning_rate = 0.5;
+  struct lstm_pair *pair = lstm_pair_create(&first_encoder, &first_decoder, test_generator_next, &generator);
 
   // A few trainings give the weights all their digits.
   int status = (pair == NULL || input == NULL || expected == NULL) ? 1 : 0;
   for (int update = 0; update < 5 && status == 0; update++) {
     status = lstm_pair_train(pair, &input, &expected, 1, NULL);
+  }
+
+  // The file has the rates of now, and not those from the beginning.
+  if (status == 0) {
+    status = lstm_pair_set_learning_rates(pair, encoder.learning_rate, decoder.learning_rate);
   }
   if (status == 0) {
     status = lstm_pair_save(pair, TEST_PATH);
@@ -258,12 +249,11 @@ static int check_round_trip(void) {
   struct lstm_pair *opened = (status == 0) ? lstm_pair_open(TEST_PATH) : NULL;
   int failures = unit_test_report("a trained pair", opened != NULL, "it is saved and opened");
   if (pair != NULL && opened != NULL) {
-    // The options are those that the pair was created with.
-    const struct lstm_model_options opened_encoder = lstm_internal_model_get_options(opened->encoder);
-    const struct lstm_model_options opened_decoder = lstm_internal_model_get_options(opened->decoder);
-    int is_same = are_options_same(&opened_encoder, &encoder);
+    const struct lstm_model *lent_encoder = lstm_pair_get_encoder(opened);
+    const struct lstm_model *lent_decoder = lstm_pair_get_decoder(opened);
+    int is_same = test_model_has_options(lent_encoder, &encoder);
     failures += unit_test_report("a trained pair", is_same, "the encoder has the same options");
-    is_same = are_options_same(&opened_decoder, &decoder);
+    is_same = test_model_has_options(lent_decoder, &decoder);
     failures += unit_test_report("a trained pair", is_same, "the decoder has the same options");
     is_same = are_weights_same(pair, opened);
     failures += unit_test_report("a trained pair", is_same, "the weights are the same, bit for bit");
@@ -279,6 +269,32 @@ static int check_round_trip(void) {
   matrix_destroy(input);
   matrix_destroy(expected);
   return failures;
+}
+
+/**
+ * Check that a model that a pair lends can be saved alone, and is then a model like others.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_lent_model(void) {
+  const struct lstm_model_options encoder = {.input_size = 2, .states_size = 4, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1, .gradient_limit = 0.7};
+  const struct lstm_model_options decoder = {.input_size = 3, .states_size = 4, .output_size = 3, .output = LSTM_OUTPUT_CLASS, .learning_rate = 0.3, .gradient_limit = 0.7};
+  struct test_generator generator = {.seed = 92, .given_count = 0};
+  struct lstm_pair *pair = lstm_pair_create(&encoder, &decoder, test_generator_next, &generator);
+  if (pair == NULL) {
+    return unit_test_report("the decoder of a pair", 0, "the pair can be created");
+  }
+  const struct lstm_model *lent = lstm_pair_get_decoder(pair);
+  int status = lstm_model_save(lent, TEST_PATH);
+  struct lstm_model *opened = (status == 0) ? lstm_model_open(TEST_PATH) : NULL;
+  int is_same = 0;
+  if (opened != NULL) {
+    is_same = test_model_has_options(opened, &decoder) && test_params_are_same(opened->cell->params, lent->cell->params);
+  }
+  lstm_model_destroy(opened);
+  lstm_pair_destroy(pair);
+  return unit_test_report("the decoder of a pair", is_same, "it is saved and opened alone");
 }
 
 /**
@@ -348,7 +364,7 @@ static int check_refused_files(void) {
   status = lstm_pair_save(pair, NULL);
   failures += test_log_expect("saving a pair without a path", status, "Saving a pair needs");
   status = lstm_pair_save(pair, "nowhere/pair.json");
-  failures += test_log_expect("saving a pair in a folder that isn't there", status, "The file of a model can't be written");
+  failures += test_log_expect("saving a pair in a folder that isn't there", status, "The file can't be written");
 
   // A number that JSON can't write, in either model.
   static const char *const wrong_models[] = {"saving a pair whose encoder has a weight that isn't a number", "saving a pair whose decoder has one"};
@@ -357,7 +373,7 @@ static int check_refused_files(void) {
     double kept = weights[i][0];
     weights[i][0] = (double)NAN;
     status = lstm_pair_save(pair, TEST_PATH);
-    failures += test_log_expect(wrong_models[i], status, "A model can't be written");
+    failures += test_log_expect(wrong_models[i], status, "There is no text for the file");
     weights[i][0] = kept;
   }
   char *text = file_get_contents(TEST_PATH);
@@ -370,7 +386,7 @@ static int check_refused_files(void) {
   failures += test_log_expect("opening a pair without a path", pair == NULL, "Opening a pair needs");
   lstm_pair_destroy(pair);
   pair = lstm_pair_open("nowhere.json");
-  failures += test_log_expect("opening a pair that isn't there", pair == NULL, "The file of a model can't be read");
+  failures += test_log_expect("opening a pair that isn't there", pair == NULL, "The file can't be read");
   lstm_pair_destroy(pair);
   return failures;
 }
@@ -418,6 +434,7 @@ static int check_missing_memory(void) {
 int run_lstm_pair_file_unit_tests(void) {
   int failures = check_known_file();
   failures += check_round_trip();
+  failures += check_lent_model();
   failures += check_missing_memory();
   if (test_log_start() != 0) {
     return EXIT_FAILURE;

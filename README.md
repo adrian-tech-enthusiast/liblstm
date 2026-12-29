@@ -14,11 +14,11 @@ keeps a memory of it, and learns from its mistakes.
   at the end.
 - **Training:** the error of each step goes back through all steps before it, so the model learns
   what to remember. One update is one step of gradient descent with as many sequences as you like,
-  and a limit for the length of its gradient.
+  and a limit for the length of its gradient. The learning rate can change between two updates.
 - **Three kinds of output:** numbers with the mean squared error, yes or no with the binary
   cross-entropy, and classes with the cross-entropy.
 - **No memory while it trains:** after the longest sequence, an update asks for none.
-- **The cell** below the model, with its forget, input, candidate and output gates, for a program
+- **The cell** below the model, with its three gates and the candidate for its memory, for a program
   that wants to see each step.
 - **An encoder-decoder:** two models that turn a sequence into another one, which may have another
   length, such as the question `12+30` into its answer `42`.
@@ -310,10 +310,13 @@ Each function is described in [`include/lstm.h`](include/lstm.h):
 | `lstm_model_create()`, `lstm_model_destroy()` | make a model from its options, and free it |
 | `lstm_model_train()` | does one update with some sequences, and gives their mean loss before it |
 | `lstm_model_predict()` | gives the output for each step of a sequence |
+| `lstm_model_get_options()`, `lstm_model_set_learning_rate()` | give the options of a model, and change how far an update goes |
 | `lstm_model_save()`, `lstm_model_open()` | write a model into a file, and make a model of the file |
 | `lstm_pair_create()`, `lstm_pair_destroy()` | make an encoder-decoder from the options of its two models, and free it |
 | `lstm_pair_train()` | does one update with some questions and their answers, and gives their mean loss before it |
 | `lstm_pair_predict()` | gives the answer to a question, as many steps as you ask for |
+| `lstm_pair_get_encoder()`, `lstm_pair_get_decoder()` | lend one of the two models, to look at its options or to save it alone |
+| `lstm_pair_set_learning_rates()` | changes how far an update goes, for each of the two models |
 | `lstm_pair_save()`, `lstm_pair_open()` | write an encoder-decoder into one file, and make an encoder-decoder of the file |
 | `lstm_cell_create()`, `lstm_cell_reset()`, `lstm_cell_destroy()` | make a cell from its options, set the states before its first step to zero, and free it |
 | `lstm_cell_forward()` | runs a sequence through the cell |
@@ -333,7 +336,7 @@ It is one JSON object with these members, and no others:
 | `format` | the format's number, now 1 |
 | `input_size`, `states_size`, `output_size`, `learning_rate`, `gradient_limit` | the options of the model |
 | `output` | what the output is: 0 for numbers, 1 for yes or no, 2 for classes |
-| `w_f`, `w_i`, `w_c`, `w_o`, `w_y` | the weights of the forget, input, candidate and output gates, and of the output: lists of rows |
+| `w_f`, `w_i`, `w_c`, `w_o`, `w_y` | the weights of the forget gate, the input gate, the candidate, the output gate and the output: lists of rows |
 | `b_f`, `b_i`, `b_c`, `b_o`, `b_y` | their biases |
 
 A gate's row has a weight for each input, and then one for each state. Every number has as many
@@ -376,6 +379,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 | `lstm_cell_backward.c` | does the backward pass: the error goes back through the steps, from the last one to the first, and gives the gradient |
 | `lstm_gradient_limit.c` | makes a gradient shorter that is longer than its limit |
 | `lstm_cell_update.c` | moves every weight and bias against its gradient |
+| `lstm_update.c` | ends every training: refuses a loss or a gradient that isn't finite, asks for the limit, and changes all cells or none |
 | `lstm_cell_train.c` | does one training step of a cell with one sequence |
 | `lstm_cell_print.c` | prints a cell |
 | `lstm_sequence.c` | reads a matrix as a sequence, with a row for each step: checks it, and runs it through a cell |
@@ -390,15 +394,16 @@ and their expected outputs, and `lstm_cell.c` make room for the longest one. The
 sequence:
 
 1. `lstm_sequence.c` puts the rows of the matrix into the steps of the cell, and
-   `lstm_cell_forward.c` runs them: four gates, two states and an output for each step.
+   `lstm_cell_forward.c` runs them: three gates, a candidate, two states and an output for each
+   step.
 2. `lstm_output.c` compares the outputs with the expected ones. That gives the loss, and the error
    of each step.
 3. `lstm_cell_backward.c` takes the errors back through the steps, and adds their part to the
    gradient.
 
-At the end there is one gradient for all sequences. `lstm_gradient_limit.c` makes it shorter when it
-is too long, and `lstm_cell_update.c` does the step: it changes all weights, or none when one of
-them wouldn't be finite.
+At the end there is one gradient for all sequences, and `lstm_update.c` takes over.
+`lstm_gradient_limit.c` makes the gradient shorter when it is too long, and `lstm_cell_update.c`
+does the step: it changes all weights, or none when one of them wouldn't be finite.
 
 The formulas of the forward pass stand in the header at `lstm_cell_forward()`, and those of the
 backward pass at the top of `lstm_cell_backward.c`.

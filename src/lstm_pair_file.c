@@ -67,8 +67,8 @@ static struct lstm_pair* read_models(const struct lstm_file_part *encoder_part, 
   }
 
   // A file keeps the rules of lstm_pair_create().
-  const struct lstm_model_options encoder_options = lstm_internal_model_get_options(encoder);
-  const struct lstm_model_options decoder_options = lstm_internal_model_get_options(decoder);
+  const struct lstm_model_options encoder_options = lstm_model_get_options(encoder);
+  const struct lstm_model_options decoder_options = lstm_model_get_options(decoder);
   if (lstm_internal_pair_check_options(&encoder_options, &decoder_options) != 0) {
     lstm_model_destroy(encoder);
     lstm_model_destroy(decoder);

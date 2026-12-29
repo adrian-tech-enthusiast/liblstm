@@ -19,6 +19,7 @@
 #include <prng.h>
 #include <test.h>
 #include "../include/lstm.h"
+#include "../src/lstm_log.h"
 #include "../src/lstm_model.h"
 #include "lstm_model_file_unit_tests.h"
 #include "test_log.h"
@@ -120,19 +121,19 @@ struct wrong_value {
 /**
  * The beginnings of the messages.
  */
-#define NUMBER_REASON "The file of a model needs a number with this name"
-#define WHOLE_REASON "The file of a model needs a whole number with this name"
-#define MATRIX_REASON "The file of a model needs a matrix that fits its sizes"
-#define LIST_REASON "The file of a model needs a list of numbers that fits its sizes"
-#define READ_REASON "The file of a model can't be read"
-#define COUNT_REASON "The file of a model has a member that this version"
+#define NUMBER_REASON "The file needs a number with this name"
+#define WHOLE_REASON "The file needs a whole number with this name"
+#define MATRIX_REASON "The file needs a matrix that fits the model's sizes"
+#define LIST_REASON "The file needs a list of numbers that fits the model's sizes"
+#define READ_REASON "The file can't be read"
+#define COUNT_REASON "The model in the file has a member that this version"
 
 /**
  * The wrong values, one for each kind of mistake.
  */
 static const struct wrong_value wrong_values[] = {
-  {0, "2", "The file of a model has a format"},
-  {0, "0", "The file of a model has a format"},
+  {0, "2", "The model in the file has a format"},
+  {0, "0", "The model in the file has a format"},
   {0, "1.5", WHOLE_REASON ": format"},
   {0, "\"1\"", WHOLE_REASON ": format"},
   {1, "2", MATRIX_REASON ", with this name: w_f"},
@@ -626,19 +627,27 @@ static int check_refused_files(void) {
   status = lstm_model_save(model, NULL);
   failures += test_log_expect("saving without a path", status, "Saving a model needs");
   status = lstm_model_save(model, "nowhere/model.json");
-  failures += test_log_expect("saving in a folder that isn't there", status, "The file of a model can't be written");
+  failures += test_log_expect("saving in a folder that isn't there", status, "The file can't be written");
+
+  // A path that is longer than the message.
+  char long_path[LSTM_MESSAGE_SIZE + 1];
+  (void)memset(long_path, 'a', sizeof(long_path));
+  (void)memcpy(long_path, "nowhere/", 8);
+  long_path[LSTM_MESSAGE_SIZE] = '\0';
+  status = lstm_model_save(model, long_path);
+  failures += test_log_expect_cut("saving at a very long path", status, "The file can't be written");
 
   // A disk that is full from the first byte on.
   int link_status = symlink("/dev/full", TEST_UNFINISHED_PATH);
   model->cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 7.0;
   status = (link_status == 0) ? lstm_model_save(model, TEST_PATH) : 0;
-  failures += test_log_expect("saving on a full disk", status, "The file of a model can't be written");
+  failures += test_log_expect("saving on a full disk", status, "The file can't be written");
   (void)unlink(TEST_UNFINISHED_PATH); // It is gone already when the library did right.
 
   // A number that JSON can't write.
   model->cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = (double)NAN;
   status = lstm_model_save(model, TEST_PATH);
-  failures += test_log_expect("saving a weight that isn't a number", status, "A model can't be written");
+  failures += test_log_expect("saving a weight that isn't a number", status, "There is no text for the file");
   char *kept = file_get_contents(TEST_PATH);
   failures += unit_test_text("the earlier file", kept, text);
   allocator_free(kept);

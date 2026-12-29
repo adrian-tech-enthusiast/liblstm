@@ -29,6 +29,17 @@ struct lstm_model {
 };
 
 /**
+ * Check the options of a new model, and log the reason when they are refused.
+ *
+ * @param const struct lstm_model_options *options
+ *   The options, or NULL, which is refused.
+ *
+ * @return int
+ *   0 when a model can have them; otherwise 1.
+ */
+int lstm_internal_model_check_options(const struct lstm_model_options *options);
+
+/**
  * Create a model whose weights and biases are zero, for a caller that sets them all.
  *
  * @param const struct lstm_model_options *options
@@ -38,16 +49,5 @@ struct lstm_model {
  *   The model, which lstm_model_destroy() frees; otherwise NULL, as lstm_model_create().
  */
 struct lstm_model* lstm_internal_model_create_zeros(const struct lstm_model_options *options);
-
-/**
- * Give the options of a model.
- *
- * @param const struct lstm_model *model
- *   The model.
- *
- * @return struct lstm_model_options
- *   The options it was created with.
- */
-struct lstm_model_options lstm_internal_model_get_options(const struct lstm_model *model);
 
 #endif // LSTM_MODEL_H

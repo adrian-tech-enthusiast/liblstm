@@ -37,17 +37,8 @@ static int are_sizes_allowed(const struct lstm_cell_options *options) {
   return (options->input_size <= INT_MAX - options->states_size) ? 1 : 0;
 }
 
-/**
- * Check the options of a new cell, and log the reason when they are refused. A model leaves them to this
- * function too, so that each rule stands once.
- *
- * @param const struct lstm_cell_options *options
- *   The options.
- *
- * @return int
- *   0 when a cell can have them; otherwise 1.
- */
-static int check_options(const struct lstm_cell_options *options) {
+/** {@inheritdoc} */
+int lstm_internal_cell_check_options(const struct lstm_cell_options *options) {
   if (options == NULL) {
     return lstm_internal_refuse("A new cell needs its options.");
   }
@@ -86,7 +77,7 @@ static int create_parts(struct lstm_cell *cell) {
 
 /** {@inheritdoc} */
 struct lstm_cell* lstm_internal_cell_create_zeros(const struct lstm_cell_options *options) {
-  if (check_options(options) != 0) {
+  if (lstm_internal_cell_check_options(options) != 0) {
     return NULL;
   }
   struct lstm_cell *cell = allocator_allocate_zeroed(1, sizeof(*cell));
@@ -143,21 +134,31 @@ void lstm_cell_destroy(struct lstm_cell *cell) {
 }
 
 /**
- * Create one more step in a list that has room for it.
+ * Make the list of steps longer, and create the steps that are missing.
  *
  * @param struct lstm_cell *cell
  *   The cell. Its step_capacity counts the steps that exist, also after a failure.
+ * @param int step_count
+ *   How many steps it has then, more than now.
  *
  * @return int
- *   0 on success; otherwise 1, and the reason is logged.
+ *   0 on success; otherwise 1, when the memory is missing.
  */
-static int add_step(struct lstm_cell *cell) {
-  struct lstm_cell_step *step = lstm_internal_cell_step_create(cell);
-  if (step == NULL) {
-    return lstm_internal_refuse("There is no memory for the steps of a sequence.");
+static int add_steps(struct lstm_cell *cell, int step_count) {
+  struct lstm_cell_step **steps = allocator_resize(cell->steps, (size_t)step_count, sizeof(*steps));
+  if (steps == NULL) {
+    // The old list is still there.
+    return 1;
   }
-  cell->steps[cell->step_capacity] = step;
-  cell->step_capacity++;
+  cell->steps = steps;
+  while (cell->step_capacity < step_count) {
+    struct lstm_cell_step *step = lstm_internal_cell_step_create(cell);
+    if (step == NULL) {
+      return 1;
+    }
+    cell->steps[cell->step_capacity] = step;
+    cell->step_capacity++;
+  }
   return 0;
 }
 
@@ -166,17 +167,8 @@ int lstm_internal_cell_reserve_steps(struct lstm_cell *cell, int step_count) {
   if (step_count <= cell->step_capacity) {
     return 0;
   }
-
-  // When the list can't grow, the old one is still there.
-  struct lstm_cell_step **steps = allocator_resize(cell->steps, (size_t)step_count, sizeof(*steps));
-  if (steps == NULL) {
+  if (add_steps(cell, step_count) != 0) {
     return lstm_internal_refuse("There is no memory for the steps of a sequence.");
-  }
-  cell->steps = steps;
-  while (cell->step_capacity < step_count) {
-    if (add_step(cell) != 0) {
-      return 1;
-    }
   }
   return 0;
 }

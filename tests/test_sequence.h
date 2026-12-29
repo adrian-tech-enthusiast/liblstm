@@ -141,6 +141,19 @@ struct test_generator {
 double test_generator_next(void *state);
 
 /**
+ * Compare the options of a model with others.
+ *
+ * @param const struct lstm_model *model
+ *   The model, or NULL.
+ * @param const struct lstm_model_options *expected
+ *   The others.
+ *
+ * @return int
+ *   1 when all are the same; otherwise 0, also for no model.
+ */
+int test_model_has_options(const struct lstm_model *model, const struct lstm_model_options *expected);
+
+/**
  * Compare the weights and biases of two cells of the same sizes, bit for bit.
  *
  * @param const struct lstm_cell_trainable_params *first

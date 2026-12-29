@@ -38,7 +38,7 @@ struct lstm_pair {
 };
 
 /**
- * Check that two models can be a pair, and log the reason when they can't.
+ * Check that two models can be created and can be a pair, and log the reason when they can't.
  *
  * @param const struct lstm_model_options *encoder
  *   The options of the encoder.
@@ -46,7 +46,7 @@ struct lstm_pair {
  *   The options of the decoder.
  *
  * @return int
- *   0 when they can; otherwise 1. lstm_model_create() checks each of them alone.
+ *   0 when they can; otherwise 1.
  */
 int lstm_internal_pair_check_options(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder);
 

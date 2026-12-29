@@ -33,6 +33,21 @@ int test_log_start(void);
 int test_log_expect(const char *name, int was_refused, const char *reason);
 
 /**
+ * Check the same for a message that is too long: it says that its end is missing.
+ *
+ * @param const char *name
+ *   What was refused, for the pass or fail line.
+ * @param int was_refused
+ *   1 when the call reported the refusal; otherwise 0.
+ * @param const char *reason
+ *   The words with which the message begins.
+ *
+ * @return int
+ *   0 when the call was refused with this message only; otherwise 1.
+ */
+int test_log_expect_cut(const char *name, int was_refused, const char *reason);
+
+/**
  * Tell whether exactly one message came since the last call of this function or of test_log_expect().
  *
  * @return int

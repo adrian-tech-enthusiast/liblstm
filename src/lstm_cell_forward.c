@@ -49,6 +49,25 @@ int lstm_internal_cell_check_inputs(const struct lstm_cell *cell, struct vector 
 }
 
 /**
+ * Check the two states that the first step starts from, which a program may have set, and log the reason
+ * when they are refused.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell.
+ *
+ * @return int
+ *   0 when both are finite; otherwise 1.
+ */
+static int check_first_states(const struct lstm_cell *cell) {
+  const struct lstm_cell_step *first = cell->steps[0];
+  size_t count = (size_t)cell->states_size;
+  if (!num_are_finite(first->hidden_state_before->items, count) || !num_are_finite(first->cell_state_before->items, count)) {
+    return lstm_internal_refuse("A state before the first step isn't a finite number. lstm_cell_reset() sets them to zero.");
+  }
+  return 0;
+}
+
+/**
  * Compute one layer: activation(weights * x + bias).
  *
  * @param struct lstm_layer layer
@@ -90,7 +109,8 @@ void lstm_internal_cell_take_input(struct lstm_cell *cell, int index, const doub
 }
 
 /**
- * Complete what the four gates read: the hidden state before the step stands behind the input.
+ * Complete what the gates and the candidate read: the hidden state before the step stands behind the
+ * input.
  *
  * @param const struct lstm_cell *cell
  *   The cell.
@@ -103,7 +123,7 @@ static void add_hidden_state(const struct lstm_cell *cell, struct lstm_cell_step
 }
 
 /**
- * Compute the four gates of a step.
+ * Compute the three gates of a step, and its candidate.
  *
  * @param const struct lstm_cell_trainable_params *parameters
  *   The cell's weights and biases.
@@ -122,7 +142,7 @@ static void compute_gates(const struct lstm_cell_trainable_params *parameters, s
  * Compute the two states after a step: c = f * (the c before) + i * g, and h = o * tanh(c).
  *
  * @param struct lstm_cell_step *step
- *   The step, whose gates are computed.
+ *   The step, whose gates and candidate are computed.
  */
 static void compute_states(struct lstm_cell_step *step) {
   for (int j = 0; j < step->cell_state_after->count; j++) {
@@ -145,7 +165,8 @@ int lstm_internal_cell_run_step(struct lstm_cell *cell, int index) {
   compute_states(step);
   compute_layer(cell->params->layers[LSTM_CELL_OUTPUT], step->hidden_state_after, activation_identity, step->raw_output);
 
-  // Whatever went wrong on the way, such as a sum that is too large, reaches the raw output.
+  // The states before the step are finite, so a sum that isn't a number reaches the raw output. One that is
+  // infinite only opens or closes its gate.
   if (!num_are_finite(step->raw_output->items, (size_t)cell->output_size)) {
     return lstm_internal_refuse("The output of a step isn't a finite number.");
   }
@@ -185,7 +206,7 @@ int lstm_cell_forward(struct lstm_cell *cell, struct vector *const *inputs, int 
 
   // After a refusal, the backward pass must not find the sequence before this one.
   cell->step_count = 0;
-  if (lstm_internal_cell_check_inputs(cell, inputs, step_count) != 0) {
+  if (lstm_internal_cell_check_inputs(cell, inputs, step_count) != 0 || check_first_states(cell) != 0) {
     return 1;
   }
   return lstm_internal_cell_run(cell, inputs, step_count);

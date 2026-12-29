@@ -57,8 +57,8 @@ void lstm_internal_cell_take_input(struct lstm_cell *cell, int index, const doub
  * @param struct lstm_cell *cell
  *   The cell, which has taken the step's input.
  * @param int index
- *   The step, counted from 0. The first one starts from its own states before the step, and each later
- *   one from what the step before it gave.
+ *   The step, counted from 0. The first one starts from its own states before the step, which are
+ *   finite, and each later one from what the step before it gave.
  *
  * @return int
  *   0 on success; otherwise 1, when the output isn't a finite number, and the reason is logged.

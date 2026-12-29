@@ -5,24 +5,27 @@
  */
 
 #include <limits.h>
-#include <math.h>
 #include <allocator.h>
 #include <num.h>
 #include "lstm_cell.h"
 #include "lstm_cell_backward.h"
 #include "lstm_cell_forward.h"
 #include "lstm_cell_parameters.h"
-#include "lstm_cell_update.h"
-#include "lstm_gradient_limit.h"
 #include "lstm_log.h"
 #include "lstm_model.h"
 #include "lstm_pair.h"
 #include "lstm_sequence.h"
+#include "lstm_update.h"
 
 /** {@inheritdoc} */
 int lstm_internal_pair_check_options(const struct lstm_model_options *encoder, const struct lstm_model_options *decoder) {
   if (encoder == NULL || decoder == NULL) {
     return lstm_internal_refuse("A new pair needs the options of both models.");
+  }
+
+  // Each model alone comes first, so that the rules between the two compare numbers that are allowed.
+  if (lstm_internal_model_check_options(encoder) != 0 || lstm_internal_model_check_options(decoder) != 0) {
+    return 1;
   }
   if (encoder->states_size != decoder->states_size) {
     return lstm_internal_refuse("The two models of a pair need the same states_size: the decoder starts from the encoder's states.");
@@ -39,20 +42,18 @@ int lstm_internal_pair_check_options(const struct lstm_model_options *encoder, c
 /** {@inheritdoc} */
 struct lstm_pair* lstm_internal_pair_join(struct lstm_model *encoder, struct lstm_model *decoder) {
   struct lstm_pair *pair = allocator_allocate(1, sizeof(*pair));
-  if (pair == NULL) {
+  struct vector *class_input = vector_create(decoder->cell->input_size);
+  if (pair == NULL || class_input == NULL) {
     lstm_internal_log_refusal("There is no memory for a pair.");
+    allocator_free(pair);
+    vector_destroy(class_input);
     lstm_model_destroy(encoder);
     lstm_model_destroy(decoder);
     return NULL;
   }
   pair->encoder = encoder;
   pair->decoder = decoder;
-  pair->class_input = vector_create(decoder->cell->input_size);
-  if (pair->class_input == NULL) {
-    lstm_internal_log_refusal("There is no memory for a pair.");
-    lstm_pair_destroy(pair);
-    return NULL;
-  }
+  pair->class_input = class_input;
   return pair;
 }
 
@@ -121,6 +122,39 @@ void lstm_pair_destroy(struct lstm_pair *pair) {
   allocator_free(pair);
 }
 
+/** {@inheritdoc} */
+const struct lstm_model* lstm_pair_get_encoder(const struct lstm_pair *pair) {
+  if (pair == NULL) {
+    lstm_internal_log_refusal("There is no pair that has an encoder.");
+    return NULL;
+  }
+  return pair->encoder;
+}
+
+/** {@inheritdoc} */
+const struct lstm_model* lstm_pair_get_decoder(const struct lstm_pair *pair) {
+  if (pair == NULL) {
+    lstm_internal_log_refusal("There is no pair that has a decoder.");
+    return NULL;
+  }
+  return pair->decoder;
+}
+
+/** {@inheritdoc} */
+int lstm_pair_set_learning_rates(struct lstm_pair *pair, double encoder_rate, double decoder_rate) {
+  if (pair == NULL) {
+    return lstm_internal_refuse("There is no pair whose learning rates could change.");
+  }
+
+  // Both are looked at before the first one changes.
+  if (!num_is_finite_non_negative(encoder_rate) || !num_is_finite_non_negative(decoder_rate)) {
+    return lstm_internal_refuse(LSTM_LEARNING_RATE_REASON);
+  }
+  pair->encoder->cell->learning_rate = encoder_rate;
+  pair->decoder->cell->learning_rate = decoder_rate;
+  return 0;
+}
+
 /**
  * Set the decoder's next input to zeros.
  *
@@ -174,7 +208,7 @@ static int write_right_answer(struct lstm_pair *pair, const struct matrix *expec
   struct lstm_cell *decoder = pair->decoder->cell;
   double loss_sum = 0.0;
 
-  // The decoder reads the right class of the step before, whatever it has said itself.
+  // The decoder reads the expected row of the step before, whatever it has said itself.
   const double *read = pair->class_input->items;
   for (int step = 0; step < expected->rows; step++) {
     lstm_internal_cell_take_input(decoder, step, read);
@@ -201,10 +235,8 @@ static int write_right_answer(struct lstm_pair *pair, const struct matrix *expec
 static void add_gradients(struct lstm_pair *pair, double share) {
   struct lstm_cell *encoder = pair->encoder->cell;
   struct lstm_cell *decoder = pair->decoder->cell;
-  lstm_internal_cell_add_gradients(decoder, share / decoder->step_count, NULL, decoder->gradients);
-
-  // No step of the encoder ever has an expected output, so its gradient comes from the decoder only.
-  lstm_internal_cell_add_gradients(encoder, share, decoder, encoder->gradients);
+  lstm_internal_cell_add_gradients(decoder, share / decoder->step_count);
+  lstm_internal_cell_add_gradients_before(encoder, decoder);
 }
 
 /**
@@ -268,8 +300,7 @@ static int prepare_batch(struct lstm_pair *pair, const struct lstm_batch *batch)
  *   Where the mean loss is written, on success only.
  *
  * @return int
- *   0 on success; otherwise 1, when an output or the loss isn't a finite number, and the reason is
- *   logged.
+ *   0 on success; otherwise 1, when an output isn't a finite number, and the reason is logged.
  */
 static int learn_batch(struct lstm_pair *pair, const struct lstm_batch *batch, double *loss_out) {
   lstm_internal_parameters_clear(pair->encoder->cell->gradients);
@@ -284,35 +315,7 @@ static int learn_batch(struct lstm_pair *pair, const struct lstm_batch *batch, d
     add_gradients(pair, share);
     loss_sum += loss;
   }
-  double mean_loss = loss_sum * share;
-  if (!isfinite(mean_loss)) {
-    return lstm_internal_refuse("The loss of a training isn't a finite number.");
-  }
-  *loss_out = mean_loss;
-  return 0;
-}
-
-/**
- * Take one step of gradient descent with both models, or with none.
- *
- * @param struct lstm_pair *pair
- *   The pair, whose models have their gradients.
- *
- * @return int
- *   0 on success; otherwise 1, when a new weight wouldn't be a finite number, and the reason is logged.
- */
-static int update_models(struct lstm_pair *pair) {
-  struct lstm_cell *encoder = pair->encoder->cell;
-  struct lstm_cell *decoder = pair->decoder->cell;
-  struct lstm_cell_trainable_params *const parts[] = {encoder->gradients, decoder->gradients};
-  lstm_internal_gradient_limit(parts, 2, pair->encoder->gradient_limit);
-
-  // Both are checked before the first one changes.
-  if (lstm_internal_cell_check_update(encoder, encoder->gradients) != 0 || lstm_internal_cell_check_update(decoder, decoder->gradients) != 0) {
-    return 1;
-  }
-  lstm_internal_cell_subtract_gradients(encoder, encoder->gradients);
-  lstm_internal_cell_subtract_gradients(decoder, decoder->gradients);
+  *loss_out = loss_sum * share;
   return 0;
 }
 
@@ -322,20 +325,14 @@ int lstm_pair_train(struct lstm_pair *pair, struct matrix *const *inputs, struct
     return lstm_internal_refuse("There is no pair to train.");
   }
   struct lstm_batch batch = {.inputs = inputs, .expected = expected, .count = sequence_count};
-  if (prepare_batch(pair, &batch) != 0) {
+  struct lstm_cell *const cells[] = {pair->encoder->cell, pair->decoder->cell};
+
+  // Both models have the same limit.
+  struct lstm_update update = {.cells = cells, .cell_count = 2, .gradient_limit = pair->encoder->gradient_limit, .loss = 0.0};
+  if (prepare_batch(pair, &batch) != 0 || learn_batch(pair, &batch, &update.loss) != 0) {
     return 1;
   }
-  double loss = 0.0;
-  if (learn_batch(pair, &batch, &loss) != 0) {
-    return 1;
-  }
-  if (update_models(pair) != 0) {
-    return 1;
-  }
-  if (loss_out != NULL) {
-    *loss_out = loss;
-  }
-  return 0;
+  return lstm_internal_update_run(&update, loss_out);
 }
 
 /**
@@ -401,7 +398,7 @@ struct matrix* lstm_pair_predict(struct lstm_pair *pair, const struct matrix *in
   }
   struct matrix *answer = matrix_create(step_count, pair->decoder->cell->output_size);
   if (answer == NULL) {
-    lstm_internal_log_refusal("There is no memory for a prediction.");
+    lstm_internal_log_refusal(LSTM_PREDICTION_MEMORY_REASON);
     return NULL;
   }
   if (answer_question(pair, input, answer) != 0) {

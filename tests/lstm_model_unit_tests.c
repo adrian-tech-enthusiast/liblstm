@@ -414,6 +414,109 @@ static int check_extreme_gradients(void) {
 }
 
 /**
+ * Check that a gradient that isn't finite is refused as such, and not as a learning rate that is too high.
+ *
+ * @param double learning_rate
+ *   The learning rate, which may be 0.
+ * @param double gradient_limit
+ *   The gradient limit.
+ * @param const char *name
+ *   What the case is.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_infinite_gradient(double learning_rate, double gradient_limit, const char *name) {
+  const struct lstm_model_options options = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = learning_rate, .gradient_limit = gradient_limit};
+  struct lstm_model *model = create_model(&options);
+  struct matrix *input = matrix_create(1, 1);
+  struct matrix *expected = matrix_create(1, 1);
+  if (model == NULL || input == NULL || expected == NULL) {
+    lstm_model_destroy(model);
+    matrix_destroy(input);
+    matrix_destroy(expected);
+    return unit_test_report(name, 0, "the model can be created");
+  }
+
+  // The loss is 1e20. The gradient of the candidate's weight would be a quarter of 2e10 * 1e300.
+  const struct lstm_cell_trainable_params *params = model->cell->params;
+  lstm_internal_parameters_clear(params);
+  params->layers[LSTM_CELL_OUTPUT].weights->items[0] = 1.0;
+  input->items[0] = 1e300;
+  expected->items[0] = 1e10;
+  double loss = UNTOUCHED_LOSS;
+  int status = lstm_model_train(model, &input, &expected, 1, &loss);
+  int failures = test_log_expect(name, status, "The gradient isn't finite");
+  int is_same = params->layers[LSTM_CELL_OUTPUT].bias->items[0] == 0.0 && params->layers[LSTM_CELL_OUTPUT].weights->items[0] == 1.0;
+  failures += unit_test_report(name, is_same != 0 && loss == UNTOUCHED_LOSS, "the weights and the loss are as they were");
+  matrix_destroy(input);
+  matrix_destroy(expected);
+  lstm_model_destroy(model);
+  return failures;
+}
+
+/**
+ * Check the options that a model shows, and a learning rate that changes between two updates.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_learning_rate(void) {
+  struct lstm_model_options options = get_options();
+  options.gradient_limit = 0.25;
+  struct lstm_model *model = create_model(&options);
+  int is_same = test_model_has_options(model, &options);
+  int failures = unit_test_report("the options of a new model", is_same, "they are those that it was created with");
+
+  // Two models that differ in nothing but the way to their learning rate.
+  options.learning_rate = 0.125;
+  struct lstm_model *other = create_model(&options);
+  struct lstm_cell *cell = create_cell(options.output);
+  struct model_batch batch;
+  if (model == NULL || other == NULL || cell == NULL) {
+    lstm_model_destroy(model);
+    lstm_model_destroy(other);
+    lstm_cell_destroy(cell);
+    return failures + unit_test_report("a changed learning rate", 0, "the models can be created");
+  }
+  int status = create_batch(cell, &batch);
+  status += lstm_model_set_learning_rate(model, 0.125);
+  is_same = test_model_has_options(model, &options);
+  failures += unit_test_report("a changed learning rate", status == 0 && is_same != 0, "the other options stay");
+  status += lstm_model_train(model, batch.inputs, batch.expected, SEQUENCE_COUNT, NULL);
+  status += lstm_model_train(other, batch.inputs, batch.expected, SEQUENCE_COUNT, NULL);
+  is_same = test_params_are_same(model->cell->params, other->cell->params);
+  int has_moved = !test_params_are_same(model->cell->params, cell->params);
+  failures += unit_test_report("a changed learning rate", status == 0 && is_same != 0 && has_moved != 0, "the next update uses it");
+
+  // What a new model refuses is refused here too.
+  static const double wrong_rates[] = {-0.5, NAN, INFINITY};
+  static const char *const names[] = {"a change to a negative learning rate", "to a learning rate that isn't a number", "to an infinite learning rate"};
+  for (size_t i = 0; i < sizeof(wrong_rates) / sizeof(wrong_rates[0]); i++) {
+    status = lstm_model_set_learning_rate(model, wrong_rates[i]);
+    failures += test_log_expect(names[i], status, "A cell's learning rate must be a finite number");
+  }
+  is_same = test_model_has_options(model, &options);
+  failures += unit_test_report("the refused learning rates", is_same, "the model keeps its own");
+  options.learning_rate = 0.0;
+  status = lstm_model_set_learning_rate(model, 0.0);
+  is_same = test_model_has_options(model, &options);
+  failures += unit_test_report("a learning rate of 0", status == 0 && is_same != 0, "it is allowed");
+
+  // Without a model.
+  status = lstm_model_set_learning_rate(NULL, 0.5);
+  failures += test_log_expect("a learning rate without a model", status, "There is no model whose learning rate could change");
+  const struct lstm_model_options none = lstm_model_get_options(NULL);
+  int is_zero = none.input_size == 0 && none.states_size == 0 && none.output_size == 0;
+  failures += test_log_expect("the options without a model", is_zero, "There is no model that has options");
+  free_batch(&batch);
+  lstm_cell_destroy(cell);
+  lstm_model_destroy(other);
+  lstm_model_destroy(model);
+  return failures;
+}
+
+/**
  * Check that a prediction is what the cell gives, twice, and that it leaves the weights as they are.
  *
  * @param enum lstm_output output
@@ -765,6 +868,9 @@ int run_lstm_model_unit_tests(void) {
   failures += check_prediction(LSTM_OUTPUT_NUMBER, "the prediction of numbers");
   failures += check_prediction(LSTM_OUTPUT_YES_NO, "the prediction of a yes or no");
   failures += check_prediction(LSTM_OUTPUT_CLASS, "the prediction of classes");
+  failures += check_infinite_gradient(0.5, 1.0, "a gradient of a model that is too large");
+  failures += check_infinite_gradient(0.0, 0.0, "the same with a learning rate of 0");
+  failures += check_learning_rate();
   failures += check_refused_options();
   failures += run_with_scene(LSTM_OUTPUT_YES_NO, check_refused_sequences);
   failures += run_with_scene(LSTM_OUTPUT_YES_NO, check_refused_arguments);

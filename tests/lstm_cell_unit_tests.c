@@ -312,9 +312,11 @@ static int check_refused_cells(void) {
  *   The number of failed checks.
  */
 static int check_wrong_generators(void) {
-  // A gate has 1 * 2 weights, and the output 1: 9 numbers. The wrong one is the first or the last.
+  // The gates and the candidate have 1 * 2 weights each, and the output has 1: 9 numbers. The wrong one is
+  // the last, and then the first.
   static const double wrong_numbers[] = {NAN, 1.0, -0.25, 5.0, INFINITY};
   static const char *const names[] = {"a generator that gives NaN", "that gives 1", "that gives a negative number", "that gives 5", "that gives an infinity"};
+  static const char *const first_names[] = {"a generator whose first number is NaN", "whose first number is 1", "whose first number is negative", "whose first number is 5", "whose first number is an infinity"};
   const struct lstm_cell_options options = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
   int failures = 0;
   for (size_t i = 0; i < sizeof(wrong_numbers) / sizeof(wrong_numbers[0]); i++) {
@@ -322,6 +324,10 @@ static int check_wrong_generators(void) {
     struct unit_test_planned_numbers wrong_last = {.numbers = numbers, .count = 9, .given_count = 0};
     struct lstm_cell *cell = lstm_cell_create(&options, unit_test_next_number, &wrong_last);
     failures += test_log_expect(names[i], cell == NULL, "The generator for the first weights gave a number outside");
+    lstm_cell_destroy(cell);
+    struct unit_test_planned_numbers wrong_first = {.numbers = &numbers[8], .count = 1, .given_count = 0};
+    cell = lstm_cell_create(&options, unit_test_next_number, &wrong_first);
+    failures += test_log_expect(first_names[i], cell == NULL, "The generator for the first weights gave a number outside");
     lstm_cell_destroy(cell);
   }
 
@@ -355,8 +361,10 @@ enum sequence_fault {
   FAULT_YES_ABOVE_ONE,
   FAULT_NO_BELOW_ZERO,
   FAULT_CLASS_SUM,
+  FAULT_CLASS_SHARES,
   FAULT_WEIGHT_TOO_LARGE,
   FAULT_LOSS_TOO_LARGE,
+  FAULT_GRADIENT_TOO_LARGE,
   FAULT_RATE_TOO_LARGE,
 };
 
@@ -414,8 +422,10 @@ static const struct refused_training refused_trainings[] = {
   {"a yes above 1", FAULT_YES_ABOVE_ONE, LSTM_OUTPUT_YES_NO, "An expected output isn't finite"},
   {"a no below 0", FAULT_NO_BELOW_ZERO, LSTM_OUTPUT_YES_NO, "An expected output isn't finite"},
   {"the classes don't add up to 1", FAULT_CLASS_SUM, LSTM_OUTPUT_CLASS, "An expected output isn't finite"},
+  {"classes outside of 0 to 1 that add up to 1", FAULT_CLASS_SHARES, LSTM_OUTPUT_CLASS, "An expected output isn't finite"},
   {"weights that are too large", FAULT_WEIGHT_TOO_LARGE, LSTM_OUTPUT_NUMBER, "The output of a step"},
-  {"a loss that is too large", FAULT_LOSS_TOO_LARGE, LSTM_OUTPUT_NUMBER, "The loss isn't a finite number"},
+  {"a loss that is too large", FAULT_LOSS_TOO_LARGE, LSTM_OUTPUT_NUMBER, "The loss of a training isn't a finite number"},
+  {"a gradient that is too large", FAULT_GRADIENT_TOO_LARGE, LSTM_OUTPUT_NUMBER, "The gradient isn't finite"},
   {"a learning rate that is too large", FAULT_RATE_TOO_LARGE, LSTM_OUTPUT_NUMBER, "An update would make a weight"},
 };
 
@@ -469,6 +479,9 @@ static void bring_fault(enum sequence_fault fault, struct lstm_cell *cell, struc
   } else if (fault == FAULT_CLASS_SUM) {
     sequence->outputs[last]->items[0] = 0.5;
     sequence->outputs[last]->items[1] = 0.50000001;
+  } else if (fault == FAULT_CLASS_SHARES) {
+    sequence->outputs[last]->items[0] = 1.5;
+    sequence->outputs[last]->items[1] = -0.5;
   } else if (fault == FAULT_WEIGHT_TOO_LARGE) {
     cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 1.7e308;
     (void)matrix_fill(cell->params->layers[LSTM_CELL_OUTPUT].weights, 1.7e308);
@@ -477,6 +490,12 @@ static void bring_fault(enum sequence_fault fault, struct lstm_cell *cell, struc
     (void)vector_fill(cell->params->layers[LSTM_OUTPUT_GATE].bias, 1000.0);
   } else if (fault == FAULT_LOSS_TOO_LARGE) {
     cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 1e200;
+  } else if (fault == FAULT_GRADIENT_TOO_LARGE) {
+    // The gates are half open. So an error of 1e10 at an input of 1e300 is too much, and the loss is 1e20 only.
+    lstm_internal_parameters_clear(cell->params);
+    (void)matrix_fill(cell->params->layers[LSTM_CELL_OUTPUT].weights, 1.0);
+    sequence->inputs[last]->items[1] = 1e300;
+    sequence->outputs[last]->items[0] = 1e10;
   } else if (fault == FAULT_RATE_TOO_LARGE) {
     cell->learning_rate = 1.7e308;
     cell->params->layers[LSTM_CELL_OUTPUT].bias->items[0] = 100.0;
@@ -597,6 +616,47 @@ static int check_other_refusals(void) {
   lstm_cell_training_result_destroy(NULL);
   lstm_cell_training_result_print(NULL);
   lstm_cell_print(NULL);
+  return failures;
+}
+
+/**
+ * Check that states before the first step that aren't finite are refused, and that a reset and a training
+ * repair the cell.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_infinite_first_states(void) {
+  struct prng *prng = prng_create(61);
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.1};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_uniform, prng);
+  struct test_sequence *sequence = (cell == NULL) ? NULL : test_sequence_create(cell, 2, 0, prng);
+  prng_destroy(prng);
+  if (sequence == NULL) {
+    lstm_cell_destroy(cell);
+    return unit_test_report("the first states that aren't finite", 0, "the cell and the sequence can be created");
+  }
+
+  // An infinite cell state alone would give a finite output.
+  static const char *const names[] = {"an infinite hidden state before the first step", "a hidden state that isn't a number", "an infinite cell state before the first step", "a cell state that isn't a number"};
+  static const char *const repair_names[] = {"an infinite hidden state", "a hidden state of NaN", "an infinite cell state", "a cell state of NaN"};
+  static const double wrong_numbers[] = {INFINITY, NAN, -INFINITY, NAN};
+  double *const places[] = {cell->steps[0]->hidden_state_before->items, cell->steps[0]->hidden_state_before->items, cell->steps[0]->cell_state_before->items, cell->steps[0]->cell_state_before->items};
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    int first_status = lstm_cell_forward(cell, sequence->inputs, 2);
+    places[i][1] = wrong_numbers[i];
+    int status = lstm_cell_forward(cell, sequence->inputs, 2);
+    failures += test_log_expect(names[i], first_status == 0 && status == 1 && cell->step_count == 0, "A state before the first step isn't a finite number");
+    status = lstm_cell_reset(cell);
+    status += lstm_cell_forward(cell, sequence->inputs, 2);
+    places[i][1] = wrong_numbers[i];
+    struct lstm_cell_training_result *result = lstm_cell_train(cell, sequence->inputs, sequence->outputs, 2);
+    failures += unit_test_report(repair_names[i], status == 0 && result != NULL, "a reset repairs it, and so does a training");
+    lstm_cell_training_result_destroy(result);
+  }
+  test_sequence_destroy(sequence);
+  lstm_cell_destroy(cell);
   return failures;
 }
 
@@ -1194,6 +1254,7 @@ int run_lstm_cell_unit_tests(void) {
   }
   failures += check_wrong_generators();
   failures += check_other_refusals();
+  failures += check_infinite_first_states();
   failures += check_empty_structs();
   failures += check_forgotten_sequence();
   failures += check_backward_after_update();

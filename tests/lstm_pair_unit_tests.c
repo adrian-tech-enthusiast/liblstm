@@ -67,6 +67,11 @@
 
 /**
  * The weights and biases of the encoder, in the order of the struct.
+ *
+ * The loss and the answer below come from the second program that lstm_gradient_unit_tests.c describes: it
+ * runs the encoder over a question, and the decoder from the encoder's last states over the answer. The
+ * decoder reads zeros first, and then the right class of the step before for the loss, or its own likeliest
+ * class for the answer.
  */
 static const double encoder_weights[] = {
   -0.53, -0.84, -0.45, -0.24, 0.43, -0.88, -0.75, -0.68,
@@ -612,6 +617,13 @@ static int check_refused_models(void) {
   pair = create_pair(&encoder, &other);
   failures += test_log_expect("a decoder with a negative learning rate", pair == NULL, "A cell's learning rate must be");
   lstm_pair_destroy(pair);
+
+  // The two don't have the same states either, but the number itself is wrong.
+  other = get_encoder_options();
+  other.states_size = 0;
+  pair = create_pair(&other, &decoder);
+  failures += test_log_expect("an encoder without states", pair == NULL, "A cell's sizes must be at least 1");
+  lstm_pair_destroy(pair);
   failures += unit_test_report("the refused pairs", failed_draw_count == 0, "the generator gave no number for them");
 
   // The first number that is wrong is one of the encoder's, and then one of the decoder's.
@@ -620,6 +632,275 @@ static int check_refused_models(void) {
   pair = lstm_pair_create(&encoder, &decoder, unit_test_next_number, &wrong);
   failures += test_log_expect("a pair whose generator gives a negative number", pair == NULL && wrong.given_count == 3, "The generator for the first weights");
   lstm_pair_destroy(pair);
+  return failures;
+}
+
+/**
+ * Check that the options of each model are looked at before the two are compared: limits that are both NaN
+ * aren't different, but wrong.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_refused_limits(void) {
+  static const char *const names[] = {"a pair with an encoder's limit that isn't a number", "with a decoder's limit that isn't a number", "with two limits that aren't numbers"};
+  static const double encoder_limits[] = {NAN, 0.0, NAN};
+  static const double decoder_limits[] = {0.0, NAN, NAN};
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    struct lstm_model_options encoder = get_encoder_options();
+    struct lstm_model_options decoder = get_decoder_options();
+    encoder.gradient_limit = encoder_limits[i];
+    decoder.gradient_limit = decoder_limits[i];
+    struct lstm_pair *pair = create_pair(&encoder, &decoder);
+    failures += test_log_expect(names[i], pair == NULL, "A model's gradient limit must be");
+    lstm_pair_destroy(pair);
+  }
+  return failures;
+}
+
+/**
+ * A pair in which the gradient of one model is too large for a double, and that of the other isn't.
+ */
+struct infinite_gradient_case {
+
+  /**
+   * The case, for the line of the test.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The only number of the question.
+   *
+   * @var double input.
+   */
+  double input;
+
+  /**
+   * The weight of the decoder's first class. The second one has the same with a minus.
+   *
+   * @var double output_weight.
+   */
+  double output_weight;
+
+  /**
+   * The bias of the decoder's forget gate: whether the encoder's cell state gets a gradient.
+   *
+   * @var double forget_bias.
+   */
+  double forget_bias;
+
+  /**
+   * Which model it is: 0 for the encoder, 1 for the decoder.
+   *
+   * @var int infinite_index.
+   */
+  int infinite_index;
+};
+
+/**
+ * Check that a pair is refused when the gradient of one model alone isn't finite, and that neither model
+ * changes.
+ *
+ * The input gates and the output gates are open, and all other weights are 0, so every state is 0. The first
+ * class is sure and wrong: the loss is 100, and the gradient by the candidate's bias is twice the output's
+ * weight.
+ *
+ * @param const struct infinite_gradient_case *test
+ *   The case.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_infinite_gradient(const struct infinite_gradient_case *test) {
+  const struct lstm_model_options encoder_options = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5, .gradient_limit = 1.0};
+  const struct lstm_model_options decoder_options = {.input_size = 2, .states_size = 1, .output_size = 2, .output = LSTM_OUTPUT_CLASS, .learning_rate = 0.5, .gradient_limit = 1.0};
+  const double second_class[] = {0.0, 1.0};
+  struct lstm_pair *pair = create_pair(&encoder_options, &decoder_options);
+  struct matrix *input = matrix_from_array(&test->input, 1, 1);
+  struct matrix *expected = matrix_from_array(second_class, 1, 2);
+  if (pair == NULL || input == NULL || expected == NULL) {
+    lstm_pair_destroy(pair);
+    matrix_destroy(input);
+    matrix_destroy(expected);
+    return unit_test_report(test->name, 0, "the pair can be created");
+  }
+  struct lstm_cell *const cells[] = {pair->encoder->cell, pair->decoder->cell};
+  for (int i = 0; i < 2; i++) {
+    lstm_internal_parameters_clear(cells[i]->params);
+    cells[i]->params->layers[LSTM_INPUT_GATE].bias->items[0] = 40.0;
+    cells[i]->params->layers[LSTM_OUTPUT_GATE].bias->items[0] = 40.0;
+  }
+  const struct lstm_layer *layers = cells[1]->params->layers;
+  layers[LSTM_FORGET_GATE].bias->items[0] = test->forget_bias;
+  layers[LSTM_CELL_OUTPUT].weights->items[0] = test->output_weight;
+  layers[LSTM_CELL_OUTPUT].weights->items[1] = -test->output_weight;
+  layers[LSTM_CELL_OUTPUT].bias->items[0] = 100.0;
+
+  // The same question twice.
+  struct matrix *const inputs[] = {input, input};
+  struct matrix *const answers[] = {expected, expected};
+  double loss = UNTOUCHED_LOSS;
+  int status = lstm_pair_train(pair, inputs, answers, 2, &loss);
+  int failures = test_log_expect(test->name, status, "The gradient isn't finite");
+  int is_other_finite = lstm_internal_parameters_are_finite(cells[1 - test->infinite_index]->gradients);
+  int is_own_finite = lstm_internal_parameters_are_finite(cells[test->infinite_index]->gradients);
+  failures += unit_test_report(test->name, is_other_finite != 0 && is_own_finite == 0, "the other model's gradient is finite");
+  int is_same = cells[0]->params->layers[LSTM_CANDIDATE].weights->items[0] == 0.0 && layers[LSTM_CELL_OUTPUT].bias->items[0] == 100.0;
+  failures += unit_test_report(test->name, is_same != 0 && loss == UNTOUCHED_LOSS, "the weights and the loss are as they were");
+  lstm_pair_destroy(pair);
+  matrix_destroy(input);
+  matrix_destroy(expected);
+  return failures;
+}
+
+/**
+ * Check a gradient that is too large in either model.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_infinite_gradients(void) {
+  static const struct infinite_gradient_case tests[] = {
+    {"a gradient that is too large for the encoder", 1e300, 1e10, 40.0, 0},
+    {"a gradient that is too large for the decoder", 0.5, 1.7e308, -800.0, 1},
+  };
+  int failures = 0;
+  for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
+    failures += check_infinite_gradient(&tests[i]);
+  }
+  return failures;
+}
+
+/**
+ * Check that the decoder reads the first of several classes that are equally likely. All weights are 0 but
+ * those of its candidate, 1, 2 and -3 by class, and those of its output, 4, -2 and 1. So the first step,
+ * which reads zeros, gives all classes alike, and the second one shows which class it has read.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_equal_classes(void) {
+  static const double candidate_weights[CLASS_COUNT] = {1.0, 2.0, -3.0};
+  static const double output_weights[CLASS_COUNT] = {4.0, -2.0, 1.0};
+
+  // From the program behind the tables: the softmax of 4h, -2h and h, with h = tanh(tanh(1) / 2) / 2.
+  static const double second_step[CLASS_COUNT] = {0.5219386396441698, 0.175449557375736, 0.3026118029800942};
+  const struct lstm_model_options encoder = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER};
+  const struct lstm_model_options decoder = {.input_size = CLASS_COUNT, .states_size = 1, .output_size = CLASS_COUNT, .output = LSTM_OUTPUT_CLASS};
+  struct lstm_pair *pair = create_pair(&encoder, &decoder);
+  struct matrix *input = matrix_create(1, 1);
+  if (pair == NULL || input == NULL) {
+    lstm_pair_destroy(pair);
+    matrix_destroy(input);
+    return unit_test_report("classes that are equally likely", 0, "the pair can be created");
+  }
+  const struct lstm_cell_trainable_params *params = pair->decoder->cell->params;
+  lstm_internal_parameters_clear(pair->encoder->cell->params);
+  lstm_internal_parameters_clear(params);
+  for (int i = 0; i < CLASS_COUNT; i++) {
+    params->layers[LSTM_CANDIDATE].weights->items[i] = candidate_weights[i];
+    params->layers[LSTM_CELL_OUTPUT].weights->items[i] = output_weights[i];
+  }
+  struct matrix *answer = lstm_pair_predict(pair, input, 2);
+  int failures = unit_test_report("classes that are equally likely", answer != NULL, "the pair answers");
+  if (answer != NULL) {
+    int is_equal = answer->items[0] == answer->items[1] && answer->items[1] == answer->items[2];
+    failures += unit_test_report("classes that are equally likely", is_equal, "the first step gives them");
+    failures += unit_test_array("the step behind classes that are equally likely", &answer->items[CLASS_COUNT], second_step, CLASS_COUNT, TOLERANCE);
+  }
+  matrix_destroy(answer);
+  matrix_destroy(input);
+  lstm_pair_destroy(pair);
+  return failures;
+}
+
+/**
+ * Check that one learning rate that isn't allowed changes neither model, and what happens without a pair.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_refused_rates(void) {
+  struct lstm_model_options encoder = get_encoder_options();
+  struct lstm_model_options decoder = get_decoder_options();
+  encoder.learning_rate = 0.5;
+  decoder.learning_rate = 0.25;
+  struct lstm_pair *pair = create_pair(&encoder, &decoder);
+  if (pair == NULL) {
+    return unit_test_report("the refused learning rates of a pair", 0, "the pair can be created");
+  }
+  static const char *const names[] = {"a negative learning rate for the encoder", "a learning rate for the decoder that isn't a number"};
+  static const double encoder_rates[] = {-0.5, 0.125};
+  static const double decoder_rates[] = {0.125, NAN};
+  int failures = 0;
+  for (int i = 0; i < 2; i++) {
+    int status = lstm_pair_set_learning_rates(pair, encoder_rates[i], decoder_rates[i]);
+    failures += test_log_expect(names[i], status, "A cell's learning rate must be");
+    int is_encoder_right = test_model_has_options(pair->encoder, &encoder);
+    int is_decoder_right = test_model_has_options(pair->decoder, &decoder);
+    failures += unit_test_report(names[i], is_encoder_right != 0 && is_decoder_right != 0, "both models keep theirs");
+  }
+  int zero_status = lstm_pair_set_learning_rates(pair, 0.0, 0.0);
+  failures += unit_test_report("learning rates of 0", zero_status == 0, "they are allowed");
+  lstm_pair_destroy(pair);
+
+  // Without a pair.
+  const struct lstm_model *none = lstm_pair_get_encoder(NULL);
+  failures += test_log_expect("the encoder of no pair", none == NULL, "There is no pair that has an encoder");
+  none = lstm_pair_get_decoder(NULL);
+  failures += test_log_expect("the decoder of no pair", none == NULL, "There is no pair that has a decoder");
+  int status = lstm_pair_set_learning_rates(NULL, 0.5, 0.5);
+  failures += test_log_expect("the learning rates of no pair", status, "There is no pair whose learning rates could change");
+  return failures;
+}
+
+/**
+ * Check what a program can see and change in a pair: the options of the two models that it lends, and their
+ * learning rates.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_learning_rates(void) {
+  struct pair_scene scene;
+  struct pair_scene other;
+  int status = create_scene(&scene, 0.5, 0.25, 0.05);
+  status += create_scene(&other, 0.125, 0.75, 0.05);
+  if (status != 0) {
+    free_scene(&scene);
+    free_scene(&other);
+    return 1;
+  }
+  struct lstm_model_options encoder = get_encoder_options();
+  struct lstm_model_options decoder = get_decoder_options();
+  encoder.gradient_limit = 0.05;
+  decoder.gradient_limit = 0.05;
+  encoder.learning_rate = 0.5;
+  decoder.learning_rate = 0.25;
+  const struct lstm_model *lent_encoder = lstm_pair_get_encoder(scene.pair);
+  const struct lstm_model *lent_decoder = lstm_pair_get_decoder(scene.pair);
+  int is_encoder_right = test_model_has_options(lent_encoder, &encoder);
+  int is_decoder_right = test_model_has_options(lent_decoder, &decoder);
+  int failures = unit_test_report("the models that a pair lends", is_encoder_right != 0 && is_decoder_right != 0, "each has its own options");
+
+  // Two pairs that differ in nothing but the way to their learning rates.
+  status = lstm_pair_set_learning_rates(scene.pair, 0.125, 0.75);
+  encoder.learning_rate = 0.125;
+  decoder.learning_rate = 0.75;
+  is_encoder_right = test_model_has_options(lent_encoder, &encoder);
+  is_decoder_right = test_model_has_options(lent_decoder, &decoder);
+  failures += unit_test_report("the changed learning rates of a pair", status == 0 && is_encoder_right != 0 && is_decoder_right != 0, "each model has its own");
+  status += lstm_pair_train(scene.pair, scene.inputs, scene.expected, QUESTION_COUNT, NULL);
+  status += lstm_pair_train(other.pair, other.inputs, other.expected, QUESTION_COUNT, NULL);
+  double weights[WEIGHT_COUNT];
+  copy_weights(other.pair, 0, weights);
+  int changed_count = count_changed_weights(scene.pair, weights);
+  failures += unit_test_report("the changed learning rates of a pair", status == 0 && changed_count == 0, "the next update uses them");
+  free_scene(&scene);
+  free_scene(&other);
   return failures;
 }
 
@@ -781,6 +1062,11 @@ static int check_infinite_results(struct pair_scene *scene) {
 static int check_refusals(void) {
   int failures = check_unfit_options();
   failures += check_refused_models();
+  failures += check_refused_limits();
+  failures += check_infinite_gradients();
+  failures += check_equal_classes();
+  failures += check_learning_rates();
+  failures += check_refused_rates();
   struct pair_scene scene;
   int status = create_scene(&scene, 0.5, 0.5, 0.0);
   failures += (status == 0) ? check_refused_arguments(&scene) : 1;

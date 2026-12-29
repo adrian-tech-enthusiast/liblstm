@@ -158,6 +158,18 @@ double test_generator_next(void *state) {
 }
 
 /** {@inheritdoc} */
+int test_model_has_options(const struct lstm_model *model, const struct lstm_model_options *expected) {
+  if (model == NULL) {
+    return 0;
+  }
+  const struct lstm_model_options options = lstm_model_get_options(model);
+  if (options.input_size != expected->input_size || options.states_size != expected->states_size || options.output_size != expected->output_size) {
+    return 0;
+  }
+  return options.output == expected->output && options.learning_rate == expected->learning_rate && options.gradient_limit == expected->gradient_limit;
+}
+
+/** {@inheritdoc} */
 int test_params_are_same(const struct lstm_cell_trainable_params *first, const struct lstm_cell_trainable_params *second) {
   for (int index = 0; index < LSTM_LIST_COUNT; index++) {
     struct lstm_number_list first_block = lstm_internal_parameters_list(first, index);

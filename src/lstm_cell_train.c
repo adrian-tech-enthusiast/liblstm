@@ -11,6 +11,50 @@
 #include "lstm_cell_backward.h"
 #include "lstm_cell_forward.h"
 #include "lstm_log.h"
+#include "lstm_output.h"
+#include "lstm_update.h"
+
+/**
+ * Compute the share of right answers in the sequence that the cell has run.
+ *
+ * @param const struct lstm_cell *cell
+ *   The cell.
+ * @param struct vector *const *outputs
+ *   The expected output of each step, NULL where there is none. At least one is there.
+ *
+ * @return double
+ *   The mean over the steps that have an expected output.
+ */
+static double compute_accuracy(const struct lstm_cell *cell, struct vector *const *outputs) {
+  double accuracy_sum = 0.0;
+  int answer_count = 0;
+  for (int i = 0; i < cell->step_count; i++) {
+    if (outputs[i] != NULL) {
+      accuracy_sum += lstm_internal_output_accuracy(cell->output_kind, cell->steps[i]->output, outputs[i]->items);
+      answer_count++;
+    }
+  }
+  return accuracy_sum / answer_count;
+}
+
+/**
+ * Measure how well the cell did on the sequence that it has run, and keep the errors for the way back.
+ *
+ * @param struct lstm_cell *cell
+ *   The cell.
+ * @param struct vector *const *outputs
+ *   The expected output of each step, which is checked.
+ *
+ * @return struct lstm_cell_training_result
+ *   The three numbers. The loss may be infinite.
+ */
+static struct lstm_cell_training_result measure_sequence(struct lstm_cell *cell, struct vector *const *outputs) {
+  double accuracy = compute_accuracy(cell, outputs);
+  double loss = lstm_internal_cell_compare_steps(cell, outputs);
+  double perplexity = (cell->output_kind == LSTM_OUTPUT_CLASS) ? exp(loss) : (double)NAN;
+  struct lstm_cell_training_result result = {.loss = loss, .perplexity = perplexity, .accuracy = accuracy};
+  return result;
+}
 
 /**
  * Measure the sequence that the cell has run, and take one step against the gradient of its loss.
@@ -26,11 +70,10 @@
  *   0 on success; otherwise 1, and the reason is logged. Every weight is then as it was.
  */
 static int learn_sequence(struct lstm_cell *cell, struct vector *const *outputs, struct lstm_cell_training_result *result) {
-  *result = lstm_internal_cell_measure(cell, outputs);
-  if (!isfinite(result->loss)) {
-    return lstm_internal_refuse("The loss isn't a finite number.");
-  }
-  return lstm_cell_update_trainable_params(cell, cell->gradients);
+  *result = measure_sequence(cell, outputs);
+  lstm_internal_cell_compute_gradient(cell);
+  const struct lstm_update update = {.cells = &cell, .cell_count = 1, .gradient_limit = 0.0, .loss = result->loss};
+  return lstm_internal_update_run(&update, NULL);
 }
 
 /** {@inheritdoc} */
