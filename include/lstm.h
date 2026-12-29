@@ -757,7 +757,8 @@ void lstm_model_destroy(struct lstm_model *model);
  *
  * @return int
  *   0 on success; otherwise 1, when a pointer is NULL, a weight isn't a finite number, the memory
- *   is missing, or the file can't be written. An earlier file with this name is then as it was.
+ *   is missing, or the file can't be written. An earlier file with this name is then as it was,
+ *   but for one case: the new file has its name already, and its folder can't be synced.
  */
 int lstm_model_save(const struct lstm_model *model, const char *filepath);
 
@@ -917,7 +918,8 @@ int lstm_pair_set_learning_rates(struct lstm_pair *pair, double encoder_rate, do
  *
  * @return int
  *   0 on success; otherwise 1, when an argument is NULL, a weight isn't a finite number, the memory
- *   is missing or the file can't be written. An earlier file with this name is then as it was.
+ *   is missing or the file can't be written. An earlier file with this name is then as it was, but
+ *   for the one case of lstm_model_save().
  */
 int lstm_pair_save(const struct lstm_pair *pair, const char *filepath);
 
