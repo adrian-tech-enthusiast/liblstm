@@ -1,3 +1,18 @@
+/*
+  +----------------------------------------------------------------------+
+  | Copyright 2024-2026 Adrián Morelos                                   |
+  +----------------------------------------------------------------------+
+  | This source file is subject to the Apache License 2.0 that is        |
+  | bundled with this package in the file LICENSE, and is available      |
+  | through the World Wide Web at                                        |
+  | <https://www.apache.org/licenses/LICENSE-2.0>.                       |
+  |                                                                      |
+  | SPDX-License-Identifier: Apache-2.0                                  |
+  +----------------------------------------------------------------------+
+  | Author: Adrián Morelos <https://github.com/adrian-tech-enthusiast>   |
+  +----------------------------------------------------------------------+
+*/
+
 /**
  * @file lstm_update.c
  * @brief The end of every training: it refuses a loss or a gradient that isn't finite, limits the
