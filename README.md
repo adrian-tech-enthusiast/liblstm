@@ -71,12 +71,12 @@ has the version of each.
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/liblstm/releases). After the libraries
-above, these commands install version 2.3.0:
+above, these commands install version 2.3.1:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v2.3.0
+   VERSION=v2.3.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liblstm/releases/download/$VERSION/liblstm.so -o /usr/local/lib/liblstm.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liblstm/$VERSION/include/lstm.h -o /usr/local/include/lstm.h
    ```
