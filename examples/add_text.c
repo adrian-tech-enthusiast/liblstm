@@ -102,10 +102,11 @@ static double draw_number(void *state) {
  * Make a matrix of a text: a row for each character, with a 1 in the column of its class.
  *
  * @param const char *text
- *   The text, with characters of the alphabet only.
+ *   The text.
  *
  * @return struct matrix*
- *   The matrix, which matrix_destroy() frees; otherwise NULL.
+ *   The matrix, which matrix_destroy() frees. NULL when a character isn't in the alphabet, or
+ *   the memory is missing.
  */
 static struct matrix* encode_text(const char *text) {
   int length = (int)strlen(text);
@@ -114,7 +115,12 @@ static struct matrix* encode_text(const char *text) {
     // The class is the number of characters before it in the alphabet.
     const char character[] = {text[step], '\0'};
     size_t place = strcspn(ALPHABET, character);
-    (void)matrix_set(matrix, step, (int)place, 1.0);
+
+    // Any other character has no column. Its row would stay all zeros, and the pair would learn it.
+    if (matrix_set(matrix, step, (int)place, 1.0) == NULL) {
+      matrix_destroy(matrix);
+      return NULL;
+    }
   }
   return matrix;
 }
