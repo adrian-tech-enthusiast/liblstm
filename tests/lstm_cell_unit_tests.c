@@ -759,6 +759,41 @@ static int check_forgotten_sequence(void) {
 }
 
 /**
+ * Check that the functions of the cell refuse a vector that has a size and no array.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_missing_arrays(void) {
+  struct test_generator generator = {.seed = 46, .given_count = 0};
+  const struct lstm_cell_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER, .learning_rate = 0.5};
+  struct lstm_cell *cell = lstm_cell_create(&options, test_generator_next, &generator);
+  struct vector *number = vector_create_with_value(1, 0.75);
+  if (cell == NULL || number == NULL) {
+    lstm_cell_destroy(cell);
+    vector_destroy(number);
+    return unit_test_report("a vector without its array", 0, "the cell can be created");
+  }
+  struct vector without_array = {.items = NULL, .count = 1};
+  struct vector *const sequence[] = {number, number};
+  struct vector *const wrong_sequence[] = {number, &without_array};
+  int status = lstm_cell_forward(cell, wrong_sequence, 2);
+  int failures = test_log_expect("a step whose input has no array", status == 1, "Each step needs a vector");
+  struct lstm_cell_training_result *result = lstm_cell_train(cell, wrong_sequence, sequence, 2);
+  failures += test_log_expect("a training with an input without its array", result == NULL, "Each step needs a vector");
+  lstm_cell_training_result_destroy(result);
+  result = lstm_cell_train(cell, sequence, wrong_sequence, 2);
+  failures += test_log_expect("a training with an expected output without its array", result == NULL, "An expected output needs output_size numbers");
+  lstm_cell_training_result_destroy(result);
+  status = lstm_cell_forward(cell, sequence, 2);
+  const struct lstm_cell_trainable_params *gradient = lstm_cell_backward(cell, wrong_sequence);
+  failures += test_log_expect("a backward pass with an expected output without its array", status == 0 && gradient == NULL, "An expected output needs output_size numbers");
+  lstm_cell_destroy(cell);
+  vector_destroy(number);
+  return failures;
+}
+
+/**
  * Check that the steps of a sequence belong to the weights that they were computed with: after an
  * update or a training, the backward pass needs a new forward pass, and after a refused update it
  * doesn't.
@@ -1281,6 +1316,7 @@ int run_lstm_cell_unit_tests(void) {
   failures += check_infinite_first_states();
   failures += check_empty_structs();
   failures += check_forgotten_sequence();
+  failures += check_missing_arrays();
   failures += check_backward_after_update();
   failures += check_infinite_gradient();
   failures += check_infinite_numbers();

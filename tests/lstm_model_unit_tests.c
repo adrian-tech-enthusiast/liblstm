@@ -759,15 +759,19 @@ static int check_refused_sequences(struct refusal_scene *scene) {
   struct matrix one_column = {.items = zeros, .rows = 5, .columns = 1};
   struct matrix three_columns = {.items = zeros, .rows = 5, .columns = 3};
   struct matrix six_rows = {.items = zeros, .rows = 6, .columns = OUTPUT_SIZE};
+  struct matrix input_without_array = {.items = NULL, .rows = 5, .columns = INPUT_SIZE};
+  struct matrix answer_without_array = {.items = NULL, .rows = 5, .columns = OUTPUT_SIZE};
   int failures = expect_refused_matrix(scene, input, NULL, "a missing input", input_reason);
   failures += expect_refused_matrix(scene, input, &no_rows, "an input without a step", input_reason);
   failures += expect_refused_matrix(scene, input, &one_column, "an input with too few columns", input_reason);
   failures += expect_refused_matrix(scene, input, &three_columns, "an input with too many columns", input_reason);
+  failures += expect_refused_matrix(scene, input, &input_without_array, "an input without its array", input_reason);
   failures += expect_refused_matrix(scene, expected, NULL, "a missing expected output", columns_reason);
   failures += expect_refused_matrix(scene, expected, &one_column, "an expected output with too few columns", columns_reason);
   failures += expect_refused_matrix(scene, expected, &three_columns, "an expected output with too many columns", columns_reason);
   failures += expect_refused_matrix(scene, expected, &no_rows, "no expected output", rows_reason);
   failures += expect_refused_matrix(scene, expected, &six_rows, "more expected outputs than steps", rows_reason);
+  failures += expect_refused_matrix(scene, expected, &answer_without_array, "an expected output without its array", "An expected output of a sequence has no array");
 
   // Numbers in the last place of each.
   double *last_input = &(*input)->items[((*input)->rows * INPUT_SIZE) - 1];
@@ -806,6 +810,9 @@ static int check_refused_arguments(struct refusal_scene *scene) {
   failures += test_log_expect("a prediction without a model", prediction == NULL, "There is no model to predict with");
   prediction = lstm_model_predict(scene->model, NULL);
   failures += test_log_expect("a prediction without an input", prediction == NULL, "A sequence needs a matrix with input_size columns");
+  const struct matrix without_array = {.items = NULL, .rows = 9, .columns = INPUT_SIZE};
+  prediction = lstm_model_predict(scene->model, &without_array);
+  failures += test_log_expect("a prediction with an input without its array", prediction == NULL, "A sequence needs a matrix with input_size columns");
 
   // None of them changed the model. Without a place for the loss, the training works.
   int is_same = test_params_are_same(scene->model->cell->params, scene->untouched->params);
