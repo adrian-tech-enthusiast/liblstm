@@ -57,8 +57,8 @@ void lstm_internal_sequence_write_row(struct matrix *matrix, int row, const stru
 
 /** {@inheritdoc} */
 int lstm_internal_sequence_check_input(const struct lstm_cell *cell, const struct matrix *input) {
-  if (input == NULL || input->rows < 1 || input->columns != cell->input_size) {
-    return lstm_internal_refuse("A sequence needs a matrix with input_size columns, and a row for each step.");
+  if (!matrix_has_values(input) || input->columns != cell->input_size) {
+    return lstm_internal_refuse("A sequence needs a matrix with input_size columns, a row for each step, and its array of numbers.");
   }
   for (int row = 0; row < input->rows; row++) {
     const double *numbers = lstm_internal_sequence_row(input, row);
@@ -76,6 +76,9 @@ int lstm_internal_sequence_check_expected(const struct lstm_cell *cell, const st
   }
   if (expected->rows < 1 || expected->rows > most_rows) {
     return lstm_internal_refuse("A sequence needs from one expected output to as many as it has steps.");
+  }
+  if (!matrix_has_values(expected)) {
+    return lstm_internal_refuse("An expected output of a sequence has no array of numbers.");
   }
   for (int row = 0; row < expected->rows; row++) {
     const double *answer = lstm_internal_sequence_row(expected, row);

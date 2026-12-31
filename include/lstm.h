@@ -29,9 +29,10 @@
  * biases are its parameters, "params" in the names here.
  *
  * - **Refusals:** a function that refuses its arguments returns 1 or NULL, changes no weight, and
- *   draws no random number. A struct that is only set to zero is refused like a missing one. The
- *   reason is logged with `logger_log(LOGGER_ERROR, "lstm", ...)`, and the logger stays silent
- *   until a program adds a destination.
+ *   draws no random number. A struct that is only set to zero is refused like a missing one, and so
+ *   is a matrix or a vector without its array. The reason is logged with
+ *   `logger_log(LOGGER_ERROR, "lstm", ...)`, and the logger stays silent until a program adds a
+ *   destination.
  * - **The same again:** the library draws no random number of its own and reads no clock, so the
  *   same input gives the same result bit for bit.
  * - **Threads:** two threads must not use the same cell, model or pair at the same time, not even
