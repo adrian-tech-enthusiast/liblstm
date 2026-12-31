@@ -48,7 +48,7 @@ libraries come first:
 |---|---|---|
 | [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.3.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.3.0) or later | gives the memory, and lets your program replace where it comes from |
 | [liblogger](https://github.com/adrian-tech-enthusiast/liblogger#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/liblogger/releases/tag/v2.2.0) or later | takes the reason when something is refused |
-| [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath#installation) | [4.3.0](https://github.com/adrian-tech-enthusiast/libmatrixmath/releases/tag/v4.3.0) or later | has the vectors and matrices, also the ones that your program gives and gets |
+| [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath#installation) | [4.4.0](https://github.com/adrian-tech-enthusiast/libmatrixmath/releases/tag/v4.4.0) or later | has the vectors and matrices, also the ones that your program gives and gets |
 | [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [5.8.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v5.8.0) or later | builds the texts of a file |
 | [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [3.7.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v3.7.0) or later | reads and writes files |
 | [libjson](https://github.com/adrian-tech-enthusiast/libjson#installation) | [5.3.0](https://github.com/adrian-tech-enthusiast/libjson/releases/tag/v5.3.0) or later | reads and writes JSON |

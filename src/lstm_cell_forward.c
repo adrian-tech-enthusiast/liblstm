@@ -39,7 +39,7 @@
  *   0 when the step can read it; otherwise 1.
  */
 static int check_input(const struct lstm_cell *cell, const struct vector *input) {
-  if (input == NULL || input->count != cell->input_size) {
+  if (!vector_has_values(input) || input->count != cell->input_size) {
     return lstm_internal_refuse("Each step needs a vector with input_size numbers.");
   }
   if (!num_are_finite(input->items, (size_t)cell->input_size)) {

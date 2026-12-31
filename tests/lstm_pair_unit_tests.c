@@ -1001,14 +1001,18 @@ static int check_refused_arguments(struct pair_scene *scene) {
   struct matrix four_columns = {.items = zeros, .rows = 1, .columns = 4};
   struct matrix no_class = {.items = zeros, .rows = 1, .columns = CLASS_COUNT};
   struct matrix no_number = {.items = endless, .rows = 1, .columns = INPUT_SIZE};
+  struct matrix question_without_array = {.items = NULL, .rows = 1, .columns = INPUT_SIZE};
+  struct matrix answer_without_array = {.items = NULL, .rows = 1, .columns = CLASS_COUNT};
   struct matrix **input = &scene->inputs[1];
   struct matrix **answer = &scene->expected[1];
   failures += expect_refused_matrix(scene, input, NULL, "a missing question", "A sequence needs a matrix with input_size columns");
   failures += expect_refused_matrix(scene, input, &four_columns, "a question with too many columns", "A sequence needs a matrix with input_size columns");
+  failures += expect_refused_matrix(scene, input, &question_without_array, "a question without its array", "A sequence needs a matrix with input_size columns");
   failures += expect_refused_matrix(scene, input, &no_number, "an infinite question", "An input of a sequence isn't a finite number");
   failures += expect_refused_matrix(scene, answer, NULL, "a missing answer", "A sequence needs a matrix of expected outputs");
   failures += expect_refused_matrix(scene, answer, &four_columns, "an answer with too many columns", "A sequence needs a matrix of expected outputs");
   failures += expect_refused_matrix(scene, answer, &no_rows, "an answer without a step", "A sequence needs from one expected output");
+  failures += expect_refused_matrix(scene, answer, &answer_without_array, "an answer without its array", "An expected output of a sequence has no array");
   failures += expect_refused_matrix(scene, answer, &no_class, "an answer without a class", "An expected output of a sequence isn't finite");
 
   // The questions alone.
@@ -1018,6 +1022,8 @@ static int check_refused_arguments(struct pair_scene *scene) {
   failures += test_log_expect("an answer of no step", prediction == NULL, "A prediction needs a pair");
   prediction = lstm_pair_predict(scene->pair, NULL, 1);
   failures += test_log_expect("an answer without a question", prediction == NULL, "A sequence needs a matrix with input_size columns");
+  prediction = lstm_pair_predict(scene->pair, &question_without_array, 1);
+  failures += test_log_expect("an answer to a question without its array", prediction == NULL, "A sequence needs a matrix with input_size columns");
   return failures;
 }
 

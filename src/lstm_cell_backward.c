@@ -56,7 +56,7 @@
  *   0 when the cell can learn from it; otherwise 1.
  */
 static int check_output(const struct lstm_cell *cell, const struct vector *output) {
-  if (output->count != cell->output_size) {
+  if (!vector_has_values(output) || output->count != cell->output_size) {
     return lstm_internal_refuse("An expected output needs output_size numbers.");
   }
   if (!lstm_internal_output_is_allowed(cell->output_kind, output->items, cell->output_size)) {
