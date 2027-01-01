@@ -33,6 +33,11 @@ enum lstm_status lstm_internal_model_run(struct lstm_model *model, const struct 
   }
   const struct lstm_forward_pass pass = {.input = input, .first_states = first_states, .last_states = last_states, .hidden_states = NULL};
   status = lstm_cell_forward(model->cell, &pass);
+  if (status != LSTM_OK) {
+    return status;
+  }
+
+  // The output layer takes all steps at once, and then each one is shown.
   const struct dense_forward_pass output_pass = {.input = model->cell->steps.hidden_states, .output = model->raw_outputs, .row_count = input->row_count};
   lstm_internal_layer_go_forward(model->output_layer, &output_pass);
   size_t output_size = model->options.output_size;
