@@ -33,11 +33,11 @@ enum lstm_status lstm_internal_model_run(struct lstm_model *model, const struct 
   }
   const struct lstm_forward_pass pass = {.input = input, .first_states = first_states, .last_states = last_states, .hidden_states = NULL};
   status = lstm_cell_forward(model->cell, &pass);
+  const struct dense_forward_pass output_pass = {.input = model->cell->steps.hidden_states, .output = model->raw_outputs, .row_count = input->row_count};
+  lstm_internal_layer_go_forward(model->output_layer, &output_pass);
   size_t output_size = model->options.output_size;
   for (size_t step = 0; step < input->row_count && status == LSTM_OK; step++) {
-    double *raw_output = &model->raw_outputs[step * output_size];
-    const double *hidden_state = lstm_cell_view_step(model->cell, LSTM_STEP_HIDDEN_STATE, step);
-    lstm_internal_layer_sum(&model->output_layer, hidden_state, raw_output);
+    const double *raw_output = &model->raw_outputs[step * output_size];
     status = lstm_internal_output_show(model->options.output, raw_output, &model->outputs[step * output_size], output_size);
   }
   return status;
@@ -72,14 +72,19 @@ size_t lstm_internal_model_count_right(const struct lstm_model *model, const str
 /** {@inheritdoc} */
 void lstm_internal_model_go_back(const struct lstm_model *model, double share, size_t expected_count) {
   num_scale(share, model->d_outputs, model->d_outputs, expected_count * model->options.output_size);
-  const struct lstm_way_back way = {.output_layer = &model->output_layer, .d_outputs = model->d_outputs, .output_count = expected_count};
+  size_t first_step = model->cell->step_count - expected_count;
+  const double *hidden_states = lstm_internal_cell_get_part(model->cell, LSTM_STEP_HIDDEN_STATE, first_step);
+  const struct dense_backward_pass pass = {.input = hidden_states, .d_output = model->d_outputs, .d_input = model->d_hidden_states, .row_count = expected_count};
+  lstm_internal_layer_go_back(model->output_layer, &pass);
+  const struct lstm_way_back way = {.d_hidden_states = model->d_hidden_states, .read_count = expected_count};
   lstm_internal_cell_go_back(model->cell, &way);
 }
 
 /** {@inheritdoc} */
 void lstm_internal_model_clear_gradient(const struct lstm_model *model) {
   lstm_internal_cell_clear_gradient(model->cell);
-  lstm_internal_layer_clear_gradient(&model->output_layer);
+  const struct lstm_layer output_layer = lstm_internal_model_find_output(model);
+  lstm_internal_layer_clear_gradient(&output_layer);
 }
 
 /** {@inheritdoc} */

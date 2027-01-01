@@ -43,6 +43,15 @@
 #define LONG_STEPS 4
 
 /**
+ * How often an object asks for memory when its sequence gets longer: a cell once for each array of
+ * its steps, a model for its cell and its own arrays, and a pair for both halves and what the
+ * decoder reads.
+ */
+#define CELL_REQUESTS 5
+#define MODEL_REQUESTS (CELL_REQUESTS + 4)
+#define PAIR_REQUESTS (CELL_REQUESTS + MODEL_REQUESTS + 1)
+
+/**
  * Two sequences, each with its expected output. They belong to no memory that is counted.
  */
 struct sequences {
@@ -364,6 +373,156 @@ static size_t check_model_memory(const struct sequences *sequences) {
 }
 
 /**
+ * One object of each kind, of which a test uses one.
+ */
+struct objects {
+
+  /**
+   * A cell.
+   *
+   * @var struct lstm_cell *cell.
+   */
+  struct lstm_cell *cell;
+
+  /**
+   * A model of classes.
+   *
+   * @var struct lstm_model *model.
+   */
+  struct lstm_model *model;
+
+  /**
+   * A pair.
+   *
+   * @var struct lstm_pair *pair.
+   */
+  struct lstm_pair *pair;
+};
+
+/**
+ * Runs an example through one of the objects, without any memory but that for its steps.
+ *
+ * @param struct objects *objects
+ *   The objects.
+ * @param const struct lstm_example *example
+ *   The example.
+ * @param double *number_out
+ *   Receives a number that depends on every step.
+ *
+ * @return enum lstm_status
+ *   The status of the call.
+ */
+typedef enum lstm_status (*run_function)(struct objects *objects, const struct lstm_example *example, double *number_out);
+
+/**
+ * Run an example through the cell. It fits run_function.
+ *
+ * @param struct objects *objects
+ *   The objects.
+ * @param const struct lstm_example *example
+ *   The example, whose input is read.
+ * @param double *number_out
+ *   Receives a number of the last hidden state.
+ *
+ * @return enum lstm_status
+ *   The status of the call.
+ */
+static enum lstm_status run_cell(struct objects *objects, const struct lstm_example *example, double *number_out) {
+  const struct lstm_forward_pass pass = {.input = example->input};
+  enum lstm_status status = lstm_cell_forward(objects->cell, &pass);
+  if (status == LSTM_OK) {
+    *number_out = lstm_cell_view_step(objects->cell, LSTM_STEP_HIDDEN_STATE, example->input->row_count - 1)[0];
+  }
+  return status;
+}
+
+/**
+ * Measure an example with the model. It fits run_function.
+ *
+ * @param struct objects *objects
+ *   The objects.
+ * @param const struct lstm_example *example
+ *   The example.
+ * @param double *number_out
+ *   Receives the loss.
+ *
+ * @return enum lstm_status
+ *   The status of the call.
+ */
+static enum lstm_status run_model(struct objects *objects, const struct lstm_example *example, double *number_out) {
+  struct lstm_measure measure = {.loss = 0.0};
+  enum lstm_status status = lstm_model_measure(objects->model, example, 1, &measure);
+  *number_out = measure.loss;
+  return status;
+}
+
+/**
+ * Measure an example with the pair. It fits run_function.
+ *
+ * @param struct objects *objects
+ *   The objects.
+ * @param const struct lstm_example *example
+ *   The example.
+ * @param double *number_out
+ *   Receives the loss.
+ *
+ * @return enum lstm_status
+ *   The status of the call.
+ */
+static enum lstm_status run_pair(struct objects *objects, const struct lstm_example *example, double *number_out) {
+  struct lstm_measure measure = {.loss = 0.0};
+  enum lstm_status status = lstm_pair_measure(objects->pair, example, 1, &measure);
+  *number_out = measure.loss;
+  return status;
+}
+
+/**
+ * Check that an object still runs its shorter sequence, with the same result, while there is no
+ * memory at all: every request fails from the first, the second, or a later one of a longer
+ * sequence on.
+ *
+ * @param const struct sequences *sequences
+ *   The sequences.
+ * @param const char *name
+ *   What the object is called.
+ * @param run_function run
+ *   The function that uses it.
+ * @param size_t request_count
+ *   How many requests the longer sequence has.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_short_sequence(const struct sequences *sequences, const char *name, run_function run, size_t request_count) {
+  struct allocator_counter *counter = allocator_counter_of_program();
+  size_t refused_count = 0;
+  size_t same_count = 0;
+  for (size_t request = 1; request <= request_count; request++) {
+    struct objects objects = {.cell = NULL, .model = NULL, .pair = NULL};
+    double first = 0.0;
+    double longer = 0.0;
+    double again = 0.0;
+    bool is_created = (create_cell(&objects.cell) == LSTM_OK && create_model(&objects.model) == LSTM_OK && create_pair(&objects.pair) == LSTM_OK);
+    enum lstm_status first_status = run(&objects, &sequences->examples[0], &first);
+    allocator_counter_fail_from(counter, request);
+    enum lstm_status longer_status = run(&objects, &sequences->examples[1], &longer);
+    enum lstm_status again_status = run(&objects, &sequences->examples[0], &again);
+    allocator_counter_fail_none(counter);
+    bool has_both = (is_created && first_status == LSTM_OK && again_status == LSTM_OK);
+    refused_count += (longer_status == LSTM_NO_MEMORY) ? 1 : 0;
+    same_count += (has_both && first == again) ? 1 : 0;
+    lstm_cell_destroy(&objects.cell);
+    lstm_model_destroy(&objects.model);
+    lstm_pair_destroy(&objects.pair);
+  }
+  sample_begin_case("no memory at all after a short sequence", name);
+  size_t failures = unit_test_size("the longer ones that are refused", refused_count, request_count);
+  failures += unit_test_size("the shorter ones that run as before", same_count, request_count);
+  unit_test_end_case();
+  return failures;
+}
+
+/**
  * Check that a training without enough memory changes no weight of a model, that the next one
  * works, and that later ones ask for nothing.
  *
@@ -465,6 +624,9 @@ size_t run_allocation_unit_tests(void) {
   size_t failures = check_each_request(&sequences);
   failures += check_cell_memory(&sequences);
   failures += check_model_memory(&sequences);
+  failures += check_short_sequence(&sequences, "a cell", run_cell, CELL_REQUESTS);
+  failures += check_short_sequence(&sequences, "a model", run_model, MODEL_REQUESTS);
+  failures += check_short_sequence(&sequences, "a pair", run_pair, PAIR_REQUESTS);
   failures += check_model_training(&sequences);
   failures += check_pair_training(&sequences);
   return failures;

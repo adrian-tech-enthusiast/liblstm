@@ -23,6 +23,7 @@
 #define MODEL_H
 
 #include <stddef.h>
+#include <dense.h>
 #include <matrixmath.h>
 #include "../include/lstm_model.h"
 #include "cell.h"
@@ -55,12 +56,12 @@ struct lstm_model {
   /**
    * The layer that turns the hidden state of a step into its raw output.
    *
-   * @var struct lstm_layer output_layer.
+   * @var struct dense_layer *output_layer.
    */
-  struct lstm_layer output_layer;
+  struct dense_layer *output_layer;
 
   /**
-   * How many steps the next three arrays have room for.
+   * How many steps the next four arrays have room for.
    *
    * @var size_t step_capacity.
    */
@@ -86,6 +87,14 @@ struct lstm_model {
    * @var double *d_outputs.
    */
   double *d_outputs;
+
+  /**
+   * The gradient of the loss by the hidden state, a row for each step of an expected output. It is
+   * what the output layer hands back to the cell.
+   *
+   * @var double *d_hidden_states.
+   */
+  double *d_hidden_states;
 };
 
 /**
@@ -193,5 +202,16 @@ void lstm_internal_model_go_back(const struct lstm_model *model, double share, s
  *   The model, whose gradient is written.
  */
 void lstm_internal_model_clear_gradient(const struct lstm_model *model);
+
+/**
+ * Find the output layer of a model.
+ *
+ * @param const struct lstm_model *model
+ *   The model.
+ *
+ * @return struct lstm_layer
+ *   The layer.
+ */
+struct lstm_layer lstm_internal_model_find_output(const struct lstm_model *model);
 
 #endif // MODEL_H

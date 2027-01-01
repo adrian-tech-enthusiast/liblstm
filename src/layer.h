@@ -15,23 +15,19 @@
 
 /**
  * @file layer.h
- * @brief A layer: weights and a bias, each with its gradient. A gate of a cell has one, and so has
- *   the output of a model.
+ * @brief The dense layers of libdense, as a cell and a model use them, and the single layers that
+ *   stand in them.
  */
 
 #ifndef LAYER_H
 #define LAYER_H
 
+#include <stdbool.h>
 #include <stddef.h>
-#include <allocator_arrays.h>
+#include <dense.h>
 #include <parameter.h>
 #include <prng.h>
 #include "../include/lstm_status_codes.h"
-
-/**
- * How many arrays a layer has.
- */
-#define LSTM_LAYER_ARRAYS 4
 
 /**
  * How many blocks of parameters a layer has: its weights and its bias.
@@ -39,7 +35,8 @@
 #define LSTM_LAYER_BLOCKS 2
 
 /**
- * A layer. It gives output_size sums of what it reads: W * x + b.
+ * A layer, W * x + b, that stands in some of the outputs of a dense layer, or in all of them. The
+ * numbers belong to the dense layer.
  */
 struct lstm_layer {
 
@@ -87,20 +84,79 @@ struct lstm_layer {
 };
 
 /**
- * List the arrays of a layer, for the call that makes them and for the one that frees them.
+ * Create a dense layer whose weights and biases are 0.
  *
- * @param struct lstm_layer *layer
- *   The layer, whose two sizes are set.
- * @param struct allocator_array *arrays_out
- *   Receives LSTM_LAYER_ARRAYS arrays.
+ * @param size_t input_size
+ *   How many numbers it reads.
+ * @param size_t output_size
+ *   How many numbers it gives.
+ * @param struct dense_layer **layer_out
+ *   Receives the layer, or NULL after a refusal.
+ *
+ * @return enum lstm_status
+ *   LSTM_OK, LSTM_TOO_LARGE, or LSTM_NO_MEMORY.
  */
-void lstm_internal_layer_list_arrays(struct lstm_layer *layer, struct allocator_array *arrays_out);
+enum lstm_status lstm_internal_layer_create(size_t input_size, size_t output_size, struct dense_layer **layer_out);
 
 /**
- * Draw the first weights, as lstm_model_create() says it.
+ * Find the layer that stands in some of the outputs of a dense layer.
+ *
+ * @param struct dense_layer *dense
+ *   The dense layer.
+ * @param size_t first_output
+ *   The first of the outputs.
+ * @param size_t output_size
+ *   How many there are.
+ *
+ * @return struct lstm_layer
+ *   The way to its parameters.
+ */
+struct lstm_layer lstm_internal_layer_find(struct dense_layer *dense, size_t first_output, size_t output_size);
+
+/**
+ * Send rows forward through a dense layer.
+ *
+ * @param const struct dense_layer *dense
+ *   The dense layer.
+ * @param const struct dense_forward_pass *pass
+ *   The rows. Their arrays belong to a cell or a model, so they are there, and lie apart.
+ */
+void lstm_internal_layer_go_forward(const struct dense_layer *dense, const struct dense_forward_pass *pass);
+
+/**
+ * Send the gradient of rows back through a dense layer, and add to the gradient that it has.
+ *
+ * @param struct dense_layer *dense
+ *   The dense layer.
+ * @param const struct dense_backward_pass *pass
+ *   The rows. Their arrays belong to a cell or a model, so they are there, and lie apart.
+ */
+void lstm_internal_layer_go_back(struct dense_layer *dense, const struct dense_backward_pass *pass);
+
+/**
+ * Tell whether the gradient of a layer is finite.
  *
  * @param const struct lstm_layer *layer
- *   The layer, whose weights are written.
+ *   The layer.
+ *
+ * @return bool
+ *   True when every number of it is.
+ */
+bool lstm_internal_layer_has_finite_gradient(const struct lstm_layer *layer);
+
+/**
+ * Set the gradient of a layer to 0.
+ *
+ * @param const struct lstm_layer *layer
+ *   The layer, whose gradient is written.
+ */
+void lstm_internal_layer_clear_gradient(const struct lstm_layer *layer);
+
+/**
+ * Draw the first weights of a layer. The bias stays as it is.
+ *
+ * @param const struct lstm_layer *layer
+ *   The layer.
  * @param prng_uniform_function uniform
  *   The generator of the program.
  * @param void *context
@@ -112,65 +168,17 @@ void lstm_internal_layer_list_arrays(struct lstm_layer *layer, struct allocator_
 enum lstm_status lstm_internal_layer_draw(const struct lstm_layer *layer, prng_uniform_function uniform, void *context);
 
 /**
- * Calculate the sums of a layer: W * x + b.
- *
- * @param const struct lstm_layer *layer
- *   The layer.
- * @param const double *input
- *   What it reads, x.
- * @param double *sums_out
- *   Receives output_size sums.
- */
-void lstm_internal_layer_sum(const struct lstm_layer *layer, const double *input, double *sums_out);
-
-/**
- * Set the gradient of a layer to 0.
- *
- * @param const struct lstm_layer *layer
- *   The layer, whose gradient is written.
- */
-void lstm_internal_layer_clear_gradient(const struct lstm_layer *layer);
-
-/**
- * Add d * x' to the gradient by the weights, and d to the one by the bias.
- *
- * @param const struct lstm_layer *layer
- *   The layer, whose gradient grows.
- * @param const double *d_sums
- *   The gradient by the sums, d.
- * @param const double *input
- *   What the layer read, x.
- */
-void lstm_internal_layer_add_gradient(const struct lstm_layer *layer, const double *d_sums, const double *input);
-
-/**
- * Add W' * d to the gradient by some of the numbers that the layer read.
- *
- * @param const struct lstm_layer *layer
- *   The layer.
- * @param const double *d_sums
- *   The gradient by the sums, d.
- * @param size_t first
- *   The first of these numbers.
- * @param double *d_input
- *   The gradient by them, which grows.
- * @param size_t count
- *   How many of them there are.
- */
-void lstm_internal_layer_add_input_gradient(const struct lstm_layer *layer, const double *d_sums, size_t first, double *d_input, size_t count);
-
-/**
- * List the weights and the bias of a layer with their gradient, as "weight" and "bias".
+ * List the weights of a layer and its bias, each with its gradient.
  *
  * @param struct lstm_layer *layer
  *   The layer.
  * @param struct parameter_block *blocks_out
- *   Receives the blocks, or NULL to count them.
+ *   Receives the blocks, or NULL.
  * @param size_t room
- *   How many blocks fit there.
+ *   How many blocks there is room for.
  *
  * @return size_t
- *   How many blocks there are, or 0 when they don't fit.
+ *   LSTM_LAYER_BLOCKS, or 0 for too little room.
  */
 size_t lstm_internal_layer_list_parameters(struct lstm_layer *layer, struct parameter_block *blocks_out, size_t room);
 

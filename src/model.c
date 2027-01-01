@@ -30,7 +30,7 @@
 /**
  * How many arrays a model has for its steps.
  */
-#define STEP_ARRAYS 3
+#define STEP_ARRAYS 4
 
 /**
  * Tell whether a model can have some options. The cell looks at its two sizes itself.
@@ -63,6 +63,7 @@ static void list_step_arrays(struct lstm_model *model, struct allocator_array *a
   arrays_out[0] = (struct allocator_array){.doubles = &model->raw_outputs, .count = value_count};
   arrays_out[1] = (struct allocator_array){.doubles = &model->outputs, .count = value_count};
   arrays_out[2] = (struct allocator_array){.doubles = &model->d_outputs, .count = value_count};
+  arrays_out[3] = (struct allocator_array){.doubles = &model->d_hidden_states, .count = allocator_size_multiply(model->step_capacity, model->options.states_size)};
 }
 
 /**
@@ -80,15 +81,7 @@ static enum lstm_status create_parts(struct lstm_model *model) {
   if (status != LSTM_OK) {
     return status;
   }
-  struct allocator_array arrays[LSTM_LAYER_ARRAYS];
-  model->output_layer.input_size = model->options.states_size;
-  model->output_layer.output_size = model->options.output_size;
-  lstm_internal_layer_list_arrays(&model->output_layer, arrays);
-  enum allocator_status array_status = allocator_create_arrays(arrays, LSTM_LAYER_ARRAYS);
-  if (array_status == ALLOCATOR_TOO_LARGE) {
-    return LSTM_TOO_LARGE;
-  }
-  return (array_status == ALLOCATOR_OK) ? LSTM_OK : LSTM_NO_MEMORY;
+  return lstm_internal_layer_create(model->options.states_size, model->options.output_size, &model->output_layer);
 }
 
 /** {@inheritdoc} */
@@ -114,7 +107,8 @@ enum lstm_status lstm_internal_model_create_zeros(const struct lstm_model_option
 /** {@inheritdoc} */
 enum lstm_status lstm_internal_model_draw(const struct lstm_model *model, prng_uniform_function uniform, void *context) {
   enum lstm_status status = lstm_internal_cell_draw(model->cell, uniform, context);
-  return (status == LSTM_OK) ? lstm_internal_layer_draw(&model->output_layer, uniform, context) : status;
+  const struct lstm_layer output_layer = lstm_internal_model_find_output(model);
+  return (status == LSTM_OK) ? lstm_internal_layer_draw(&output_layer, uniform, context) : status;
 }
 
 /** {@inheritdoc} */
@@ -155,9 +149,7 @@ void lstm_model_destroy(struct lstm_model **model) {
     return;
   }
   free_steps(*model);
-  struct allocator_array arrays[LSTM_LAYER_ARRAYS];
-  lstm_internal_layer_list_arrays(&(*model)->output_layer, arrays);
-  allocator_free_arrays(arrays, LSTM_LAYER_ARRAYS);
+  dense_layer_destroy(&(*model)->output_layer);
   lstm_cell_destroy(&(*model)->cell);
   allocator_free(*model);
   *model = NULL;
@@ -198,6 +190,11 @@ enum lstm_status lstm_internal_model_reserve(struct lstm_model *model, size_t st
   return LSTM_OK;
 }
 
+/** {@inheritdoc} */
+struct lstm_layer lstm_internal_model_find_output(const struct lstm_model *model) {
+  return lstm_internal_layer_find(model->output_layer, 0, model->options.output_size);
+}
+
 /**
  * Add the parameters of a model to a list.
  *
@@ -212,7 +209,7 @@ static void collect_parameters(struct parameter_collector *collector, void *cont
   cell.count = lstm_cell_list_parameters(model->cell, cell.blocks, cell.room);
   parameter_end_part(collector, &cell);
   struct parameter_part output = parameter_begin_part(collector, "output");
-  output.count = lstm_internal_layer_list_parameters(&model->output_layer, output.blocks, output.room);
+  output.count = dense_layer_list_parameters(model->output_layer, output.blocks, output.room);
   parameter_end_part(collector, &output);
 }
 

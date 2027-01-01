@@ -4,17 +4,21 @@ What a program has to change for each new major version of liblstm, with the new
 
 ## From version 2 to version 3
 
-A model of version 3 gives the same numbers as one of version 2, bit for bit: its first weights, its
-losses, its outputs, and its weights after a training. It opens every file of version 2. What
-changes is how your program calls it, and the compiler finds each of these places. It doesn't find
-the ones in the next section.
+Version 3 opens every file of version 2, and the same seed gives a model the same first weights. Its
+outputs, its losses and its training have other last digits. What changes most is how your program
+calls it, and the compiler finds each of these places. It doesn't find the ones in the next section.
 
-Version 3 needs libmatrixmath 5, libprng 4 and libparameter 1, and no liblogger any more. What
-changes in a program with matrices is in
+Version 3 needs libmatrixmath 5, libprng 4, libparameter 1 and libdense 5.1, and no liblogger any
+more. What changes in a program with matrices is in
 [the UPGRADING.md of libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath/blob/main/UPGRADING.md).
 
 ### Look at these yourself
 
+- **The last digits of a result.** The layers come from libdense now. It begins a sum with the bias,
+  and version 2 added the bias at the end. So a model that version 2 has saved gives outputs that
+  differ by less than 1e-15. A training adds such differences up: after a few steps, the losses
+  differed by 5e-13 at most. After hundreds of steps, the same seed can give a model with other
+  weights, which is as good on average. When you compare saved numbers bit for bit, write them again.
 - **A comparison with 1.** A function that refused a call gave 1 for every reason. Now it says which
   one it was, so `status == 1` finds only some of the refusals. A comparison with 0 is still right,
   because `LSTM_OK` is 0.
@@ -24,8 +28,7 @@ changes in a program with matrices is in
   trains. `lstm_model_train()` refuses it.
 - **The same seed gives another encoder-decoder.** The encoder had an output that no answer has ever
   read, and its weights were drawn too. They are gone, so the decoder gets other numbers of the
-  generator. A file of version 2 gives the same answers as before, and its training goes on with the
-  same numbers.
+  generator. A file of version 2 gives the same answers as before, but for their last digits.
 - **The accuracy of a model of numbers** counted a number as right within 0.001. Nobody but your
   program knows which distance is near enough, so `right_share` is NaN there.
 - **Nothing is logged.** Version 2 wrote the reason of a refusal through liblogger. Now the status

@@ -64,7 +64,8 @@ enum lstm_status lstm_pair_save(const struct lstm_pair *pair, const char *path, 
   lstm_internal_file_add_cell(encoder, pair->encoder);
   struct json *decoder = json_add_object(object, "decoder");
   lstm_internal_file_add_cell(decoder, pair->decoder->cell);
-  lstm_internal_file_add_output(decoder, &pair->decoder->output_layer);
+  const struct lstm_layer output_layer = lstm_internal_model_find_output(pair->decoder);
+  lstm_internal_file_add_output(decoder, &output_layer);
   return lstm_internal_file_save(object, path, error);
 }
 
@@ -181,7 +182,8 @@ static enum lstm_status read_weights(const struct lstm_file_part *encoder, const
     status = lstm_internal_file_read_cell(decoder, (*pair_out)->decoder->cell);
   }
   if (status == LSTM_OK) {
-    status = lstm_internal_file_read_output(decoder, &(*pair_out)->decoder->output_layer);
+    const struct lstm_layer output_layer = lstm_internal_model_find_output((*pair_out)->decoder);
+    status = lstm_internal_file_read_output(decoder, &output_layer);
   }
   if (status != LSTM_OK) {
     lstm_pair_destroy(pair_out);

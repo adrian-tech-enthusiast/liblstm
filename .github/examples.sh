@@ -43,7 +43,7 @@ mkdir -p "$output_path" || exit 1;
   -I"$PROJECT_PATH/include" -I"$pins_path/include" \
   -o "$output_path/add_text" "$PROJECT_PATH/examples/add_text.c" \
   -L"$PROJECT_PATH/bin" -L"$pins_path/lib" \
-  -llstm -lparameter -lmatrixmath_serializer -ljson -lfile -lstr -lmatrixmath -lprng -lallocator -lm;
+  -llstm -ldense -lparameter -lmatrixmath_serializer -ljson -lfile -lstr -lmatrixmath -lprng -lallocator -lm;
 if [ $? -ne 0 ]; then
   echo "Error: examples/add_text.c did not compile." >&2;
   exit 1;

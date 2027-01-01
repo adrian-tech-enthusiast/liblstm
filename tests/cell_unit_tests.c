@@ -843,6 +843,50 @@ static size_t check_infinite_forget_gate(void) {
 }
 
 /**
+ * Check a gradient of which only the last weights aren't finite: those of the output gate.
+ *
+ * All parameters are 0, so each gate is open by half, and the cell state is 60 / 2. Its tanh() is 1
+ * and can't change, so nothing goes back to the other three layers. The gradient of the output gate
+ * is 1e10 / 4, and that of its first weight is this times the input.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_infinite_last_weight(void) {
+  static const double inputs[] = {1.0, 1e300};
+  static const enum lstm_status expected[] = {LSTM_OK, LSTM_RESULT_NOT_FINITE};
+  static const char *const names[] = {"the gradient of the output gate: 2.5e9 * 1", "the gradient of the output gate: 2.5e9 * 1e300"};
+  const struct lstm_cell_shape shape = {.input_size = 1, .states_size = 1};
+  struct lstm_cell *cell = sample_create_cell(&shape, 47);
+  struct parameter_block blocks[8];
+  size_t block_count = lstm_cell_list_parameters(cell, blocks, 8);
+  for (size_t i = 0; i < block_count; i++) {
+    num_clear(blocks[i].values, blocks[i].count);
+  }
+  double first_numbers[] = {0.0, 60.0};
+  struct vector first[] = {{.items = &first_numbers[0], .count = 1}, {.items = &first_numbers[1], .count = 1}};
+  const struct lstm_states first_states = {.hidden_state = &first[0], .cell_state = &first[1]};
+  double d_number = 1e10;
+  const struct matrix d_hidden_states = {.items = &d_number, .row_count = 1, .column_count = 1};
+  const struct lstm_backward_pass backward_pass = {.d_hidden_states = &d_hidden_states};
+  size_t failures = 0;
+  for (size_t i = 0; i < 2; i++) {
+    double number = inputs[i];
+    const struct matrix input = {.items = &number, .row_count = 1, .column_count = 1};
+    const struct lstm_forward_pass forward_pass = {.input = &input, .first_states = &first_states};
+    enum lstm_status forward_status = lstm_cell_forward(cell, &forward_pass);
+    enum lstm_status backward_status = lstm_cell_backward(cell, &backward_pass);
+    unit_test_begin_case(names[i]);
+    failures += sample_check_status("the sequence", forward_status, LSTM_OK);
+    failures += sample_check_status("the way back", backward_status, expected[i]);
+    failures += unit_test_value("the bias", blocks[7].gradient[0], 2.5e9);
+    unit_test_end_case();
+  }
+  lstm_cell_destroy(&cell);
+  return failures;
+}
+
+/**
  * Check what a cell says when its states aren't finite: two weights that are infinite beside the
  * inputs, one with each sign, have no sum.
  *
@@ -972,6 +1016,7 @@ size_t run_cell_unit_tests(void) {
   failures += check_wrong_backward_passes();
   failures += check_infinite_gradients();
   failures += check_infinite_forget_gate();
+  failures += check_infinite_last_weight();
   failures += check_infinite_results();
   return failures;
 }

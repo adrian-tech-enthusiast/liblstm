@@ -101,10 +101,10 @@ static void take_sequence(struct lstm_cell *cell, const struct lstm_forward_pass
 }
 
 /**
- * Calculate one layer of a step: the activation of its sums.
+ * Calculate the values of one layer of a step: the activation of its sums.
  *
  * @param const struct lstm_cell *cell
- *   The cell.
+ *   The cell, with the sums of the step in the place of the values.
  * @param enum lstm_step_part gate
  *   Which layer.
  * @param size_t step
@@ -112,10 +112,8 @@ static void take_sequence(struct lstm_cell *cell, const struct lstm_forward_pass
  * @param activation_function activation
  *   The sigmoid for a gate, and the hyperbolic tangent for the candidate.
  */
-static void run_gate(const struct lstm_cell *cell, enum lstm_step_part gate, size_t step, activation_function activation) {
-  const double *read = get_read(cell, step);
+static void activate(const struct lstm_cell *cell, enum lstm_step_part gate, size_t step, activation_function activation) {
   double *values = lstm_internal_cell_get_part(cell, gate, step);
-  lstm_internal_layer_sum(&cell->gates[gate], read, values);
   for (size_t i = 0; i < cell->shape.states_size; i++) {
     values[i] = activation(values[i]);
   }
@@ -154,15 +152,20 @@ static void calculate_states(const struct lstm_cell *cell, size_t step) {
  *   The step.
  */
 static void run_step(const struct lstm_cell *cell, size_t step) {
+  double *read = get_read(cell, step);
   if (step > 0) {
-    double *read = get_read(cell, step);
     const double *hidden_state = lstm_internal_cell_get_part(cell, LSTM_STEP_HIDDEN_STATE, step - 1);
     num_copy(hidden_state, &read[cell->shape.input_size], cell->shape.states_size);
   }
-  run_gate(cell, LSTM_STEP_FORGET_GATE, step, activation_sigmoid);
-  run_gate(cell, LSTM_STEP_INPUT_GATE, step, activation_sigmoid);
-  run_gate(cell, LSTM_STEP_CANDIDATE, step, activation_tanh);
-  run_gate(cell, LSTM_STEP_OUTPUT_GATE, step, activation_sigmoid);
+
+  // The sums of all four layers stand side by side, from those of the forget gate on.
+  double *sums = lstm_internal_cell_get_part(cell, LSTM_STEP_FORGET_GATE, step);
+  const struct dense_forward_pass pass = {.input = read, .output = sums, .row_count = 1};
+  lstm_internal_layer_go_forward(cell->gates, &pass);
+  activate(cell, LSTM_STEP_FORGET_GATE, step, activation_sigmoid);
+  activate(cell, LSTM_STEP_INPUT_GATE, step, activation_sigmoid);
+  activate(cell, LSTM_STEP_CANDIDATE, step, activation_tanh);
+  activate(cell, LSTM_STEP_OUTPUT_GATE, step, activation_sigmoid);
   calculate_states(cell, step);
 }
 
@@ -184,7 +187,7 @@ static void give_results(const struct lstm_cell *cell, const struct lstm_forward
     num_copy(cell_state, pass->last_states->cell_state->items, states_size);
   }
   if (pass->hidden_states != NULL) {
-    num_copy(cell->steps.parts[LSTM_STEP_HIDDEN_STATE], pass->hidden_states->items, pass->input->row_count * states_size);
+    num_copy(cell->steps.hidden_states, pass->hidden_states->items, pass->input->row_count * states_size);
   }
 }
 
@@ -208,7 +211,7 @@ static enum lstm_status run_sequence(struct lstm_cell *cell, const struct lstm_f
     run_step(cell, step);
   }
   size_t value_count = step_count * cell->shape.states_size;
-  return num_are_finite(cell->steps.parts[LSTM_STEP_HIDDEN_STATE], value_count) ? LSTM_OK : LSTM_RESULT_NOT_FINITE;
+  return num_are_finite(cell->steps.hidden_states, value_count) ? LSTM_OK : LSTM_RESULT_NOT_FINITE;
 }
 
 /** {@inheritdoc} */

@@ -15,39 +15,59 @@
 
 /**
  * @file layer.c
- * @brief A layer, W * x + b: its first weights, its sums, and the two gradients that go back
- *   through it.
+ * @brief The dense layers of libdense, as a cell and a model use them, and the single layers that
+ *   stand in them.
  */
 
 #include <math.h>
 #include <stdbool.h>
-#include <allocator_size.h>
 #include <num.h>
 #include "layer.h"
 
-/** {@inheritdoc} */
-void lstm_internal_layer_list_arrays(struct lstm_layer *layer, struct allocator_array *arrays_out) {
-  size_t weight_count = allocator_size_multiply(layer->output_size, layer->input_size);
-  arrays_out[0] = (struct allocator_array){.doubles = &layer->weights, .count = weight_count};
-  arrays_out[1] = (struct allocator_array){.doubles = &layer->bias, .count = layer->output_size};
-  arrays_out[2] = (struct allocator_array){.doubles = &layer->d_weights, .count = weight_count};
-  arrays_out[3] = (struct allocator_array){.doubles = &layer->d_bias, .count = layer->output_size};
-}
+/**
+ * The places of the weights and of the bias in the list of a dense layer.
+ */
+#define WEIGHT_BLOCK 0
+#define BIAS_BLOCK 1
 
 /** {@inheritdoc} */
-enum lstm_status lstm_internal_layer_draw(const struct lstm_layer *layer, prng_uniform_function uniform, void *context) {
-  double neighbor_count = (double)layer->input_size + (double)layer->output_size;
-  double limit = sqrt(6.0 / neighbor_count);
-  enum prng_status status = prng_fill_between(uniform, context, -limit, limit, layer->weights, layer->output_size * layer->input_size);
-  return (status == PRNG_OK) ? LSTM_OK : LSTM_CALLBACK_FAILED;
-}
-
-/** {@inheritdoc} */
-void lstm_internal_layer_sum(const struct lstm_layer *layer, const double *input, double *sums_out) {
-  for (size_t row = 0; row < layer->output_size; row++) {
-    const double *weights = &layer->weights[row * layer->input_size];
-    sums_out[row] = num_sum_products(0.0, weights, input, layer->input_size) + layer->bias[row];
+enum lstm_status lstm_internal_layer_create(size_t input_size, size_t output_size, struct dense_layer **layer_out) {
+  const struct dense_shape shape = {.in_features = input_size, .out_features = output_size};
+  enum dense_status status = dense_layer_create(&shape, layer_out);
+  if (status == DENSE_TOO_LARGE) {
+    return LSTM_TOO_LARGE;
   }
+  return (status == DENSE_OK) ? LSTM_OK : LSTM_NO_MEMORY;
+}
+
+/** {@inheritdoc} */
+struct lstm_layer lstm_internal_layer_find(struct dense_layer *dense, size_t first_output, size_t output_size) {
+  struct parameter_block blocks[LSTM_LAYER_BLOCKS];
+  size_t input_size = dense_layer_shape(dense).in_features;
+  (void)dense_layer_list_parameters(dense, blocks, LSTM_LAYER_BLOCKS); // There is a layer, and room for both blocks.
+  return (struct lstm_layer){
+    .input_size = input_size,
+    .output_size = output_size,
+    .weights = &blocks[WEIGHT_BLOCK].values[first_output * input_size],
+    .bias = &blocks[BIAS_BLOCK].values[first_output],
+    .d_weights = &blocks[WEIGHT_BLOCK].gradient[first_output * input_size],
+    .d_bias = &blocks[BIAS_BLOCK].gradient[first_output],
+  };
+}
+
+/** {@inheritdoc} */
+void lstm_internal_layer_go_forward(const struct dense_layer *dense, const struct dense_forward_pass *pass) {
+  (void)dense_layer_forward(dense, pass); // It refuses only what no cell and no model hands over: a missing array, shared memory, and more rows than an array can have.
+}
+
+/** {@inheritdoc} */
+void lstm_internal_layer_go_back(struct dense_layer *dense, const struct dense_backward_pass *pass) {
+  (void)dense_layer_add_backward(dense, pass); // It refuses what dense_layer_forward() does, and no more.
+}
+
+/** {@inheritdoc} */
+bool lstm_internal_layer_has_finite_gradient(const struct lstm_layer *layer) {
+  return num_are_finite(layer->d_weights, layer->output_size * layer->input_size) && num_are_finite(layer->d_bias, layer->output_size);
 }
 
 /** {@inheritdoc} */
@@ -57,17 +77,11 @@ void lstm_internal_layer_clear_gradient(const struct lstm_layer *layer) {
 }
 
 /** {@inheritdoc} */
-void lstm_internal_layer_add_gradient(const struct lstm_layer *layer, const double *d_sums, const double *input) {
-  for (size_t row = 0; row < layer->output_size; row++) {
-    num_add_multiple(d_sums[row], input, &layer->d_weights[row * layer->input_size], layer->input_size);
-    layer->d_bias[row] += d_sums[row];
-  }
-}
-
-/** {@inheritdoc} */
-void lstm_internal_layer_add_input_gradient(const struct lstm_layer *layer, const double *d_sums, size_t first, double *d_input, size_t count) {
-  const struct num_multiples rows = {.factors = d_sums, .factor_step = 1, .rows = &layer->weights[first], .row_step = layer->input_size, .row_count = layer->output_size};
-  num_add_multiples(&rows, d_input, count);
+enum lstm_status lstm_internal_layer_draw(const struct lstm_layer *layer, prng_uniform_function uniform, void *context) {
+  double neighbor_count = (double)layer->input_size + (double)layer->output_size;
+  double limit = sqrt(6.0 / neighbor_count);
+  enum prng_status status = prng_fill_between(uniform, context, -limit, limit, layer->weights, layer->output_size * layer->input_size);
+  return (status == PRNG_OK) ? LSTM_OK : LSTM_CALLBACK_FAILED;
 }
 
 /**
