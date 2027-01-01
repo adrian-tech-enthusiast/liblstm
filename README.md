@@ -71,8 +71,9 @@ that uses liblstm doesn't need them:
 | [libactivation](https://github.com/adrian-tech-enthusiast/libactivation#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libactivation/releases/tag/v4.0.0) or later | has the sigmoid, the `tanh()` and the softmax |
 | [libloss](https://github.com/adrian-tech-enthusiast/libloss#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/libloss/releases/tag/v3.0.0) or later | has the loss of each kind of output, and its derivative |
 
-Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
-`.github/build.sh` fetches it.
+Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
+[libgradientcheck](https://github.com/adrian-tech-enthusiast/libgradientcheck), and
+`.github/build.sh` fetches them.
 
 ## Installation
 

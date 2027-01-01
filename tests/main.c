@@ -24,6 +24,7 @@
 #include "cell_unit_tests.h"
 #include "classes_unit_tests.h"
 #include "first_weights_unit_tests.h"
+#include "gradient_unit_tests.h"
 #include "learning_unit_tests.h"
 #include "model_file_unit_tests.h"
 #include "model_unit_tests.h"
@@ -43,6 +44,7 @@ int main(void) {
   static const struct unit_test_group groups[] = {
     {"the first weights", run_first_weights_unit_tests, NULL},
     {"a cell", run_cell_unit_tests, NULL},
+    {"the gradients", run_gradient_unit_tests, NULL},
     {"the output and the loss", run_output_unit_tests, NULL},
     {"a model", run_model_unit_tests, NULL},
     {"learning", run_learning_unit_tests, NULL},
