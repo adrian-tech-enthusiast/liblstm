@@ -16,7 +16,7 @@ keeps a memory of it, and learns from its mistakes.
   what to remember. One update is one step of gradient descent with as many sequences as you like,
   and a limit for the length of its gradient. The learning rate can change between two updates.
 - **Any other optimizer:** the library also gives the gradient alone, and a list of all weights and
-  biases, so another library can train a model.
+  biases. So libtraining can train a model with AdamW, and keep the weights of its best epoch.
 - **Three kinds of output:** numbers with the mean squared error, yes or no with the binary
   cross-entropy, and classes with the cross-entropy.
 - **A measure** for sequences that the training never sees: the loss, and the share of right
@@ -73,8 +73,11 @@ that uses liblstm doesn't need them:
 | [libloss](https://github.com/adrian-tech-enthusiast/libloss#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/libloss/releases/tag/v3.0.0) or later | has the loss of each kind of output, and its derivative |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
-[libgradientcheck](https://github.com/adrian-tech-enthusiast/libgradientcheck), and
-`.github/build.sh` fetches them.
+[libgradientcheck](https://github.com/adrian-tech-enthusiast/libgradientcheck). One example needs
+[libtraining](https://github.com/adrian-tech-enthusiast/libtraining),
+[libadamw](https://github.com/adrian-tech-enthusiast/libadamw) and
+[libdataset](https://github.com/adrian-tech-enthusiast/libdataset). `.github/build.sh` fetches all
+five.
 
 ## Installation
 
@@ -277,6 +280,53 @@ update 500: loss 0.0026
 The seed is fixed, so it prints the same every time. On another machine the last digits of the loss
 can differ. It takes 0.2 seconds on one core of an AMD Ryzen AI Max+ 395.
 
+### The whole way, from texts to a prediction
+
+[`examples/read_numbers.c`](examples/read_numbers.c) trains a model that reads a number in words,
+and writes its digits. With the seed 1, it prints:
+
+```text
+epoch  1: loss 1.8056,  39.5 % of the digits are right
+epoch 10: loss 0.1221,  96.5 % of the digits are right
+epoch 20: loss 0.0212,  99.7 % of the digits are right
+epoch 30: loss 0.0130,  99.8 % of the digits are right
+epoch 40: loss 0.0079,  99.8 % of the digits are right
+epoch 50: loss 0.0075,  99.7 % of the digits are right
+epoch 60: loss 0.0068,  99.7 % of the digits are right
+The model keeps the weights of epoch 57, with the loss 0.0068.
+    one hundred sixty-three... 163
+   eight hundred forty-four... 844
+  five hundred twenty-eight... 528
+              eight hundred... 800
+  seven hundred ninety-five... 795
+197 of 200 numbers that it has never seen are right.
+```
+
+It learns from 600 of the numbers from 0 to 999. Another 200 say after each epoch how good the model
+is, and the last 200 are the test. The model reads one character after the other, and gives a digit
+at each of the three dots. So it has to remember the whole number until then.
+
+Three libraries do the work around the model:
+
+```c
+// libdataset turns a text into a matrix, with a row for each character.
+enum dataset_status text_status = dataset_encode_text("forty-two...", LETTERS, &words);
+
+// libtraining asks for the gradient of each example, and for the loss after each epoch. It steps
+// with AdamW of libadamw, and ends with the weights of the best epoch.
+enum training_status training_status = training_create(blocks, block_count, &settings, &examples, &training);
+training_status = training_run(training, NULL);
+
+// The output of the model becomes a text again. Its last three characters are the digits.
+enum lstm_status status = lstm_model_predict(model, words, &output);
+text_status = dataset_decode_text(output, DIGITS, &answer);
+```
+
+- **Each of the seeds 1 to 48 gets from 194 to 200 right,** and 198 in the middle.
+- **The best epoch matters.** The loss of a training can jump shortly before the end. With the
+  weights of the last epoch, one of these 48 models gets only 108 right.
+- **A run takes about 10 seconds** on one core of the same processor.
+
 ### A question and an answer of another length
 
 A model gives its output while it reads. For `12+30` and the answer ` 42` that is too early: it has
@@ -358,6 +408,10 @@ Each block has the values, their gradient, a name such as `cell, forget gate, we
 weight decay may make them smaller. It is the list of
 [libparameter](https://github.com/adrian-tech-enthusiast/libparameter), which other optimizers read
 too. A pair has `lstm_pair_list_parameters()` and `lstm_pair_compute_gradient()`.
+
+[libtraining](https://github.com/adrian-tech-enthusiast/libtraining) has the whole loop: the order
+of the examples, the steps of AdamW, when to stop, and the weights of the best epoch.
+[`examples/read_numbers.c`](examples/read_numbers.c) uses it.
 
 ### Your own layers
 
