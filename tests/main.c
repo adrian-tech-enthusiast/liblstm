@@ -15,55 +15,46 @@
 
 /**
  * @file main.c
- * @brief The program of the tests: runs every group, counts its memory, and gives it a folder of
- *   its own.
+ * @brief The entry point of the unit tests: it runs every group and fails when a test fails.
  */
 
-#include <stdlib.h>
-#include <allocator_counter.h>
+#include <allocator_counter_groups.h>
 #include <test.h>
 #include "allocation_unit_tests.h"
-#include "lstm_cell_unit_tests.h"
-#include "lstm_gradient_unit_tests.h"
-#include "lstm_learning_unit_tests.h"
-#include "lstm_model_file_unit_tests.h"
-#include "lstm_model_unit_tests.h"
-#include "lstm_output_unit_tests.h"
-#include "lstm_pair_file_unit_tests.h"
-#include "lstm_pair_unit_tests.h"
+#include "cell_unit_tests.h"
+#include "classes_unit_tests.h"
+#include "first_weights_unit_tests.h"
+#include "gradient_unit_tests.h"
+#include "learning_unit_tests.h"
+#include "model_file_unit_tests.h"
+#include "model_unit_tests.h"
+#include "output_unit_tests.h"
+#include "pair_file_unit_tests.h"
+#include "pair_unit_tests.h"
+#include "status_unit_tests.h"
+#include "text_unit_tests.h"
 
 /**
- * Run every group of tests.
+ * Run every group. A group that leaves a block of memory or an open file fails.
  *
  * @return int
- *   EXIT_SUCCESS when all of them passed, and no file was left; otherwise EXIT_FAILURE.
+ *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
  */
 int main(void) {
-  struct allocator_counter *counter = allocator_counter_of_program();
-  if (allocator_counter_install(counter) != 0) {
-    (void)unit_test_report("the counter", 0, "it stands before malloc()"); // The program ends with a failure anyway.
-    return EXIT_FAILURE;
-  }
-
-  // The folder is new in each run, so that two runs at the same time don't write the same files.
-  if (unit_test_enter_folder("build") != 0) {
-    return EXIT_FAILURE;
-  }
-  const struct unit_test_group groups[] = {
-    {"the cell", run_lstm_cell_unit_tests},
-    {"the kinds of output", run_lstm_output_unit_tests},
-    {"the gradients", run_lstm_gradient_unit_tests},
-    {"the model", run_lstm_model_unit_tests},
-    {"the file of a model", run_lstm_model_file_unit_tests},
-    {"the encoder-decoder", run_lstm_pair_unit_tests},
-    {"the file of an encoder-decoder", run_lstm_pair_file_unit_tests},
-    {"missing memory", run_allocation_unit_tests},
-    {"learning", run_lstm_learning_unit_tests},
+  static const struct unit_test_group groups[] = {
+    {"the first weights", run_first_weights_unit_tests, NULL},
+    {"a cell", run_cell_unit_tests, NULL},
+    {"the gradients", run_gradient_unit_tests, NULL},
+    {"the output and the loss", run_output_unit_tests, NULL},
+    {"a model", run_model_unit_tests, NULL},
+    {"learning", run_learning_unit_tests, NULL},
+    {"an encoder with a decoder", run_pair_unit_tests, NULL},
+    {"classes as a matrix", run_classes_unit_tests, NULL},
+    {"texts of models", run_text_unit_tests, NULL},
+    {"the sentences of the statuses", run_status_unit_tests, NULL},
+    {"missing memory", run_allocation_unit_tests, NULL},
+    {"the file of a model", run_model_file_unit_tests, "build"},
+    {"the file of a pair", run_pair_file_unit_tests, "build"},
   };
-  size_t group_count = sizeof(groups) / sizeof(groups[0]);
-  int status = unit_test_run_groups(groups, group_count, allocator_counter_blocks_of_context, counter);
-  if (unit_test_leave_folder() != 0) {
-    return EXIT_FAILURE;
-  }
-  return status;
+  return allocator_counter_run_groups(groups, sizeof(groups) / sizeof(groups[0]));
 }

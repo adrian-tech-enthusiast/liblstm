@@ -17,9 +17,11 @@ on:
   push:
     branches:
       - main
+      - next
   pull_request:
     branches:
       - main
+      - next
 
 permissions:
   contents: read
@@ -27,7 +29,7 @@ permissions:
 jobs:
   checks:
     name: Checks
-    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@c1eccd7e53f075f527794956780dad7c49a547d0  # v1.33.0
+    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@46e0379033a4a25df59c0c717621260fe579c810  # v2.2.0
 
   # The shared checks don't know the folder examples/.
   examples:
