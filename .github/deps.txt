@@ -14,3 +14,6 @@ libprng v4.0.0 public
 libdense v5.1.0 public
 libtest v4.0.0 public tests
 libgradientcheck v1.0.0 public tests
+libadamw v4.0.0 public tests
+libtraining v3.0.0 public tests
+libdataset v5.0.0 public tests
