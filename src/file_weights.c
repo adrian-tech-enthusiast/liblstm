@@ -19,6 +19,7 @@
  *   layer. Every number has as many digits as it needs to be read back exactly.
  */
 
+#include <allocator.h>
 #include <matrixmath_serializer.h>
 #include "file.h"
 
@@ -136,8 +137,12 @@ static enum lstm_status check_sizes(const struct lstm_file_part *part, const cha
 
 /** {@inheritdoc} */
 enum lstm_status lstm_internal_file_check_cell(const struct lstm_file_part *part, const struct lstm_cell_shape *shape) {
+  // Where a size_t has 32 bits, the sum can be too large for it. It is SIZE_MAX then, and no row is
+  // so long.
+  size_t read_size = allocator_size_add(shape->input_size, shape->states_size);
+
   // The other three layers have as many weights. They are compared when they are read.
-  return check_sizes(part, gate_names[LSTM_STEP_FORGET_GATE].weights, shape->states_size, shape->input_size + shape->states_size);
+  return check_sizes(part, gate_names[LSTM_STEP_FORGET_GATE].weights, shape->states_size, read_size);
 }
 
 /** {@inheritdoc} */

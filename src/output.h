@@ -91,21 +91,6 @@ enum lstm_status lstm_internal_output_check(enum lstm_output output, const doubl
 double lstm_internal_output_compare(enum lstm_output output, const double *raw, const double *expected, double *d_raw_out, size_t count);
 
 /**
- * Find the likeliest class of a step. Of equal numbers the first one counts.
- *
- * num_has_largest() also tells whether there is one. Here there always is.
- *
- * @param const double *values
- *   A number for each class, all of them finite.
- * @param size_t class_count
- *   How many classes there are, at least 1.
- *
- * @return size_t
- *   The class, counted from 0.
- */
-size_t lstm_internal_output_find_class(const double *values, size_t class_count);
-
-/**
  * Count the right answers of a step.
  *
  * @param enum lstm_output output
@@ -119,7 +104,7 @@ size_t lstm_internal_output_find_class(const double *values, size_t class_count)
  *
  * @return size_t
  *   How many of them are right: at most one of the classes, and each yes or no can be. Numbers
- *   are neither right nor wrong, and give 0.
+ *   are neither right nor wrong, so for them the count says nothing.
  */
 size_t lstm_internal_output_count_right(enum lstm_output output, const double *shown, const double *expected, size_t count);
 

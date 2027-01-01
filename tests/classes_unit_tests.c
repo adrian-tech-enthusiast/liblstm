@@ -19,6 +19,7 @@
  */
 
 #include <math.h>
+#include <stdbool.h>
 #include <test.h>
 #include "../include/lstm_classes.h"
 #include "classes_unit_tests.h"
@@ -42,6 +43,7 @@ static size_t check_both_ways(void) {
   struct matrix *matrix = NULL;
   enum lstm_status status = lstm_classes_to_matrix(4, classes, 5, &matrix);
   size_t failures = sample_check_status("five classes as a matrix: the status", status, LSTM_OK);
+  failures += unit_test_report("five classes as a matrix", "it is there", matrix != NULL);
   if (matrix == NULL) {
     return failures;
   }
@@ -56,6 +58,27 @@ static size_t check_both_ways(void) {
     unit_test_end_case();
   }
   failures += unit_test_size("the matrix as classes: the number behind them", again[5], 9);
+  matrix_destroy(&matrix);
+  return failures;
+}
+
+/**
+ * Check the smallest number of classes, which is one: each step has it.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_one_class(void) {
+  static const size_t classes[] = {0, 0};
+  static const double expected[] = {1.0, 1.0};
+  struct matrix *matrix = NULL;
+  enum lstm_status status = lstm_classes_to_matrix(1, classes, 2, &matrix);
+  size_t failures = sample_check_status("two steps with the only class: the status", status, LSTM_OK);
+  bool has_shape = (matrix != NULL && matrix->row_count == 2 && matrix->column_count == 1);
+  failures += unit_test_report("two steps with the only class", "the matrix has two rows and one column", has_shape);
+  if (has_shape) {
+    failures += unit_test_array("two steps with the only class", matrix->items, expected, 2);
+  }
   matrix_destroy(&matrix);
   return failures;
 }
@@ -96,10 +119,11 @@ static size_t check_likeliest(void) {
  */
 static size_t check_refused_classes(void) {
   static const size_t classes[] = {1, 0, 2};
-  static const char *const names[] = {"no class at all", "a class that is as large as their number", "no array", "no step"};
-  static const size_t class_counts[] = {0, 2, 3, 3};
-  static const size_t *const arrays[] = {classes, classes, NULL, classes};
-  static const size_t step_counts[] = {3, 3, 3, 0};
+  static const size_t high_first_classes[] = {3, 0, 2};
+  static const char *const names[] = {"no class at all", "a last class that is as large as their number", "a first class that is as large as their number", "no array", "no step"};
+  static const size_t class_counts[] = {0, 2, 3, 3, 3};
+  static const size_t *const arrays[] = {classes, classes, high_first_classes, NULL, classes};
+  static const size_t step_counts[] = {3, 3, 3, 3, 0};
   size_t failures = 0;
   for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
     double number = 0.0;
@@ -149,6 +173,7 @@ static size_t check_refused_matrices(void) {
 /** {@inheritdoc} */
 size_t run_classes_unit_tests(void) {
   size_t failures = check_both_ways();
+  failures += check_one_class();
   failures += check_likeliest();
   failures += check_refused_classes();
   failures += check_refused_matrices();

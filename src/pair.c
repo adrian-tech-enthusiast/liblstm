@@ -163,13 +163,9 @@ enum lstm_status lstm_pair_set_learning_rates(struct lstm_pair *pair, const stru
 }
 
 /** {@inheritdoc} */
-enum lstm_status lstm_internal_pair_reserve(struct lstm_pair *pair, size_t question_steps, size_t answer_steps) {
-  enum lstm_status status = lstm_internal_cell_reserve(pair->encoder, question_steps);
-  if (status == LSTM_OK) {
-    status = lstm_internal_model_reserve(pair->decoder, answer_steps);
-  }
-  if (status != LSTM_OK || answer_steps <= pair->step_capacity) {
-    return status;
+enum lstm_status lstm_internal_pair_reserve(struct lstm_pair *pair, size_t answer_steps) {
+  if (answer_steps <= pair->step_capacity) {
+    return LSTM_OK;
   }
   double *read_classes = allocator_allocate_double_table(answer_steps, pair->decoder->options.input_size);
   if (read_classes == NULL) {

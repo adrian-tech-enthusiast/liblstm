@@ -19,6 +19,8 @@
  */
 
 #include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 #include <test.h>
 #include "../include/lstm_status_codes.h"
 #include "status_unit_tests.h"
@@ -69,9 +71,38 @@ static const struct status_case status_cases[] = {
   {"the sentence for the number before them", (enum lstm_status)-1, "This number is no status of liblstm."},
 };
 
+/**
+ * Check the sentence of an error: its place stands in front, when it has one.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_error_texts(void) {
+  const struct lstm_error no_refusal = {.status = LSTM_OK};
+  const struct lstm_error no_place = {.status = LSTM_WRONG_FORM, .reason = "the member \"format\" is missing"};
+  const struct lstm_error with_place = {.status = LSTM_WRONG_FORM, .line = 3, .column = 14, .reason = "a comma or ] is expected here"};
+  const struct lstm_error *const errors[] = {NULL, &no_refusal, &no_place, &with_place};
+  static const char *const names[] = {"the sentence of no error", "the sentence without a refusal", "the sentence of an error without a place", "the sentence of an error with a place"};
+  static const char *const expected[] = {"", "", "the member \"format\" is missing", "line 3, column 14: a comma or ] is expected here"};
+  size_t failures = 0;
+  for (size_t i = 0; i < sizeof(errors) / sizeof(errors[0]); i++) {
+    char text[LSTM_ERROR_TEXT_SIZE] = "what was there before";
+    lstm_error_text(errors[i], text);
+    failures += unit_test_text(names[i], text, expected[i]);
+  }
+
+  // The longest one: every byte of the reason is there behind the two largest numbers.
+  struct lstm_error longest = {.status = LSTM_WRONG_FORM, .line = SIZE_MAX, .column = SIZE_MAX};
+  memset(longest.reason, 'x', LSTM_REASON_SIZE - 1);
+  char text[LSTM_ERROR_TEXT_SIZE];
+  lstm_error_text(&longest, text);
+  const char *reason = strchr(text, 'x');
+  return failures + unit_test_text("the sentence of the longest error: its reason", reason, longest.reason);
+}
+
 /** {@inheritdoc} */
 size_t run_status_unit_tests(void) {
-  size_t failures = 0;
+  size_t failures = check_error_texts();
   for (size_t i = 0; i < sizeof(status_cases) / sizeof(status_cases[0]); i++) {
     const char *text = lstm_status_text(status_cases[i].status);
     failures += unit_test_text(status_cases[i].name, text, status_cases[i].expected);

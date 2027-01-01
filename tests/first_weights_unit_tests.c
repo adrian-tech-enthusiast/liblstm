@@ -83,6 +83,7 @@ static size_t check_starting_weights(void) {
   struct lstm_model *model = NULL;
   enum lstm_status status = lstm_model_create(&small_options, give_quarters, &given_count, &model);
   size_t failures = sample_check_status("the starting weights: the status", status, LSTM_OK);
+  failures += unit_test_report("the starting weights", "there is a model", model != NULL);
   if (model == NULL) {
     return failures;
   }
@@ -120,6 +121,7 @@ static size_t check_drawing_order(void) {
   struct lstm_model *model = NULL;
   enum lstm_status status = lstm_model_create(&small_options, give_rising_numbers, &given_count, &model);
   size_t failures = sample_check_status("the order of the first weights: the status", status, LSTM_OK);
+  failures += unit_test_report("the order of the first weights", "there is a model", model != NULL);
   if (model == NULL) {
     return failures;
   }

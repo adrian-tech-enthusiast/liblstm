@@ -19,6 +19,7 @@
  *   training that fails changes no weight.
  */
 
+#include <stdbool.h>
 #include <allocator_counter.h>
 #include <allocator_counter_failures.h>
 #include <num.h>
@@ -324,6 +325,45 @@ static size_t check_cell_memory(const struct sequences *sequences) {
 }
 
 /**
+ * Check that a model without enough memory for a longer sequence still runs the shorter one, with
+ * the same result, whatever request fails.
+ *
+ * @param const struct sequences *sequences
+ *   The sequences.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_model_memory(const struct sequences *sequences) {
+  struct allocator_counter *counter = allocator_counter_of_program();
+  size_t failed_count = 0;
+  size_t same_count = 0;
+  enum lstm_status status = LSTM_NO_MEMORY;
+  while (status == LSTM_NO_MEMORY && failed_count < MOST_ROUNDS) {
+    struct lstm_model *model = NULL;
+    struct matrix *first = NULL;
+    struct matrix *longer = NULL;
+    struct matrix *again = NULL;
+    enum lstm_status create_status = create_model(&model);
+    enum lstm_status first_status = lstm_model_predict(model, &sequences->inputs[0], &first);
+    allocator_counter_fail_once(counter, failed_count + 1);
+    status = lstm_model_predict(model, &sequences->inputs[1], &longer);
+    allocator_counter_fail_none(counter);
+    enum lstm_status again_status = lstm_model_predict(model, &sequences->inputs[0], &again);
+    bool has_both = (create_status == LSTM_OK && first_status == LSTM_OK && again_status == LSTM_OK);
+    bool is_same = (has_both && num_largest_distance(first->items, again->items, SHORT_STEPS * CLASS_COUNT) == 0.0);
+    failed_count += (status == LSTM_NO_MEMORY) ? 1 : 0;
+    same_count += (status == LSTM_NO_MEMORY && is_same) ? 1 : 0;
+    matrix_destroy(&first);
+    matrix_destroy(&longer);
+    matrix_destroy(&again);
+    lstm_model_destroy(&model);
+  }
+  size_t failures = unit_test_report("a model without memory for a longer sequence", "it runs when nothing fails", status == LSTM_OK && failed_count > 3);
+  return failures + unit_test_size("a model without memory for a longer sequence: the shorter one as before", same_count, failed_count);
+}
+
+/**
  * Check that a training without enough memory changes no weight of a model, that the next one
  * works, and that later ones ask for nothing.
  *
@@ -424,6 +464,7 @@ size_t run_allocation_unit_tests(void) {
   fill_sequences(&sequences);
   size_t failures = check_each_request(&sequences);
   failures += check_cell_memory(&sequences);
+  failures += check_model_memory(&sequences);
   failures += check_model_training(&sequences);
   failures += check_pair_training(&sequences);
   return failures;

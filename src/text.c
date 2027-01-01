@@ -22,6 +22,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <matrixmath.h>
+#include <str_number.h>
 #include "../include/lstm_cell.h"
 #include "../include/lstm_model.h"
 #include "../include/lstm_pair.h"
@@ -34,14 +35,14 @@
 static const char *const gate_titles[LSTM_GATE_COUNT] = {
   [LSTM_STEP_FORGET_GATE] = "Forget Gate",
   [LSTM_STEP_INPUT_GATE] = "Input Gate",
-  [LSTM_STEP_CANDIDATE] = "Candidate Gate",
+  [LSTM_STEP_CANDIDATE] = "Candidate",
   [LSTM_STEP_OUTPUT_GATE] = "Output Gate",
 };
 
 /**
  * The title of the output layer of a model or a pair.
  */
-#define OUTPUT_TITLE "Cell Output"
+#define OUTPUT_TITLE "Output"
 
 /**
  * Write the title, the weights and the bias of a layer.
@@ -98,9 +99,11 @@ enum lstm_status lstm_model_write_text(const struct lstm_model *model, FILE *str
     return LSTM_BAD_ARGUMENT;
   }
   const struct lstm_model_options *options = &model->options;
+  char rate[STR_DOUBLE_TEXT_SIZE];
+  str_write_short_double(options->learning_rate, rate);
   bool is_written = (fprintf(stream, "LSTM Model:\n- Input Size: [%zu]\n- Output Size: [%zu]\n", options->input_size, options->output_size) >= 0);
   is_written = is_written && fprintf(stream, "- States Size: [%zu]\n- Output Kind: [%d]\n", options->states_size, (int)options->output) >= 0;
-  is_written = is_written && fprintf(stream, "- Learning Rate: [%.13f]\n", options->learning_rate) >= 0;
+  is_written = is_written && fprintf(stream, "- Learning Rate: [%s]\n", rate) >= 0;
   is_written = is_written && write_gates(model->cell, stream);
   return (is_written && write_layer(OUTPUT_TITLE, &model->output_layer, stream)) ? LSTM_OK : LSTM_WRITE_FAILED;
 }
@@ -111,9 +114,13 @@ enum lstm_status lstm_pair_write_text(const struct lstm_pair *pair, FILE *stream
     return LSTM_BAD_ARGUMENT;
   }
   const struct lstm_pair_options options = lstm_pair_options(pair);
+  char encoder_rate[STR_DOUBLE_TEXT_SIZE];
+  char decoder_rate[STR_DOUBLE_TEXT_SIZE];
+  str_write_short_double(options.learning_rates.encoder, encoder_rate);
+  str_write_short_double(options.learning_rates.decoder, decoder_rate);
   bool is_written = (fprintf(stream, "LSTM Pair:\n- Input Size: [%zu]\n- States Size: [%zu]\n", options.input_size, options.states_size) >= 0);
-  is_written = is_written && fprintf(stream, "- Class Count: [%zu]\n- Encoder Learning Rate: [%.13f]\n", options.class_count, options.learning_rates.encoder) >= 0;
-  is_written = is_written && fprintf(stream, "- Decoder Learning Rate: [%.13f]\n", options.learning_rates.decoder) >= 0;
+  is_written = is_written && fprintf(stream, "- Class Count: [%zu]\n- Encoder Learning Rate: [%s]\n", options.class_count, encoder_rate) >= 0;
+  is_written = is_written && fprintf(stream, "- Decoder Learning Rate: [%s]\n", decoder_rate) >= 0;
   is_written = is_written && fprintf(stream, "============= Encoder =============\n") >= 0 && write_gates(pair->encoder, stream);
   is_written = is_written && fprintf(stream, "============= Decoder =============\n") >= 0 && write_gates(pair->decoder->cell, stream);
   return (is_written && write_layer(OUTPUT_TITLE, &pair->decoder->output_layer, stream)) ? LSTM_OK : LSTM_WRITE_FAILED;

@@ -176,13 +176,12 @@ enum lstm_status lstm_cell_create(const struct lstm_cell_shape *shape, prng_unif
  * Free the memory for the steps of a cell.
  *
  * @param struct lstm_cell *cell
- *   The cell. It has room for no step afterwards.
+ *   The cell. Nobody may use its steps afterwards.
  */
 static void free_steps(struct lstm_cell *cell) {
   struct allocator_array arrays[STEP_ARRAYS];
   list_step_arrays(&cell->shape, &cell->steps, arrays);
   allocator_free_arrays(arrays, STEP_ARRAYS);
-  cell->steps.capacity = 0;
 }
 
 /** {@inheritdoc} */

@@ -161,6 +161,9 @@ static const struct wrong_text wrong_texts[] = {
   {"a member twice", "\"format\":2", "\"format\":2,\"format\":2", "the member \"format\" is there twice"},
   {"no input", "\"input_size\":1", "\"input_size\":0", "the member \"input_size\" is below 1"},
   {"another input", "\"input_size\":1", "\"input_size\":2", "encoder: " MATRIX_REASON},
+  {"an input that no file can have", "\"input_size\":1", "\"input_size\":18446744073709551615", "the member \"input_size\" is above 9007199254740991"},
+  {"more classes than a file can have", "\"class_count\":2", "\"class_count\":18446744073709551615", "the member \"class_count\" is above 9007199254740991"},
+  {"the largest number of classes of a file", "\"class_count\":2", "\"class_count\":9007199254740991", "decoder: " MATRIX_REASON},
   {"no states", "\"states_size\":1", "\"states_size\":0", "the member \"states_size\" is below 1"},
   {"other states", "\"states_size\":1", "\"states_size\":2", "encoder: " MATRIX_REASON},
   {"no classes", "\"class_count\":2", "\"class_count\":0", "the member \"class_count\" is below 1"},
@@ -248,6 +251,7 @@ static size_t check_known_files(void) {
     failures += unit_test_value("the learning rate of the decoder", options.learning_rates.decoder, 0.25);
     failures += unit_test_value("its limit of 0 is none", options.gradient_limit, PARAMETER_NO_LIMIT);
     failures += sample_check_status("the status of an answer", status, LSTM_OK);
+    failures += unit_test_report("the answer", "it is there", answer != NULL);
     if (answer != NULL) {
       struct unit_test_tolerance tolerance = unit_test_within(1e-15);
       failures += unit_test_close_array("the answer", tolerance, answer->items, small_answer, sizeof(small_answer) / sizeof(small_answer[0]));

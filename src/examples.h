@@ -62,26 +62,6 @@ struct lstm_example_form {
 };
 
 /**
- * How many steps the longest input and the longest expected output of some examples have.
- */
-struct lstm_longest {
-
-  /**
-   * The steps of the longest input.
-   *
-   * @var size_t input_steps.
-   */
-  size_t input_steps;
-
-  /**
-   * The steps of the longest expected output.
-   *
-   * @var size_t expected_steps.
-   */
-  size_t expected_steps;
-};
-
-/**
  * Check every example, before the first one runs.
  *
  * @param const struct lstm_example_form *form
@@ -95,19 +75,6 @@ struct lstm_longest {
  *   LSTM_OK, LSTM_BAD_ARGUMENT, LSTM_NOT_FINITE, or LSTM_NO_PROBABILITY.
  */
 enum lstm_status lstm_internal_examples_check(const struct lstm_example_form *form, const struct lstm_example *examples, size_t example_count);
-
-/**
- * Find how much room the examples need.
- *
- * @param const struct lstm_example *examples
- *   The examples, which are checked.
- * @param size_t example_count
- *   How many there are.
- *
- * @return struct lstm_longest
- *   The steps of the longest ones.
- */
-struct lstm_longest lstm_internal_examples_find_longest(const struct lstm_example *examples, size_t example_count);
 
 /**
  * Count the rows of all expected outputs.

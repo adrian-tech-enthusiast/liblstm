@@ -18,7 +18,6 @@
  * @brief The examples of a training: whether they fit, and how long they are.
  */
 
-#include <num.h>
 #include "check.h"
 #include "examples.h"
 #include "output.h"
@@ -63,16 +62,6 @@ enum lstm_status lstm_internal_examples_check(const struct lstm_example_form *fo
     status = check_example(form, &examples[i]);
   }
   return status;
-}
-
-/** {@inheritdoc} */
-struct lstm_longest lstm_internal_examples_find_longest(const struct lstm_example *examples, size_t example_count) {
-  struct lstm_longest longest = {.input_steps = 0, .expected_steps = 0};
-  for (size_t i = 0; i < example_count; i++) {
-    longest.input_steps = num_larger_size(longest.input_steps, examples[i].input->row_count);
-    longest.expected_steps = num_larger_size(longest.expected_steps, examples[i].expected->row_count);
-  }
-  return longest;
 }
 
 /** {@inheritdoc} */

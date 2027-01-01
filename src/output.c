@@ -115,24 +115,14 @@ double lstm_internal_output_compare(enum lstm_output output, const double *raw, 
 }
 
 /** {@inheritdoc} */
-size_t lstm_internal_output_find_class(const double *values, size_t class_count) {
-  double largest = num_largest(values, class_count);
-  size_t likeliest = 0;
-  while (likeliest + 1 < class_count && values[likeliest] < largest) {
-    likeliest++;
-  }
-  return likeliest;
-}
-
-/** {@inheritdoc} */
 size_t lstm_internal_output_count_right(enum lstm_output output, const double *shown, const double *expected, size_t count) {
   if (output == LSTM_OUTPUT_CLASS) {
-    size_t given_class = lstm_internal_output_find_class(shown, count);
-    size_t right_class = lstm_internal_output_find_class(expected, count);
+    size_t given_class = num_find_largest(shown, count);
+    size_t right_class = num_find_largest(expected, count);
     return (given_class == right_class) ? 1 : 0;
   }
   size_t right_count = 0;
-  for (size_t i = 0; i < count && output == LSTM_OUTPUT_YES_NO; i++) {
+  for (size_t i = 0; i < count; i++) {
     bool is_given = (shown[i] >= YES_LIMIT);
     bool is_expected = (expected[i] >= YES_LIMIT);
     right_count += (is_given == is_expected);

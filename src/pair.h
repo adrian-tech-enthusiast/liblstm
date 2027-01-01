@@ -97,18 +97,16 @@ struct lstm_pair {
 enum lstm_status lstm_internal_pair_create_zeros(const struct lstm_pair_options *options, struct lstm_pair **pair_out);
 
 /**
- * Make room in a pair for a question and its answer.
+ * Make room in a pair for what the decoder reads. The two halves make room for their own steps.
  *
  * @param struct lstm_pair *pair
  *   The pair.
- * @param size_t question_steps
- *   How many steps the question has.
  * @param size_t answer_steps
  *   How many steps the answer has.
  *
  * @return enum lstm_status
- *   LSTM_OK, or LSTM_NO_MEMORY.
+ *   LSTM_OK, or LSTM_NO_MEMORY. The pair has the room from before then.
  */
-enum lstm_status lstm_internal_pair_reserve(struct lstm_pair *pair, size_t question_steps, size_t answer_steps);
+enum lstm_status lstm_internal_pair_reserve(struct lstm_pair *pair, size_t answer_steps);
 
 #endif // PAIR_H

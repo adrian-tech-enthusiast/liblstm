@@ -18,9 +18,9 @@
  * @brief Classes as a matrix with a 1 in each row, and back to the likeliest class of each row.
  */
 
+#include <num.h>
 #include "../include/lstm_classes.h"
 #include "check.h"
-#include "output.h"
 
 /** {@inheritdoc} */
 enum lstm_status lstm_classes_to_matrix(size_t class_count, const size_t *classes, size_t step_count, struct matrix **matrix_out) {
@@ -28,7 +28,7 @@ enum lstm_status lstm_classes_to_matrix(size_t class_count, const size_t *classe
     return LSTM_BAD_ARGUMENT;
   }
   *matrix_out = NULL;
-  if (class_count == 0 || classes == NULL || step_count == 0) {
+  if (classes == NULL || step_count == 0) {
     return LSTM_BAD_ARGUMENT;
   }
   for (size_t step = 0; step < step_count; step++) {
@@ -57,7 +57,7 @@ enum lstm_status lstm_matrix_to_classes(const struct matrix *matrix, size_t *cla
   }
   for (size_t step = 0; step < step_count; step++) {
     const double *row = matrix_view_row(matrix, step);
-    classes_out[step] = lstm_internal_output_find_class(row, matrix->column_count);
+    classes_out[step] = num_find_largest(row, matrix->column_count);
   }
   return LSTM_OK;
 }

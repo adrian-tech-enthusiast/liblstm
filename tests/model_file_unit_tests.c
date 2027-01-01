@@ -233,6 +233,7 @@ static size_t compare_models(struct lstm_model *model, struct lstm_model *opened
   enum lstm_status status = lstm_model_predict(model, example->input, &output);
   enum lstm_status opened_status = lstm_model_predict(opened, example->input, &opened_output);
   failures += unit_test_report("the two models", "both predict", status == LSTM_OK && opened_status == LSTM_OK);
+  failures += unit_test_report("the two predictions", "they are there", output != NULL && opened_output != NULL);
   if (output != NULL && opened_output != NULL) {
     failures += unit_test_identical("the prediction", opened_output->items, output->items, output->row_count * output->column_count);
   }
@@ -278,12 +279,14 @@ static size_t check_round_trips(void) {
     failures += sample_check_status("saving the opened one", again_status, LSTM_OK);
     FILE *first = fopen(TEST_PATH, "r");
     FILE *second = fopen(TEST_SECOND_PATH, "r");
+    failures += unit_test_report("the two files", "they are there", first != NULL && second != NULL);
     if (first != NULL && second != NULL) {
       failures += unit_test_streams("the two files", first, second);
       int first_result = fclose(first);
       int second_result = fclose(second);
       failures += unit_test_report("the two files", "they are closed", first_result == 0 && second_result == 0);
     }
+    failures += unit_test_report("the two models", "they are there", model != NULL && opened != NULL);
     if (model != NULL && opened != NULL) {
       failures += compare_models(model, opened, &example);
     }
@@ -395,6 +398,7 @@ static size_t check_extreme_numbers(void) {
     const struct lstm_model_options opened_options = lstm_model_options(opened);
     unit_test_begin_numbered_case("numbers at the ends of the range, limit", i);
     failures += unit_test_report("the model", "it is saved and opened", save_status == LSTM_OK && status == LSTM_OK);
+    failures += unit_test_report("the opened model", "it is there", opened != NULL);
     if (opened != NULL) {
       const struct sample_numbers weights = sample_model_weights(model);
       const struct sample_numbers opened_weights = sample_model_weights(opened);
@@ -827,11 +831,21 @@ static size_t check_refused_opens(void) {
     failures += unit_test_null("the model", model);
     unit_test_end_case();
   }
+
+  // The sentence for a file that isn't there: no place, and the words of the system.
   struct lstm_model *model = NULL;
-  enum lstm_status status = lstm_model_open(TEST_PATH, length, &model, NULL);
+  struct lstm_error error = {.reason = ""};
+  enum lstm_status status = lstm_model_open("nowhere.json", LSTM_NO_LIMIT, &model, &error);
+  char sentence[LSTM_ERROR_TEXT_SIZE];
+  lstm_error_text(&error, sentence);
+  const char *system_words = strerror(ENOENT);
+  const char *place = strstr(sentence, system_words);
+  failures += sample_check_status("opening a file that isn't there again: the status", status, LSTM_READ_FAILED);
+  failures += unit_test_text("opening a file that isn't there again: the sentence", sentence, error.reason);
+  failures += unit_test_report("opening a file that isn't there again", "the sentence has the words of the system", place != NULL);
+  status = lstm_model_open(TEST_PATH, length, &model, NULL);
   failures += sample_check_status("opening a file that has the largest length: the status", status, LSTM_OK);
   lstm_model_destroy(&model);
-  struct lstm_error error = {.reason = ""};
   status = lstm_model_open(TEST_PATH, LSTM_NO_LIMIT, NULL, &error);
   failures += sample_check_status("opening without a place: the status", status, LSTM_BAD_ARGUMENT);
   return failures + unit_test_text("opening without a place: the reason", error.reason, "the place for the model is missing");

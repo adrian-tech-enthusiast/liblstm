@@ -28,9 +28,9 @@
 #include "update.h"
 
 /**
- * Check the examples of a training, and make room for the longest one.
+ * Check the examples of a training.
  *
- * @param struct lstm_model *model
+ * @param const struct lstm_model *model
  *   The model.
  * @param const struct lstm_example *examples
  *   The examples, or NULL.
@@ -38,17 +38,12 @@
  *   How many there are.
  *
  * @return enum lstm_status
- *   LSTM_OK, LSTM_BAD_ARGUMENT, LSTM_NOT_FINITE, LSTM_NO_PROBABILITY, or LSTM_NO_MEMORY.
+ *   LSTM_OK, LSTM_BAD_ARGUMENT, LSTM_NOT_FINITE, or LSTM_NO_PROBABILITY.
  */
-static enum lstm_status prepare_examples(struct lstm_model *model, const struct lstm_example *examples, size_t example_count) {
+static enum lstm_status check_examples(const struct lstm_model *model, const struct lstm_example *examples, size_t example_count) {
   const struct lstm_model_options *options = &model->options;
   const struct lstm_example_form form = {.input_size = options->input_size, .output_size = options->output_size, .output = options->output, .is_answer_inside = true};
-  enum lstm_status status = lstm_internal_examples_check(&form, examples, example_count);
-  if (status != LSTM_OK) {
-    return status;
-  }
-  struct lstm_longest longest = lstm_internal_examples_find_longest(examples, example_count);
-  return lstm_internal_model_reserve(model, longest.input_steps);
+  return lstm_internal_examples_check(&form, examples, example_count);
 }
 
 /**
@@ -102,7 +97,7 @@ static enum lstm_status compute_mean_gradient(struct lstm_model *model, const st
   if (model == NULL) {
     return LSTM_BAD_ARGUMENT;
   }
-  enum lstm_status status = prepare_examples(model, examples, example_count);
+  enum lstm_status status = check_examples(model, examples, example_count);
   return (status == LSTM_OK) ? learn_examples(model, examples, example_count, loss_out) : status;
 }
 
@@ -176,7 +171,7 @@ enum lstm_status lstm_model_measure(struct lstm_model *model, const struct lstm_
   if (model == NULL || measure_out == NULL) {
     return LSTM_BAD_ARGUMENT;
   }
-  enum lstm_status status = prepare_examples(model, examples, example_count);
+  enum lstm_status status = check_examples(model, examples, example_count);
   size_t right_count = 0;
   double loss_sum = 0.0;
   for (size_t i = 0; i < example_count && status == LSTM_OK; i++) {

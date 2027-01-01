@@ -55,7 +55,7 @@ int main(void) {
   size_t given_count = 0;
   const struct lstm_model_options options = {.input_size = 4, .states_size = 1, .output_size = 5, .output = LSTM_OUTPUT_CLASS, .learning_rate = 0.125};
   const struct lstm_cell_shape shape = {.input_size = 4, .states_size = 1};
-  const struct lstm_pair_options pair_options = {.input_size = 1, .states_size = 2, .class_count = 2, .learning_rates = {.encoder = 0.5, .decoder = 0.25}, .gradient_limit = 1.0};
+  const struct lstm_pair_options pair_options = {.input_size = 1, .states_size = 2, .class_count = 2, .learning_rates = {.encoder = 1e-15, .decoder = 0.25}, .gradient_limit = 1.0};
   struct lstm_model *model = NULL;
   struct lstm_cell *cell = NULL;
   struct lstm_pair *pair = NULL;

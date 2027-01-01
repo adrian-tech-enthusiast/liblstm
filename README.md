@@ -439,7 +439,7 @@ The other three headers are small, and two of them come with the ones above:
 | Header | What it has |
 |---|---|
 | [`include/lstm_example.h`](include/lstm_example.h) | `struct lstm_example`, a sequence with its right answer, and `struct lstm_measure` |
-| [`include/lstm_status_codes.h`](include/lstm_status_codes.h) | `enum lstm_status`, `struct lstm_error`, and `lstm_status_text()`, which gives the sentence for a status |
+| [`include/lstm_status_codes.h`](include/lstm_status_codes.h) | `enum lstm_status` with `lstm_status_text()`, which gives the sentence for a status, and `struct lstm_error` with `lstm_error_text()`, which writes the one for a file |
 | [`include/lstm_classes.h`](include/lstm_classes.h) | `lstm_classes_to_matrix()` and `lstm_matrix_to_classes()` |
 
 ### Refusals
@@ -463,13 +463,16 @@ After a refusal every weight is as it was, and so is each place for a result, bu
 a new object: it is NULL.
 
 A function that opens or saves a file also fills a `struct lstm_error`, when it gets one. It has the
-reason as a sentence, the line and the column in the file, and the number that the system gave:
+reason, the line and the column in the file, and the number that the system gave.
+`lstm_error_text()` makes one sentence of it, with the place in front when there is one:
 
 ```c
 struct lstm_error error;
 enum lstm_status status = lstm_model_open("model.json", 1000000, &model, &error);
 if (status != LSTM_OK) {
-  fprintf(stderr, "model.json: line %zu, column %zu: %s\n", error.line, error.column, error.reason);
+  char sentence[LSTM_ERROR_TEXT_SIZE];
+  lstm_error_text(&error, sentence);
+  fprintf(stderr, "model.json: %s\n", sentence);
 }
 ```
 
@@ -513,7 +516,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 
 | File | What it does |
 |---|---|
-| `status_codes.c` | has the sentence of each status |
+| `status_codes.c` | has the sentence of each status, and writes the one of an error |
 | `check.c` | answers questions about the matrices and the vectors of a program |
 | `layer.c` | has a layer: its first weights, its sums, and the gradients that go back through it |
 | `cell.c` | creates a cell of four layers, makes room for the steps of a sequence, and frees it |
@@ -521,7 +524,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 | `cell_backward.c` | sends the gradient back through the steps, from the last one to the first |
 | `output.c` | knows the three kinds of output: how each is shown, what may be expected of it, its loss, and which answers are right |
 | `classes.c` | turns classes into a matrix, and a matrix into the likeliest classes |
-| `examples.c` | checks the sequences and the answers of a training, and finds the longest |
+| `examples.c` | checks the sequences and the answers of a training |
 | `update.c` | ends every simple training: refuses a loss or a gradient that isn't finite, asks for the limit, and moves every weight against its gradient |
 | `model.c` | creates a model of a cell and an output layer, lists its weights, and frees it |
 | `model_run.c` | sends one sequence through a model, compares its outputs, and sends the gradient back |
@@ -535,7 +538,7 @@ Each file of `src/` is one part, and each one calls only those above it:
 | `pair_file.c` | saves and opens an encoder-decoder |
 
 So a call of `lstm_model_train()` in `model_train.c` first lets `examples.c` check all sequences and
-their expected outputs, and `cell.c` make room for the longest one. Then, for each sequence:
+their expected outputs. Then, for each sequence:
 
 1. `cell_forward.c` runs its steps: three gates, a candidate and two states for each. The output
    layer turns the hidden state of a step into its output.

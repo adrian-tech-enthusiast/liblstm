@@ -15,9 +15,11 @@
 
 /**
  * @file status_codes.c
- * @brief The sentence of each status.
+ * @brief The sentence of each status, and the one of an error.
  */
 
+#include <stdio.h>
+#include <str_copy.h>
 #include "../include/lstm_status_codes.h"
 
 /** {@inheritdoc} */
@@ -48,4 +50,17 @@ const char* lstm_status_text(enum lstm_status status) {
     default:
       return "This number is no status of liblstm.";
   }
+}
+
+/** {@inheritdoc} */
+void lstm_error_text(const struct lstm_error *error, char text_out[static LSTM_ERROR_TEXT_SIZE]) {
+  if (error == NULL) {
+    text_out[0] = '\0';
+    return;
+  }
+  if (error->line == 0) {
+    str_copy_text_into(error->reason, text_out, LSTM_ERROR_TEXT_SIZE);
+    return;
+  }
+  (void)snprintf(text_out, LSTM_ERROR_TEXT_SIZE, "line %zu, column %zu: %s", error->line, error->column, error->reason); // The longest reason fits behind the two largest numbers.
 }

@@ -141,13 +141,12 @@ enum lstm_status lstm_model_create(const struct lstm_model_options *options, prn
  * Free the memory for the steps of a model.
  *
  * @param struct lstm_model *model
- *   The model. It has room for no step afterwards.
+ *   The model. Nobody may use its steps afterwards.
  */
 static void free_steps(struct lstm_model *model) {
   struct allocator_array arrays[STEP_ARRAYS];
   list_step_arrays(model, arrays);
   allocator_free_arrays(arrays, STEP_ARRAYS);
-  model->step_capacity = 0;
 }
 
 /** {@inheritdoc} */
@@ -185,14 +184,17 @@ enum lstm_status lstm_internal_model_reserve(struct lstm_model *model, size_t st
   if (status != LSTM_OK || step_count <= model->step_capacity) {
     return status;
   }
+
+  // The new memory comes first. So a model without enough memory can still run a short sequence.
+  struct lstm_model longer = *model;
+  longer.step_capacity = step_count;
   struct allocator_array arrays[STEP_ARRAYS];
-  free_steps(model);
-  model->step_capacity = step_count;
-  list_step_arrays(model, arrays);
+  list_step_arrays(&longer, arrays);
   if (allocator_create_arrays(arrays, STEP_ARRAYS) != ALLOCATOR_OK) {
-    model->step_capacity = 0;
     return LSTM_NO_MEMORY;
   }
+  free_steps(model);
+  *model = longer;
   return LSTM_OK;
 }
 

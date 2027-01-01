@@ -51,19 +51,23 @@ static enum lstm_status read_question(struct lstm_pair *pair, const struct matri
  * itself.
  *
  * @param struct lstm_pair *pair
- *   The pair, with room for both.
+ *   The pair.
  * @param const struct lstm_example *example
  *   The question and its answer, which are checked.
  *
  * @return enum lstm_status
- *   LSTM_OK, or LSTM_RESULT_NOT_FINITE.
+ *   LSTM_OK, LSTM_RESULT_NOT_FINITE, or LSTM_NO_MEMORY.
  */
 static enum lstm_status run_example(struct lstm_pair *pair, const struct lstm_example *example) {
-  enum lstm_status status = read_question(pair, example->input);
+  const struct matrix *answer = example->expected;
+  enum lstm_status status = lstm_internal_pair_reserve(pair, answer->row_count);
   if (status != LSTM_OK) {
     return status;
   }
-  const struct matrix *answer = example->expected;
+  status = read_question(pair, example->input);
+  if (status != LSTM_OK) {
+    return status;
+  }
   size_t class_count = answer->column_count;
   num_clear(pair->read_classes, class_count);
   num_copy(answer->items, &pair->read_classes[class_count], (answer->row_count - 1) * class_count);
@@ -93,9 +97,9 @@ static void go_back(const struct lstm_pair *pair, double share, size_t answer_st
 }
 
 /**
- * Check the examples of a training, and make room for the longest question and the longest answer.
+ * Check the examples of a training.
  *
- * @param struct lstm_pair *pair
+ * @param const struct lstm_pair *pair
  *   The pair.
  * @param const struct lstm_example *examples
  *   The questions and their answers, or NULL.
@@ -103,16 +107,11 @@ static void go_back(const struct lstm_pair *pair, double share, size_t answer_st
  *   How many there are.
  *
  * @return enum lstm_status
- *   LSTM_OK, LSTM_BAD_ARGUMENT, LSTM_NOT_FINITE, LSTM_NO_PROBABILITY, or LSTM_NO_MEMORY.
+ *   LSTM_OK, LSTM_BAD_ARGUMENT, LSTM_NOT_FINITE, or LSTM_NO_PROBABILITY.
  */
-static enum lstm_status prepare_examples(struct lstm_pair *pair, const struct lstm_example *examples, size_t example_count) {
+static enum lstm_status check_examples(const struct lstm_pair *pair, const struct lstm_example *examples, size_t example_count) {
   const struct lstm_example_form form = {.input_size = pair->encoder->shape.input_size, .output_size = pair->decoder->options.output_size, .output = LSTM_OUTPUT_CLASS, .is_answer_inside = false};
-  enum lstm_status status = lstm_internal_examples_check(&form, examples, example_count);
-  if (status != LSTM_OK) {
-    return status;
-  }
-  struct lstm_longest longest = lstm_internal_examples_find_longest(examples, example_count);
-  return lstm_internal_pair_reserve(pair, longest.input_steps, longest.expected_steps);
+  return lstm_internal_examples_check(&form, examples, example_count);
 }
 
 /**
@@ -120,7 +119,7 @@ static enum lstm_status prepare_examples(struct lstm_pair *pair, const struct ls
  * gradient.
  *
  * @param struct lstm_pair *pair
- *   The pair, with room for all of them. Its gradient is written.
+ *   The pair. Its gradient is written.
  * @param const struct lstm_example *examples
  *   The questions and their answers, which are checked.
  * @param size_t example_count
@@ -129,7 +128,7 @@ static enum lstm_status prepare_examples(struct lstm_pair *pair, const struct ls
  *   Receives the mean loss, which may not be finite.
  *
  * @return enum lstm_status
- *   LSTM_OK, or LSTM_RESULT_NOT_FINITE.
+ *   LSTM_OK, LSTM_RESULT_NOT_FINITE, or LSTM_NO_MEMORY.
  */
 static enum lstm_status learn_examples(struct lstm_pair *pair, const struct lstm_example *examples, size_t example_count, double *loss_out) {
   double share = 1.0 / (double)example_count;
@@ -198,7 +197,7 @@ static enum lstm_status compute_mean_gradient(struct lstm_pair *pair, const stru
   if (pair == NULL) {
     return LSTM_BAD_ARGUMENT;
   }
-  enum lstm_status status = prepare_examples(pair, examples, example_count);
+  enum lstm_status status = check_examples(pair, examples, example_count);
   return (status == LSTM_OK) ? learn_examples(pair, examples, example_count, loss_out) : status;
 }
 
@@ -242,7 +241,7 @@ enum lstm_status lstm_pair_measure(struct lstm_pair *pair, const struct lstm_exa
   if (pair == NULL || measure_out == NULL) {
     return LSTM_BAD_ARGUMENT;
   }
-  enum lstm_status status = prepare_examples(pair, examples, example_count);
+  enum lstm_status status = check_examples(pair, examples, example_count);
   size_t right_count = 0;
   double loss_sum = 0.0;
   for (size_t i = 0; i < example_count && status == LSTM_OK; i++) {
@@ -286,7 +285,7 @@ static enum lstm_status write_answer(struct lstm_pair *pair, struct matrix *answ
     if (status != LSTM_OK) {
       return status;
     }
-    size_t likeliest = lstm_internal_output_find_class(pair->decoder->outputs, class_count);
+    size_t likeliest = num_find_largest(pair->decoder->outputs, class_count);
     double *written_row = matrix_get_row(answer, step);
     num_copy(pair->decoder->outputs, written_row, class_count);
     num_clear(pair->read_classes, class_count);
@@ -311,7 +310,7 @@ static enum lstm_status take_question(struct lstm_pair *pair, const struct matri
   if (status != LSTM_OK) {
     return status;
   }
-  status = lstm_internal_pair_reserve(pair, question->row_count, 1);
+  status = lstm_internal_pair_reserve(pair, 1);
   return (status == LSTM_OK) ? read_question(pair, question) : status;
 }
 

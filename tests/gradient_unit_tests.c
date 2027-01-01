@@ -218,6 +218,7 @@ static size_t check_known_case(const struct known_case *known) {
   failures += unit_test_size("the numbers of the gradient", gradient.count, WEIGHT_COUNT);
   failures += unit_test_close_array("the gradient", tolerance, gradient.items, known->gradient, gradient.count);
   failures += unit_test_identical("the weights after it are as before", weights.items, given_weights, weights.count);
+  failures += unit_test_report("the prediction", "it is there", shown != NULL);
   if (shown != NULL) {
     failures += unit_test_close_array("the output of each step", tolerance, shown->items, known->shown, STEP_COUNT * OUTPUT_SIZE);
   }

@@ -31,6 +31,11 @@
 #define LSTM_REASON_SIZE 192
 
 /**
+ * The room for the sentence of an error, with its place: what lstm_error_text() writes.
+ */
+#define LSTM_ERROR_TEXT_SIZE 256
+
+/**
  * Takes a file of every size, for lstm_model_open() and lstm_pair_open(). A limit of 0 is refused,
  * so this name has to be written.
  */
@@ -156,5 +161,19 @@ struct lstm_error {
  *   no status has a sentence too, so the answer is never NULL.
  */
 const char* lstm_status_text(enum lstm_status status);
+
+/**
+ * Write the sentence of an error, with its place in front, for a message.
+ *
+ * It is for example "line 3, column 14: a comma or ] is expected here", or the reason alone when
+ * it has no place. The reason of a file that the system refused has the words of the system. An
+ * error without a refusal gives the empty text.
+ *
+ * @param const struct lstm_error *error
+ *   The error. NULL gives the empty text.
+ * @param char text_out[static LSTM_ERROR_TEXT_SIZE]
+ *   Receives the sentence, which always fits and ends with a zero byte.
+ */
+void lstm_error_text(const struct lstm_error *error, char text_out[static LSTM_ERROR_TEXT_SIZE]);
 
 #endif // LSTM_STATUS_CODES_H

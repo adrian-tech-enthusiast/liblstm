@@ -391,11 +391,14 @@ static size_t refuse_forward(struct scene *scene, const char *group, const char 
   const struct matrix d_hidden_states = {.items = ones, .row_count = STEP_COUNT, .column_count = STATES_SIZE};
   const struct lstm_backward_pass backward_pass = {.d_hidden_states = &d_hidden_states, .d_input = &scene->by_input};
   enum lstm_status backward_status = lstm_cell_backward(scene->cell, &backward_pass);
+  const struct lstm_backward_pass last_pass = {.d_last_states = &scene->in};
+  enum lstm_status last_status = lstm_cell_backward(scene->cell, &last_pass);
   const double *step = lstm_cell_view_step(scene->cell, LSTM_STEP_HIDDEN_STATE, 0);
   sample_begin_case(group, name);
   size_t failures = sample_check_status("the sequence before it", right_status, LSTM_OK);
   failures += sample_check_status("its status", status, expected_status);
   failures += sample_check_status("the status of a backward pass after it", backward_status, LSTM_BAD_ARGUMENT);
+  failures += sample_check_status("the status of one from the last states", last_status, LSTM_BAD_ARGUMENT);
   failures += unit_test_null("the first step after it", step);
   size_t written_count = count_written(scene);
   failures += unit_test_size("the numbers that the two have written", written_count, 0);
@@ -429,6 +432,7 @@ static size_t check_wrong_forward_passes(void) {
   struct matrix no_place = {.items = NULL, .row_count = STEP_COUNT, .column_count = STATES_SIZE};
   const struct wrong_forward tests[] = {
     {"a sequence without an input", LSTM_BAD_ARGUMENT, {.input = NULL}},
+    {"a place, and no input", LSTM_BAD_ARGUMENT, {.input = NULL, .hidden_states = &scene.by_states}},
     {"an input without its array", LSTM_BAD_ARGUMENT, {.input = &no_array}},
     {"an input without a step", LSTM_BAD_ARGUMENT, {.input = &no_rows}},
     {"an input with too few columns", LSTM_BAD_ARGUMENT, {.input = &narrow}},
@@ -797,6 +801,48 @@ static size_t check_infinite_gradients(void) {
 }
 
 /**
+ * Check a gradient of which only the part of the forget gate isn't finite.
+ *
+ * All parameters are 0, so the forget gate is open by half. Its gradient is that by the last cell
+ * state, times the first cell state, times 1/4: 1e10 * 1e300 / 4. The candidate is 0, and so is the
+ * gradient of the input gate.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_infinite_forget_gate(void) {
+  const struct lstm_cell_shape shape = {.input_size = 1, .states_size = 1};
+  struct lstm_cell *cell = sample_create_cell(&shape, 47);
+  struct parameter_block blocks[8];
+  size_t block_count = lstm_cell_list_parameters(cell, blocks, 8);
+  for (size_t i = 0; i < block_count; i++) {
+    num_clear(blocks[i].values, blocks[i].count);
+  }
+  double number = 0.5;
+  double first_numbers[] = {0.0, 1e300};
+  double d_last_numbers[] = {0.0, 1e10};
+  const struct matrix input = {.items = &number, .row_count = 1, .column_count = 1};
+  struct vector first[] = {{.items = &first_numbers[0], .count = 1}, {.items = &first_numbers[1], .count = 1}};
+  struct vector d_last[] = {{.items = &d_last_numbers[0], .count = 1}, {.items = &d_last_numbers[1], .count = 1}};
+  const struct lstm_states first_states = {.hidden_state = &first[0], .cell_state = &first[1]};
+  const struct lstm_states d_last_states = {.hidden_state = &d_last[0], .cell_state = &d_last[1]};
+  const struct lstm_forward_pass forward_pass = {.input = &input, .first_states = &first_states};
+  const struct lstm_backward_pass backward_pass = {.d_last_states = &d_last_states};
+  enum lstm_status forward_status = lstm_cell_forward(cell, &forward_pass);
+  enum lstm_status status = lstm_cell_backward(cell, &backward_pass);
+  size_t failures = sample_check_status("a forget gate with an infinite gradient: the sequence", forward_status, LSTM_OK);
+  failures += sample_check_status("a forget gate with an infinite gradient: the status", status, LSTM_RESULT_NOT_FINITE);
+  for (size_t i = 2; i < block_count; i++) {
+    bool is_finite = num_are_finite(blocks[i].gradient, blocks[i].count);
+    unit_test_begin_numbered_case("the gradient beside that of the forget gate, block", i);
+    failures += unit_test_report("its numbers", "they are finite", is_finite);
+    unit_test_end_case();
+  }
+  lstm_cell_destroy(&cell);
+  return failures;
+}
+
+/**
  * Check what a cell says when its states aren't finite: two weights that are infinite beside the
  * inputs, one with each sign, have no sum.
  *
@@ -925,6 +971,7 @@ size_t run_cell_unit_tests(void) {
   failures += check_infinite_states();
   failures += check_wrong_backward_passes();
   failures += check_infinite_gradients();
+  failures += check_infinite_forget_gate();
   failures += check_infinite_results();
   return failures;
 }

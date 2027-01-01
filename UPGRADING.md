@@ -30,7 +30,10 @@ changes in a program with matrices is in
   program knows which distance is near enough, so `right_share` is NaN there.
 - **Nothing is logged.** Version 2 wrote the reason of a refusal through liblogger. Now the status
   says it, and `lstm_status_text()` has the sentence. For a file, `struct lstm_error` has the reason
-  and its place.
+  and its place, and `lstm_error_text()` makes one sentence of both.
+- **The text of a model** has the titles `Candidate` and `Output`, in place of `Candidate Gate` and
+  `Cell Output`. A learning rate stands there as short as it can be, such as `0.1` or `1e-15`, and
+  not with 13 decimals.
 - **The numbers in a file are shorter,** such as `0.1` in place of `0.10000000000000001`. They are
   the same numbers, and version 2 can open the file of a model that version 3 wrote. It can't open
   that of an encoder-decoder, which has a new form.

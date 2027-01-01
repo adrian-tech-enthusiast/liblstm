@@ -125,7 +125,7 @@ enum lstm_status lstm_internal_model_draw(const struct lstm_model *model, prng_u
  *   How many steps the sequence has.
  *
  * @return enum lstm_status
- *   LSTM_OK, or LSTM_NO_MEMORY.
+ *   LSTM_OK, or LSTM_NO_MEMORY. The model has the room from before then.
  */
 enum lstm_status lstm_internal_model_reserve(struct lstm_model *model, size_t step_count);
 
@@ -169,7 +169,7 @@ double lstm_internal_model_compare(const struct lstm_model *model, const struct 
  *   The expected outputs, a row for each of the last steps.
  *
  * @return size_t
- *   How many are right. Numbers are neither right nor wrong, and give 0.
+ *   How many are right. Numbers are neither right nor wrong, so for them the count says nothing.
  */
 size_t lstm_internal_model_count_right(const struct lstm_model *model, const struct matrix *expected);
 

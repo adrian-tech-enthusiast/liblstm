@@ -234,6 +234,7 @@ static size_t check_known_values(void) {
     enum lstm_status status = lstm_pair_predict(scene.pair, MOST_WRITTEN, &scene.inputs[0], &answer);
     unit_test_begin_numbered_case("the known pair, round", round);
     failures += sample_check_status("the status of an answer", status, LSTM_OK);
+    failures += unit_test_report("the answer", "it is there", answer != NULL);
     if (answer != NULL) {
       failures += unit_test_report("the answer", "it has a row for each step", answer->row_count == MOST_WRITTEN && answer->column_count == CLASS_COUNT);
       failures += unit_test_close_array("the answer", tolerance, answer->items, greedy_answer, MOST_WRITTEN * CLASS_COUNT);
@@ -263,6 +264,7 @@ static size_t check_known_values(void) {
   struct matrix *answer = NULL;
   status = lstm_pair_predict(scene.pair, 1, &scene.inputs[0], &answer);
   failures += sample_check_status("an answer of one step: the status", status, LSTM_OK);
+  failures += unit_test_report("an answer of one step", "it is there", answer != NULL);
   if (answer != NULL) {
     failures += unit_test_size("an answer of one step: its rows", answer->row_count, 1);
     failures += unit_test_close_array("an answer of one step", tolerance, answer->items, greedy_answer, CLASS_COUNT);
@@ -306,6 +308,13 @@ static size_t check_right_share(void) {
   enum lstm_status status = lstm_pair_measure(scene.pair, scene.examples, QUESTION_COUNT, &measure);
   size_t failures = sample_check_status("a pair that says what it reads: the status", status, LSTM_OK);
   failures += unit_test_value("a pair that says what it reads: the share of right answers", measure.right_share, 1.0 / 6.0);
+
+  // The other way round, the question without a right answer comes last.
+  const struct lstm_example turned_examples[] = {scene.examples[1], scene.examples[0]};
+  measure.right_share = SAMPLE_UNTOUCHED;
+  status = lstm_pair_measure(scene.pair, turned_examples, QUESTION_COUNT, &measure);
+  failures += sample_check_status("the questions the other way round: the status", status, LSTM_OK);
+  failures += unit_test_value("the questions the other way round: the share of right answers", measure.right_share, 1.0 / 6.0);
   lstm_pair_destroy(&scene.pair);
   return failures;
 }
@@ -523,6 +532,7 @@ static size_t check_equal_classes(void) {
   struct matrix *answer = NULL;
   enum lstm_status status = lstm_pair_predict(pair, 2, &question, &answer);
   size_t failures = sample_check_status("classes that are equally likely: the status", status, LSTM_OK);
+  failures += unit_test_report("classes that are equally likely", "there is an answer", answer != NULL);
   if (answer != NULL) {
     const double *first_step = answer->items;
     struct unit_test_tolerance tolerance = unit_test_within(TOLERANCE);

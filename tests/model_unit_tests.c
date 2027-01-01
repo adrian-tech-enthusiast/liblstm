@@ -1013,6 +1013,66 @@ static size_t check_infinite_results(void) {
   return failures;
 }
 
+/**
+ * Check a sequence whose states aren't finite: infinite weights have no product with a state of 0.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_infinite_states(void) {
+  const struct lstm_model_options options = get_options(LSTM_OUTPUT_NUMBER, PARAMETER_NO_LIMIT);
+  struct scene scene = create_scene(&options);
+  const struct parameter_block gate = sample_model_block(scene.model, "cell, output gate, weight");
+  num_fill((double)INFINITY, gate.values, gate.count);
+  size_t failures = refuse_example(&scene, "a result", "states that aren't finite", &scene.examples[2], LSTM_RESULT_NOT_FINITE);
+  struct matrix *output = NULL;
+  enum lstm_status status = lstm_model_predict(scene.model, scene.inputs[0], &output);
+  failures += sample_check_status("the prediction from states that aren't finite: the status", status, LSTM_RESULT_NOT_FINITE);
+  failures += unit_test_null("the prediction from states that aren't finite", output);
+  free_scene(&scene);
+  return failures;
+}
+
+/**
+ * Check a sequence of which one step in the middle has an infinite output. The right steps behind
+ * it don't hide that.
+ *
+ * Two gates are open and the forget gate is shut. So both states are 0 after an input of 0, and
+ * about 0.76 after one of 1. Two of the largest weights make more of that than a double can hold.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_one_infinite_step(void) {
+  const struct lstm_model_options options = {.input_size = 1, .states_size = 2, .output_size = 1, .output = LSTM_OUTPUT_NUMBER};
+  struct lstm_model *model = sample_create_model(&options, 1);
+  sample_set_model(model, NULL);
+  const struct parameter_block forget_bias = sample_model_block(model, "cell, forget gate, bias");
+  const struct parameter_block input_bias = sample_model_block(model, "cell, input gate, bias");
+  const struct parameter_block output_bias = sample_model_block(model, "cell, output gate, bias");
+  const struct parameter_block candidate = sample_model_block(model, "cell, candidate, weight");
+  const struct parameter_block output_weights = sample_model_block(model, "output, weight");
+  static const double candidate_weights[] = {50.0, 0.0, 0.0, 50.0, 0.0, 0.0};
+  num_copy(candidate_weights, candidate.values, candidate.count);
+  num_fill(-800.0, forget_bias.values, 2);
+  num_fill(800.0, input_bias.values, 2);
+  num_fill(800.0, output_bias.values, 2);
+  num_fill(DBL_MAX, output_weights.values, 2);
+  double steps[] = {0.0, 0.0, 0.0};
+  const struct matrix input = {.items = steps, .row_count = 3, .column_count = 1};
+  struct matrix *output = NULL;
+  enum lstm_status status = lstm_model_predict(model, &input, &output);
+  size_t failures = sample_check_status("three steps with a finite output: the status", status, LSTM_OK);
+  matrix_destroy(&output);
+  steps[1] = 1.0;
+  status = lstm_model_predict(model, &input, &output);
+  failures += sample_check_status("an infinite output in the middle: the status", status, LSTM_RESULT_NOT_FINITE);
+  failures += unit_test_null("an infinite output in the middle", output);
+  matrix_destroy(&output);
+  lstm_model_destroy(&model);
+  return failures;
+}
+
 /** {@inheritdoc} */
 size_t run_model_unit_tests(void) {
   size_t failures = check_updates();
@@ -1031,5 +1091,7 @@ size_t run_model_unit_tests(void) {
   failures += check_refused_arguments();
   failures += check_list_and_end();
   failures += check_infinite_results();
+  failures += check_infinite_states();
+  failures += check_one_infinite_step();
   return failures;
 }
