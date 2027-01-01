@@ -1,15 +1,15 @@
 # The libraries this one needs, in dependency order: name, tag, and public or private.
-libnum v1.9.0 public
-liballocator v3.3.0 public
-liblogger v2.2.0 public
-libmatrixmath v4.4.0 public
-libactivation v3.1.0 public
-libloss v2.3.0 public
-libstr v5.8.0 public
-libfile v3.7.0 public
-libjson v5.3.0 public
-libmatrixmath_serializer v4.1.0 public
-# The README's example and the tests draw their random numbers with it. The library doesn't use it.
-libprng v3.2.0 public
-# Only the tests use it.
-libtest v3.4.0 public tests
+libnum v2.2.0 public
+libutf8 v1.0.1 public
+liballocator v4.2.0 public
+libmatrixmath v5.1.0 public
+libstr v6.3.0 public
+libfile v4.2.0 public
+libjson v6.2.0 public
+libmatrixmath_serializer v5.0.0 public
+libparameter v1.0.0 public
+libactivation v4.0.0 public
+libloss v3.0.0 public
+libprng v4.0.0 public
+libtest v4.0.0 public tests
+libgradientcheck v1.0.0 public tests
