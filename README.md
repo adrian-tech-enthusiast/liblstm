@@ -303,11 +303,13 @@ with:
 72+8 =  80
 16+21 =  37
 38+31 =  69
-992 of 1000 sums that it has never seen are right.
+995 of 1000 sums that it has never seen are right.
 ```
 
-Another seed gives other first weights: `./add_text 2` gets 998 right. Each of the seeds 1 to 10
-gets from 992 to 998. A run takes about 20 seconds on one core of the same processor.
+Another seed gives other first weights: `./add_text 2` gets 997 right. Nine of the seeds 1 to 10 get
+from 991 to 997. The seed 9 gets 951, because the loss goes up again shortly before the end, and
+this training keeps the last weights and not the best ones. A run takes about 16 seconds on one core
+of the same processor.
 
 ### Characters, words and other classes
 
