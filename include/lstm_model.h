@@ -361,10 +361,10 @@ enum lstm_status lstm_model_write_text(const struct lstm_model *model, FILE *str
  *   Receives the reason of a refusal. It may be NULL.
  *
  * @return enum lstm_status
- *   LSTM_OK, or why the file isn't written: LSTM_BAD_ARGUMENT, LSTM_RESULT_NOT_FINITE for a weight
- *   that isn't finite, LSTM_WRITE_FAILED, or LSTM_NO_MEMORY. An earlier file is then as it was, but
- *   for one case: the new file has its name already, and the system can't say that the folder is on
- *   the disk.
+ *   LSTM_OK when the file is on the disk. LSTM_NAME_NOT_SYNCED when it is written and has its name,
+ *   and only the folder can't be written to the disk. After every other answer an earlier file is
+ *   as it was: LSTM_BAD_ARGUMENT, LSTM_RESULT_NOT_FINITE for a weight that isn't finite,
+ *   LSTM_WRITE_FAILED, or LSTM_NO_MEMORY.
  */
 enum lstm_status lstm_model_save(const struct lstm_model *model, const char *path, struct lstm_error *error);
 

@@ -311,7 +311,7 @@ enum lstm_status lstm_pair_write_text(const struct lstm_pair *pair, FILE *stream
  *   Receives the reason of a refusal. It may be NULL.
  *
  * @return enum lstm_status
- *   LSTM_OK, or a refusal of lstm_model_save().
+ *   LSTM_OK, or another answer of lstm_model_save().
  */
 enum lstm_status lstm_pair_save(const struct lstm_pair *pair, const char *path, struct lstm_error *error);
 

@@ -5,7 +5,7 @@ liballocator v4.2.0 public
 libmatrixmath v5.1.0 public
 libstr v6.3.0 public
 libfile v4.2.0 public
-libjson v6.1.0 public
+libjson v6.2.0 public
 libmatrixmath_serializer v5.0.0 public
 libparameter v1.0.0 public
 libactivation v4.0.0 public

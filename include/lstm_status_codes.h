@@ -96,7 +96,8 @@ enum lstm_status {
   LSTM_READ_FAILED = 8,
 
   /**
-   * The system refused to write a file, or a stream didn't take a text.
+   * The system refused to write a file, and an earlier one is as it was. The error has its number.
+   * Or a stream didn't take a text.
    */
   LSTM_WRITE_FAILED = 9,
 
@@ -104,6 +105,13 @@ enum lstm_status {
    * The generator of the program gave a number that isn't in [0, 1).
    */
   LSTM_CALLBACK_FAILED = 10,
+
+  /**
+   * A file is saved: it is complete and has its name. Only waiting until the name is on the disk
+   * has failed, so after a power cut the earlier file can be there again. The error has the
+   * system's number.
+   */
+  LSTM_NAME_NOT_SYNCED = 11,
 };
 
 /**
@@ -134,8 +142,8 @@ struct lstm_error {
   size_t column;
 
   /**
-   * The number that the system gave for a read or a write that failed, as errno has it. 0 when the
-   * system refused nothing.
+   * The number that the system gave for a read or a write that failed, or for a name that isn't on
+   * the disk, as errno has it. 0 when the system refused nothing.
    *
    * @var int system_error.
    */

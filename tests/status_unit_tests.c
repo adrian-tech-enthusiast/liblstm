@@ -67,7 +67,8 @@ static const struct status_case status_cases[] = {
   {"the sentence for LSTM_READ_FAILED", LSTM_READ_FAILED, "The system refused to read a file."},
   {"the sentence for LSTM_WRITE_FAILED", LSTM_WRITE_FAILED, "The system refused to write a file, or a stream didn't take a text."},
   {"the sentence for LSTM_CALLBACK_FAILED", LSTM_CALLBACK_FAILED, "The generator of the program gave a number that isn't in [0, 1)."},
-  {"the sentence for the number behind them", (enum lstm_status)(LSTM_CALLBACK_FAILED + 1), "This number is no status of liblstm."},
+  {"the sentence for LSTM_NAME_NOT_SYNCED", LSTM_NAME_NOT_SYNCED, "The file is written, and its name may not be on the disk."},
+  {"the sentence for the number behind them", (enum lstm_status)(LSTM_NAME_NOT_SYNCED + 1), "This number is no status of liblstm."},
   {"the sentence for the number before them", (enum lstm_status)-1, "This number is no status of liblstm."},
 };
 

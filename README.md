@@ -56,9 +56,9 @@ libraries come first:
 | [libprng](https://github.com/adrian-tech-enthusiast/libprng#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libprng/releases/tag/v4.0.0) or later | draws the first weights from the generator of your program |
 | [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath#installation) | [5.1.0](https://github.com/adrian-tech-enthusiast/libmatrixmath/releases/tag/v5.1.0) or later | has the vectors and matrices that your program gives and gets |
 | [libparameter](https://github.com/adrian-tech-enthusiast/libparameter#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libparameter/releases/tag/v1.0.0) or later | has the list of the weights and biases, and limits the gradient |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.3.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.3.0) or later | builds the texts of a file for libjson |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.3.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.3.0) or later | writes texts and numbers, here and for libjson |
 | [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.2.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.2.0) or later | reads and writes files for libjson |
-| [libjson](https://github.com/adrian-tech-enthusiast/libjson#installation) | [6.1.0](https://github.com/adrian-tech-enthusiast/libjson/releases/tag/v6.1.0) or later | reads and writes JSON |
+| [libjson](https://github.com/adrian-tech-enthusiast/libjson#installation) | [6.2.0](https://github.com/adrian-tech-enthusiast/libjson/releases/tag/v6.2.0) or later | reads and writes JSON |
 | [libmatrixmath_serializer](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer#installation) | [5.0.0](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer/releases/tag/v5.0.0) or later | turns weights into JSON, and JSON into weights |
 
 The build also needs these four, which are only headers. `.github/build.sh` fetches them. A program
@@ -66,7 +66,7 @@ that uses liblstm doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.1.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.1.0) or later | answers small questions about numbers, and has the steps with arrays |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | answers small questions about numbers, and has the steps with arrays |
 | [libutf8](https://github.com/adrian-tech-enthusiast/libutf8#installation) | [1.0.1](https://github.com/adrian-tech-enthusiast/libutf8/releases/tag/v1.0.1) or later | looks at characters for libstr and libjson |
 | [libactivation](https://github.com/adrian-tech-enthusiast/libactivation#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libactivation/releases/tag/v4.0.0) or later | has the sigmoid, the `tanh()` and the softmax |
 | [libloss](https://github.com/adrian-tech-enthusiast/libloss#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/libloss/releases/tag/v3.0.0) or later | has the loss of each kind of output, and its derivative |
@@ -456,7 +456,8 @@ Every function that can fail gives an `enum lstm_status`:
 | `LSTM_RESULT_NOT_FINITE` | the numbers of your program are right, and a result isn't finite: the weights have become too large, and a lower learning rate can help |
 | `LSTM_TOO_LARGE` | the sizes need more numbers than can be counted, or a file is above your limit |
 | `LSTM_WRONG_FORM` | a file isn't the file of a whole model, or of a whole pair |
-| `LSTM_READ_FAILED`, `LSTM_WRITE_FAILED` | the system refused to read or to write |
+| `LSTM_READ_FAILED`, `LSTM_WRITE_FAILED` | the system refused to read or to write. An earlier file is as it was |
+| `LSTM_NAME_NOT_SYNCED` | a file is saved, and only its name may not be on the disk yet |
 | `LSTM_CALLBACK_FAILED` | your generator gave a number that isn't in [0, 1) |
 
 After a refusal every weight is as it was, and so is each place for a result, but for a pointer to

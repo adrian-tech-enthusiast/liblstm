@@ -31,6 +31,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <allocator_counter.h>
+#include <json_file.h>
 #include <num.h>
 #include <test.h>
 #include <test_damaged_texts.h>
@@ -759,6 +760,90 @@ static size_t check_full_disk(void) {
 }
 
 /**
+ * Whether the disk of these tests refuses to sync the folder of a new file.
+ */
+static bool is_folder_refused;
+
+/**
+ * Save a tree as libjson does it, under the name that the linker gives its function.
+ *
+ * @param const struct json *node
+ *   The tree.
+ * @param const char *path
+ *   The path of the file.
+ * @param struct json_error *error
+ *   Receives the reason of a refusal. It can be NULL.
+ *
+ * @return enum json_status
+ *   JSON_OK when the file is on the disk. Otherwise why not.
+ */
+enum json_status __real_json_save(const struct json *node, const char *path, struct json_error *error);
+
+/**
+ * Take the place of json_save(): it does the same. When the folder is refused, it gives the answer
+ * of libjson for that, after the file is written.
+ *
+ * @param const struct json *node
+ *   The tree.
+ * @param const char *path
+ *   The path of the file.
+ * @param struct json_error *error
+ *   Receives the reason of a refusal.
+ *
+ * @return enum json_status
+ *   JSON_OK when the file is on the disk. Otherwise why not.
+ */
+enum json_status __wrap_json_save(const struct json *node, const char *path, struct json_error *error);
+
+/** {@inheritdoc} */
+enum json_status __wrap_json_save(const struct json *node, const char *path, struct json_error *error) {
+  enum json_status status = __real_json_save(node, path, error);
+  if (status != JSON_OK || !is_folder_refused) {
+    return status;
+  }
+  *error = (struct json_error){.status = JSON_NAME_NOT_SYNCED, .system_error = EIO, .reason = "the folder isn't on the disk"};
+  return JSON_NAME_NOT_SYNCED;
+}
+
+/**
+ * Check a folder that can't be written to the disk, for a model and for a pair: the file is there,
+ * and the answer is another one than for a file that isn't written.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_refused_folder(void) {
+  static const char *const names[] = {"a model in a folder that can't be synced", "a pair in a folder that can't be synced"};
+  const struct lstm_model_options model_options = {.input_size = 1, .states_size = 1, .output_size = 1, .output = LSTM_OUTPUT_NUMBER};
+  const struct lstm_pair_options pair_options = {.input_size = 1, .states_size = 1, .class_count = 2};
+  struct lstm_model *model = sample_create_model(&model_options, 1);
+  struct lstm_pair *pair = sample_create_pair(&pair_options, 1);
+  size_t failures = 0;
+  for (size_t i = 0; i < 2; i++) {
+    struct lstm_error error = {.status = LSTM_OK};
+    (void)unlink(TEST_PATH); // The file of the model is there for the pair.
+    is_folder_refused = true;
+    enum lstm_status status = (i == 0) ? lstm_model_save(model, TEST_PATH, &error) : lstm_pair_save(pair, TEST_PATH, &error);
+    is_folder_refused = false;
+    struct lstm_model *opened_model = NULL;
+    struct lstm_pair *opened_pair = NULL;
+    enum lstm_status open_status = (i == 0) ? lstm_model_open(TEST_PATH, LSTM_NO_LIMIT, &opened_model, NULL) : lstm_pair_open(TEST_PATH, LSTM_NO_LIMIT, &opened_pair, NULL);
+    lstm_model_destroy(&opened_model);
+    lstm_pair_destroy(&opened_pair);
+    unit_test_begin_case(names[i]);
+    failures += sample_check_status("the status", status, LSTM_NAME_NOT_SYNCED);
+    failures += sample_check_status("the status of the error", error.status, LSTM_NAME_NOT_SYNCED);
+    failures += unit_test_int("the number of the system", error.system_error, EIO);
+    failures += unit_test_text("the reason", error.reason, "the folder isn't on the disk");
+    failures += sample_check_status("opening the file", open_status, LSTM_OK);
+    unit_test_end_case();
+  }
+  lstm_model_destroy(&model);
+  lstm_pair_destroy(&pair);
+  return failures;
+}
+
+/**
  * A path that can't be opened.
  */
 struct wrong_path {
@@ -903,6 +988,7 @@ size_t run_model_file_unit_tests(void) {
   failures += check_damaged_files();
   failures += check_refused_saves();
   failures += check_full_disk();
+  failures += check_refused_folder();
   failures += check_refused_opens();
   failures += check_missing_memory();
 

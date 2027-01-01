@@ -93,7 +93,8 @@ enum lstm_status lstm_internal_file_refuse_member(const struct lstm_file_part *p
 }
 
 /**
- * Give the status for a file that libjson refused to read or to write.
+ * Give the status for a file that libjson refused to read or to write. A file that is written, and
+ * whose name only isn't on the disk, isn't refused: lstm_internal_file_save() has its status.
  *
  * @param const struct json_error *cause
  *   What libjson says.
@@ -125,6 +126,7 @@ static enum lstm_status find_status(const struct json_error *cause) {
     case JSON_MEMBER_MISSING:
     case JSON_MEMBER_UNKNOWN:
     case JSON_MEMBER_TWICE:
+    case JSON_NAME_NOT_SYNCED:
     default:
       return LSTM_WRONG_FORM;
   }
@@ -154,7 +156,7 @@ enum lstm_status lstm_internal_file_save(struct json *tree, const char *path, st
     return LSTM_OK;
   }
   const struct lstm_file_part whole_file = {.object = NULL, .prefix = "", .error = error};
-  enum lstm_status status = find_status(&cause);
+  enum lstm_status status = (json_status == JSON_NAME_NOT_SYNCED) ? LSTM_NAME_NOT_SYNCED : find_status(&cause);
   return hand_over(&whole_file, status, "", &cause);
 }
 
