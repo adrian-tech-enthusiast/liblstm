@@ -79,7 +79,8 @@ static bool write_layer(const char *title, const struct lstm_layer *layer, FILE 
 static bool write_gates(const struct lstm_cell *cell, FILE *stream) {
   bool is_written = true;
   for (size_t gate = 0; gate < LSTM_GATE_COUNT && is_written; gate++) {
-    is_written = write_layer(gate_titles[gate], &cell->gates[gate], stream);
+    const struct lstm_layer layer = lstm_internal_cell_find_gate(cell, gate);
+    is_written = write_layer(gate_titles[gate], &layer, stream);
   }
   return is_written;
 }
@@ -105,7 +106,8 @@ enum lstm_status lstm_model_write_text(const struct lstm_model *model, FILE *str
   is_written = is_written && fprintf(stream, "- States Size: [%zu]\n- Output Kind: [%d]\n", options->states_size, (int)options->output) >= 0;
   is_written = is_written && fprintf(stream, "- Learning Rate: [%s]\n", rate) >= 0;
   is_written = is_written && write_gates(model->cell, stream);
-  return (is_written && write_layer(OUTPUT_TITLE, &model->output_layer, stream)) ? LSTM_OK : LSTM_WRITE_FAILED;
+  const struct lstm_layer output_layer = lstm_internal_model_find_output(model);
+  return (is_written && write_layer(OUTPUT_TITLE, &output_layer, stream)) ? LSTM_OK : LSTM_WRITE_FAILED;
 }
 
 /** {@inheritdoc} */
@@ -123,5 +125,6 @@ enum lstm_status lstm_pair_write_text(const struct lstm_pair *pair, FILE *stream
   is_written = is_written && fprintf(stream, "- Decoder Learning Rate: [%s]\n", decoder_rate) >= 0;
   is_written = is_written && fprintf(stream, "============= Encoder =============\n") >= 0 && write_gates(pair->encoder, stream);
   is_written = is_written && fprintf(stream, "============= Decoder =============\n") >= 0 && write_gates(pair->decoder->cell, stream);
-  return (is_written && write_layer(OUTPUT_TITLE, &pair->decoder->output_layer, stream)) ? LSTM_OK : LSTM_WRITE_FAILED;
+  const struct lstm_layer output_layer = lstm_internal_model_find_output(pair->decoder);
+  return (is_written && write_layer(OUTPUT_TITLE, &output_layer, stream)) ? LSTM_OK : LSTM_WRITE_FAILED;
 }

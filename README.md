@@ -56,6 +56,7 @@ libraries come first:
 | [libprng](https://github.com/adrian-tech-enthusiast/libprng#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libprng/releases/tag/v4.0.0) or later | draws the first weights from the generator of your program |
 | [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath#installation) | [5.1.0](https://github.com/adrian-tech-enthusiast/libmatrixmath/releases/tag/v5.1.0) or later | has the vectors and matrices that your program gives and gets |
 | [libparameter](https://github.com/adrian-tech-enthusiast/libparameter#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libparameter/releases/tag/v1.0.0) or later | has the list of the weights and biases, and limits the gradient |
+| [libdense](https://github.com/adrian-tech-enthusiast/libdense#installation) | [5.1.0](https://github.com/adrian-tech-enthusiast/libdense/releases/tag/v5.1.0) or later | has the layers of a cell and of a model, and their gradients |
 | [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.3.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.3.0) or later | writes texts and numbers, here and for libjson |
 | [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.2.0](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.2.0) or later | reads and writes files for libjson |
 | [libjson](https://github.com/adrian-tech-enthusiast/libjson#installation) | [6.2.0](https://github.com/adrian-tech-enthusiast/libjson/releases/tag/v6.2.0) or later | reads and writes JSON |
@@ -302,11 +303,13 @@ with:
 72+8 =  80
 16+21 =  37
 38+31 =  69
-992 of 1000 sums that it has never seen are right.
+995 of 1000 sums that it has never seen are right.
 ```
 
-Another seed gives other first weights: `./add_text 2` gets 998 right. Each of the seeds 1 to 10
-gets from 992 to 998. A run takes about 20 seconds on one core of the same processor.
+Another seed gives other first weights: `./add_text 2` gets 997 right. Nine of the seeds 1 to 10 get
+from 991 to 997. The seed 9 gets 951, because the loss goes up again shortly before the end, and
+this training keeps the last weights and not the best ones. A run takes about 16 seconds on one core
+of the same processor.
 
 ### Characters, words and other classes
 
@@ -387,7 +390,7 @@ With the static libraries, the program needs none of them when it runs. Each one
 that it calls:
 
 ```bash
-gcc -o my_program my_program.c liblstm.a libparameter.a libmatrixmath_serializer.a libjson.a libfile.a libstr.a libmatrixmath.a libprng.a liballocator.a -lm
+gcc -o my_program my_program.c liblstm.a libdense.a libparameter.a libmatrixmath_serializer.a libjson.a libfile.a libstr.a libmatrixmath.a libprng.a liballocator.a -lm
 ```
 
 ## API
@@ -519,8 +522,8 @@ Each file of `src/` is one part, and each one calls only those above it:
 |---|---|
 | `status_codes.c` | has the sentence of each status, and writes the one of an error |
 | `check.c` | answers questions about the matrices and the vectors of a program |
-| `layer.c` | has a layer: its first weights, its sums, and the gradients that go back through it |
-| `cell.c` | creates a cell of four layers, makes room for the steps of a sequence, and frees it |
+| `layer.c` | hands rows to the dense layers of libdense, forward and back. It finds a single gate in the one dense layer that a cell has, and draws the first weights |
+| `cell.c` | creates a cell, whose four layers are one dense layer, makes room for the steps of a sequence, and frees it |
 | `cell_forward.c` | sends a sequence through a cell, from the first step to the last one |
 | `cell_backward.c` | sends the gradient back through the steps, from the last one to the first |
 | `output.c` | knows the three kinds of output: how each is shown, what may be expected of it, its loss, and which answers are right |

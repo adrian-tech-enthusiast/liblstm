@@ -61,7 +61,8 @@ enum lstm_status lstm_model_save(const struct lstm_model *model, const char *pat
   double gradient_limit = isfinite(options->gradient_limit) ? options->gradient_limit : 0.0;
   json_add_double(object, "gradient_limit", gradient_limit);
   lstm_internal_file_add_cell(object, model->cell);
-  lstm_internal_file_add_output(object, &model->output_layer);
+  const struct lstm_layer output_layer = lstm_internal_model_find_output(model);
+  lstm_internal_file_add_output(object, &output_layer);
   return lstm_internal_file_save(object, path, error);
 }
 
@@ -149,7 +150,8 @@ static enum lstm_status read_weights(const struct lstm_file_part *part, const st
   }
   status = lstm_internal_file_read_cell(part, (*model_out)->cell);
   if (status == LSTM_OK) {
-    status = lstm_internal_file_read_output(part, &(*model_out)->output_layer);
+    const struct lstm_layer output_layer = lstm_internal_model_find_output(*model_out);
+    status = lstm_internal_file_read_output(part, &output_layer);
   }
   if (status != LSTM_OK) {
     lstm_model_destroy(model_out);

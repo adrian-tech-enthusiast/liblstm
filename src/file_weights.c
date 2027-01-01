@@ -81,7 +81,8 @@ static void add_layer(struct json *object, const struct layer_names *names, cons
 /** {@inheritdoc} */
 void lstm_internal_file_add_cell(struct json *object, const struct lstm_cell *cell) {
   for (size_t gate = 0; gate < LSTM_GATE_COUNT; gate++) {
-    add_layer(object, &gate_names[gate], &cell->gates[gate]);
+    const struct lstm_layer layer = lstm_internal_cell_find_gate(cell, gate);
+    add_layer(object, &gate_names[gate], &layer);
   }
 }
 
@@ -185,7 +186,8 @@ static enum lstm_status read_layer(const struct lstm_file_part *part, const stru
 enum lstm_status lstm_internal_file_read_cell(const struct lstm_file_part *part, const struct lstm_cell *cell) {
   enum lstm_status status = LSTM_OK;
   for (size_t gate = 0; gate < LSTM_GATE_COUNT && status == LSTM_OK; gate++) {
-    status = read_layer(part, &gate_names[gate], &cell->gates[gate]);
+    const struct lstm_layer layer = lstm_internal_cell_find_gate(cell, gate);
+    status = read_layer(part, &gate_names[gate], &layer);
   }
   return status;
 }

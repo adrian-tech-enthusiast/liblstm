@@ -22,8 +22,8 @@
  * the 10,000 questions is kept out of the training, and at the end the pair answers them.
  *
  * Compile it with:
- *   gcc -O2 -o add_text add_text.c -llstm -lparameter -lmatrixmath_serializer -ljson -lfile \
- *     -lstr -lmatrixmath -lprng -lallocator -lm
+ *   gcc -O2 -o add_text add_text.c -llstm -ldense -lparameter -lmatrixmath_serializer -ljson \
+ *     -lfile -lstr -lmatrixmath -lprng -lallocator -lm
  */
 
 #include <stdio.h>

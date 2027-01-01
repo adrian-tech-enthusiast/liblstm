@@ -35,17 +35,12 @@
 /**
  * How many arrays a cell has beside those of its layers and of its steps.
  */
-#define OWN_ARRAYS (LSTM_GATE_COUNT + 3)
-
-/**
- * How many arrays a cell has beside those of its steps.
- */
-#define CELL_ARRAYS ((LSTM_GATE_COUNT * LSTM_LAYER_ARRAYS) + OWN_ARRAYS)
+#define CELL_ARRAYS 5
 
 /**
  * How many arrays the steps have.
  */
-#define STEP_ARRAYS (LSTM_STEP_PART_COUNT + 2)
+#define STEP_ARRAYS 5
 
 /**
  * What the layers are called in the list of the parameters, each at its place of enum
@@ -59,23 +54,20 @@ static const char *const gate_names[LSTM_GATE_COUNT] = {
 };
 
 /**
- * List the arrays of a cell, but for those of its steps.
+ * List the arrays of a cell, but for those of its layers and of its steps.
  *
  * @param struct lstm_cell *cell
- *   The cell, whose sizes are set, also those of its layers.
+ *   The cell, whose sizes are set.
  * @param struct allocator_array *arrays_out
  *   Receives CELL_ARRAYS arrays.
  */
 static void list_arrays(struct lstm_cell *cell, struct allocator_array *arrays_out) {
   size_t states_size = cell->shape.states_size;
-  struct allocator_array *own = &arrays_out[LSTM_GATE_COUNT * LSTM_LAYER_ARRAYS];
-  for (size_t gate = 0; gate < LSTM_GATE_COUNT; gate++) {
-    lstm_internal_layer_list_arrays(&cell->gates[gate], &arrays_out[gate * LSTM_LAYER_ARRAYS]);
-    own[gate] = (struct allocator_array){.doubles = &cell->d_sums[gate], .count = states_size};
-  }
-  own[LSTM_GATE_COUNT] = (struct allocator_array){.doubles = &cell->first_cell_state, .count = states_size};
-  own[LSTM_GATE_COUNT + 1] = (struct allocator_array){.doubles = &cell->d_hidden_state, .count = states_size};
-  own[LSTM_GATE_COUNT + 2] = (struct allocator_array){.doubles = &cell->d_cell_state, .count = states_size};
+  arrays_out[0] = (struct allocator_array){.doubles = &cell->d_sums, .count = allocator_size_multiply(LSTM_GATE_COUNT, states_size)};
+  arrays_out[1] = (struct allocator_array){.doubles = &cell->d_read, .count = allocator_size_add(cell->shape.input_size, states_size)};
+  arrays_out[2] = (struct allocator_array){.doubles = &cell->first_cell_state, .count = states_size};
+  arrays_out[3] = (struct allocator_array){.doubles = &cell->d_hidden_state, .count = states_size};
+  arrays_out[4] = (struct allocator_array){.doubles = &cell->d_cell_state, .count = states_size};
 }
 
 /**
@@ -90,30 +82,36 @@ static void list_arrays(struct lstm_cell *cell, struct allocator_array *arrays_o
  */
 static void list_step_arrays(const struct lstm_cell_shape *shape, struct lstm_steps *steps, struct allocator_array *arrays_out) {
   size_t read_size = shape->input_size + shape->states_size;
-  for (size_t part = 0; part < LSTM_STEP_PART_COUNT; part++) {
-    arrays_out[part] = (struct allocator_array){.doubles = &steps->parts[part], .count = allocator_size_multiply(steps->capacity, shape->states_size)};
-  }
-  arrays_out[LSTM_STEP_PART_COUNT] = (struct allocator_array){.doubles = &steps->reads, .count = allocator_size_multiply(steps->capacity, read_size)};
-  arrays_out[LSTM_STEP_PART_COUNT + 1] = (struct allocator_array){.doubles = &steps->d_inputs, .count = allocator_size_multiply(steps->capacity, shape->input_size)};
+  size_t states_count = allocator_size_multiply(steps->capacity, shape->states_size);
+  arrays_out[0] = (struct allocator_array){.doubles = &steps->reads, .count = allocator_size_multiply(steps->capacity, read_size)};
+  arrays_out[1] = (struct allocator_array){.doubles = &steps->gate_values, .count = allocator_size_multiply(LSTM_GATE_COUNT, states_count)};
+  arrays_out[2] = (struct allocator_array){.doubles = &steps->cell_states, .count = states_count};
+  arrays_out[3] = (struct allocator_array){.doubles = &steps->hidden_states, .count = states_count};
+  arrays_out[4] = (struct allocator_array){.doubles = &steps->d_inputs, .count = allocator_size_multiply(steps->capacity, shape->input_size)};
 }
 
 /**
- * Make the arrays of a cell whose sizes are set.
+ * Make the layers and the arrays of a cell whose sizes are set.
  *
  * @param struct lstm_cell *cell
- *   The cell.
+ *   The cell. It can be destroyed also after a failure.
  *
  * @return enum lstm_status
- *   LSTM_OK, LSTM_TOO_LARGE, or LSTM_NO_MEMORY. Then none of the arrays is there.
+ *   LSTM_OK, LSTM_TOO_LARGE, or LSTM_NO_MEMORY.
  */
-static enum lstm_status create_arrays(struct lstm_cell *cell) {
+static enum lstm_status create_parts(struct lstm_cell *cell) {
+  size_t read_size = allocator_size_add(cell->shape.input_size, cell->shape.states_size);
+  size_t sum_count = allocator_size_multiply(LSTM_GATE_COUNT, cell->shape.states_size);
+  enum lstm_status layer_status = lstm_internal_layer_create(read_size, sum_count, &cell->gates);
+  if (layer_status != LSTM_OK) {
+    return layer_status;
+  }
+
+  // The weights of the layers are more numbers than each of these arrays has. So no size is too
+  // large here.
   struct allocator_array arrays[CELL_ARRAYS];
   list_arrays(cell, arrays);
-  enum allocator_status status = allocator_create_arrays(arrays, CELL_ARRAYS);
-  if (status == ALLOCATOR_TOO_LARGE) {
-    return LSTM_TOO_LARGE;
-  }
-  return (status == ALLOCATOR_OK) ? LSTM_OK : LSTM_NO_MEMORY;
+  return (allocator_create_arrays(arrays, CELL_ARRAYS) == ALLOCATOR_OK) ? LSTM_OK : LSTM_NO_MEMORY;
 }
 
 /** {@inheritdoc} */
@@ -127,13 +125,9 @@ enum lstm_status lstm_internal_cell_create_zeros(const struct lstm_cell_shape *s
     return LSTM_NO_MEMORY;
   }
   cell->shape = *shape;
-  for (size_t gate = 0; gate < LSTM_GATE_COUNT; gate++) {
-    cell->gates[gate].input_size = allocator_size_add(shape->input_size, shape->states_size);
-    cell->gates[gate].output_size = shape->states_size;
-  }
-  enum lstm_status status = create_arrays(cell);
+  enum lstm_status status = create_parts(cell);
   if (status != LSTM_OK) {
-    allocator_free(cell);
+    lstm_cell_destroy(&cell);
     return status;
   }
   *cell_out = cell;
@@ -141,14 +135,16 @@ enum lstm_status lstm_internal_cell_create_zeros(const struct lstm_cell_shape *s
 }
 
 /** {@inheritdoc} */
-enum lstm_status lstm_internal_cell_draw(struct lstm_cell *cell, prng_uniform_function uniform, void *context) {
+enum lstm_status lstm_internal_cell_draw(const struct lstm_cell *cell, prng_uniform_function uniform, void *context) {
   for (size_t gate = 0; gate < LSTM_GATE_COUNT; gate++) {
-    enum lstm_status status = lstm_internal_layer_draw(&cell->gates[gate], uniform, context);
+    const struct lstm_layer layer = lstm_internal_cell_find_gate(cell, gate);
+    enum lstm_status status = lstm_internal_layer_draw(&layer, uniform, context);
     if (status != LSTM_OK) {
       return status;
     }
   }
-  num_fill(FORGET_GATE_BIAS, cell->gates[LSTM_STEP_FORGET_GATE].bias, cell->shape.states_size);
+  const struct lstm_layer forget_gate = lstm_internal_cell_find_gate(cell, LSTM_STEP_FORGET_GATE);
+  num_fill(FORGET_GATE_BIAS, forget_gate.bias, cell->shape.states_size);
   return LSTM_OK;
 }
 
@@ -193,6 +189,7 @@ void lstm_cell_destroy(struct lstm_cell **cell) {
   struct allocator_array arrays[CELL_ARRAYS];
   list_arrays(*cell, arrays);
   allocator_free_arrays(arrays, CELL_ARRAYS);
+  dense_layer_destroy(&(*cell)->gates);
   allocator_free(*cell);
   *cell = NULL;
 }
@@ -210,7 +207,7 @@ enum lstm_status lstm_internal_cell_reserve(struct lstm_cell *cell, size_t step_
   }
 
   // The new memory comes first. So a cell without enough memory can still run a short sequence.
-  struct lstm_steps steps = {.capacity = step_count, .reads = NULL, .parts = {NULL}, .d_inputs = NULL};
+  struct lstm_steps steps = {.capacity = step_count, .reads = NULL};
   struct allocator_array arrays[STEP_ARRAYS];
   list_step_arrays(&cell->shape, &steps, arrays);
   if (allocator_create_arrays(arrays, STEP_ARRAYS) != ALLOCATOR_OK) {
@@ -223,14 +220,31 @@ enum lstm_status lstm_internal_cell_reserve(struct lstm_cell *cell, size_t step_
 
 /** {@inheritdoc} */
 double* lstm_internal_cell_get_part(const struct lstm_cell *cell, enum lstm_step_part part, size_t step) {
-  return &cell->steps.parts[part][step * cell->shape.states_size];
+  size_t states_size = cell->shape.states_size;
+  if (part == LSTM_STEP_CELL_STATE) {
+    return &cell->steps.cell_states[step * states_size];
+  }
+  if (part == LSTM_STEP_HIDDEN_STATE) {
+    return &cell->steps.hidden_states[step * states_size];
+  }
+  return &cell->steps.gate_values[((step * LSTM_GATE_COUNT) + (size_t)part) * states_size];
+}
+
+/** {@inheritdoc} */
+struct lstm_layer lstm_internal_cell_find_gate(const struct lstm_cell *cell, size_t gate) {
+  size_t states_size = cell->shape.states_size;
+  return lstm_internal_layer_find(cell->gates, gate * states_size, states_size);
+}
+
+/** {@inheritdoc} */
+struct lstm_layer lstm_internal_cell_find_gates(const struct lstm_cell *cell) {
+  return lstm_internal_layer_find(cell->gates, 0, LSTM_GATE_COUNT * cell->shape.states_size);
 }
 
 /** {@inheritdoc} */
 void lstm_internal_cell_clear_gradient(const struct lstm_cell *cell) {
-  for (size_t gate = 0; gate < LSTM_GATE_COUNT; gate++) {
-    lstm_internal_layer_clear_gradient(&cell->gates[gate]);
-  }
+  const struct lstm_layer gates = lstm_internal_cell_find_gates(cell);
+  lstm_internal_layer_clear_gradient(&gates);
 }
 
 /**
@@ -242,10 +256,11 @@ void lstm_internal_cell_clear_gradient(const struct lstm_cell *cell) {
  *   The cell.
  */
 static void collect_parameters(struct parameter_collector *collector, void *context) {
-  struct lstm_cell *cell = context;
+  const struct lstm_cell *cell = context;
   for (size_t gate = 0; gate < LSTM_GATE_COUNT; gate++) {
+    struct lstm_layer layer = lstm_internal_cell_find_gate(cell, gate);
     struct parameter_part part = parameter_begin_part(collector, gate_names[gate]);
-    part.count = lstm_internal_layer_list_parameters(&cell->gates[gate], part.blocks, part.room);
+    part.count = lstm_internal_layer_list_parameters(&layer, part.blocks, part.room);
     parameter_end_part(collector, &part);
   }
 }

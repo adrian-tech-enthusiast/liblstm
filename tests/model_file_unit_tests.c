@@ -345,6 +345,32 @@ static const char first_version_text[] = "{\"format\":1,\"input_size\":1,\"state
 static const char today_text[] = "{\"format\":1,\"input_size\":1,\"states_size\":1,\"output_size\":1,\"output\":1,\"learning_rate\":0.1,\"gradient_limit\":0.3333333333333333,\"w_f\":[[0.4469711359264609,0.5388733467202712]],\"b_f\":[1.0002366276734342],\"w_i\":[[1.2421445941988267,1.3222177259811023]],\"b_i\":[0.001237346653906943],\"w_c\":[[0.47795596618097536,1.248793365803394]],\"b_c\":[0.012982884800727935],\"w_o\":[[1.0476952385324088,1.0830535351504544]],\"b_o\":[0.0014003316189513156],\"w_y\":[[0.17371249605330027]],\"b_y\":[0.07626708331626092]}";
 
 /**
+ * Check that the model in a file of version 1 predicts what version 2.3.1 predicts from it. The
+ * last digit can differ: version 2 adds the bias at the end of a sum, and this one begins with it.
+ *
+ * @param struct lstm_model *model
+ *   The model of the file.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_first_version_output(struct lstm_model *model) {
+  static const double expected[] = {0.52339443204543024, 0.51921893242071471, 0.54251588639099291};
+  double numbers[] = {0.5, -1.25, 2.0};
+  const struct matrix input = {.items = numbers, .row_count = 3, .column_count = 1};
+  struct matrix *output = NULL;
+  enum lstm_status status = lstm_model_predict(model, &input, &output);
+  size_t failures = sample_check_status("a file of version 1: the status of a prediction", status, LSTM_OK);
+  failures += unit_test_report("a file of version 1: the prediction", "it is there", output != NULL);
+  if (output != NULL) {
+    struct unit_test_tolerance tolerance = unit_test_within(1e-15);
+    failures += unit_test_close_array("a file of version 1: what version 2.3.1 predicts", tolerance, output->items, expected, 3);
+  }
+  matrix_destroy(&output);
+  return failures;
+}
+
+/**
  * Check that a file of version 1 is opened, and that the same numbers come out when the model is
  * saved again. Another order of the layers or of the members would show here.
  *
@@ -371,6 +397,7 @@ static size_t check_first_version(void) {
   failures += unit_test_identical("a file of version 1: each number", weights.items, numbers, weights.count);
   failures += sample_check_status("a file of version 1: saving it again", status, LSTM_OK);
   failures += unit_test_file_text("a file of version 1: the text that is saved again", TEST_SECOND_PATH, today_text);
+  failures += check_first_version_output(model);
   lstm_model_destroy(&model);
   return failures;
 }

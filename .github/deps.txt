@@ -11,5 +11,6 @@ libparameter v1.0.0 public
 libactivation v4.0.0 public
 libloss v3.0.0 public
 libprng v4.0.0 public
+libdense v5.1.0 public
 libtest v4.0.0 public tests
 libgradientcheck v1.0.0 public tests

@@ -195,7 +195,7 @@ static void collect_parameters(struct parameter_collector *collector, void *cont
   decoder.count = lstm_cell_list_parameters(pair->decoder->cell, decoder.blocks, decoder.room);
   parameter_end_part(collector, &decoder);
   struct parameter_part output = parameter_begin_part(collector, "output");
-  output.count = lstm_internal_layer_list_parameters(&pair->decoder->output_layer, output.blocks, output.room);
+  output.count = dense_layer_list_parameters(pair->decoder->output_layer, output.blocks, output.room);
   parameter_end_part(collector, &output);
 }
 
