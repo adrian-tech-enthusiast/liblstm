@@ -46,7 +46,7 @@
 /** {@inheritdoc} */
 enum lstm_status lstm_model_save(const struct lstm_model *model, const char *path, struct lstm_error *error) {
   if (model == NULL || path == NULL) {
-    return lstm_internal_file_refuse(error, LSTM_BAD_ARGUMENT, "the model or the path is missing");
+    return lstm_internal_file_refuse(error, LSTM_BAD_ARGUMENT, "the model or the path is NULL");
   }
   const struct lstm_model_options *options = &model->options;
   struct json *object = json_object();
@@ -146,7 +146,7 @@ static enum lstm_status read_options(const struct lstm_file_part *part, struct l
 static enum lstm_status read_weights(const struct lstm_file_part *part, const struct lstm_model_options *options, struct lstm_model **model_out) {
   enum lstm_status status = lstm_internal_model_create_zeros(options, model_out);
   if (status != LSTM_OK) {
-    return lstm_internal_file_refuse(part->error, status, "there is no memory for the model in the file");
+    return lstm_internal_file_refuse(part->error, status, "there is not enough memory");
   }
   status = lstm_internal_file_read_cell(part, (*model_out)->cell);
   if (status == LSTM_OK) {

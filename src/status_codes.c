@@ -38,7 +38,7 @@ const char* lstm_status_text(enum lstm_status status) {
     case LSTM_RESULT_NOT_FINITE:
       return "An output, the loss, the gradient or a new weight isn't finite. A lower learning rate can help.";
     case LSTM_TOO_LARGE:
-      return "The sizes need more numbers than a size_t can count, or a file is larger than its limit.";
+      return "A count or a size is too large for any array, or a file is larger than its limit.";
     case LSTM_WRONG_FORM:
       return "The file isn't the file of a whole model, or of a whole pair.";
     case LSTM_READ_FAILED:
@@ -46,7 +46,7 @@ const char* lstm_status_text(enum lstm_status status) {
     case LSTM_WRITE_FAILED:
       return "The system refused to write a file, or a stream didn't take a text.";
     case LSTM_CALLBACK_FAILED:
-      return "The generator of the program gave a number that isn't in [0, 1).";
+      return "The generator of the program gave a number that isn't 0 or more and less than 1.";
     case LSTM_NAME_NOT_SYNCED:
       return "The file is written, and its name may not be on the disk.";
     default:

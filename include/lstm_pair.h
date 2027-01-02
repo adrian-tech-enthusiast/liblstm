@@ -147,7 +147,8 @@ enum lstm_status lstm_pair_create(const struct lstm_pair_options *options, prng_
  * Free a pair, and set the pointer of the program to NULL.
  *
  * @param struct lstm_pair **pair
- *   The address of the pointer. NULL is no mistake, and neither is a pointer that is NULL.
+ *   The address of the pointer. NULL is allowed, and so is a pointer that is NULL: nothing happens
+ *   then.
  */
 void lstm_pair_destroy(struct lstm_pair **pair);
 
