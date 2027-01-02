@@ -72,7 +72,8 @@ struct lstm_example_form {
  *   How many there are.
  *
  * @return enum lstm_status
- *   LSTM_OK, LSTM_BAD_ARGUMENT, LSTM_NOT_FINITE, or LSTM_NO_PROBABILITY.
+ *   LSTM_OK, LSTM_BAD_ARGUMENT, LSTM_TOO_LARGE for more examples than an array can have,
+ *   LSTM_NOT_FINITE, or LSTM_NO_PROBABILITY.
  */
 enum lstm_status lstm_internal_examples_check(const struct lstm_example_form *form, const struct lstm_example *examples, size_t example_count);
 

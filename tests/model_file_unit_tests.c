@@ -31,6 +31,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <allocator_counter.h>
+#include <allocator_counter_failures.h>
 #include <json_file.h>
 #include <num.h>
 #include <test.h>
@@ -62,6 +63,11 @@
  * How many members the file of a model has.
  */
 #define MEMBER_COUNT 17
+
+/**
+ * What the library says when there is no memory.
+ */
+#define MEMORY_REASON "there is not enough memory"
 
 /**
  * A member of the file: its name and its value, as the file has them.
@@ -1003,6 +1009,43 @@ static size_t check_missing_memory(void) {
   return failures + unit_test_report("opening and saving a model", result.text, result.is_right);
 }
 
+/**
+ * Check the reason when the memory for the model itself is missing, and that for the tree which is
+ * saved. When libjson has none for a text, the reason is its own.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_memory_reasons(void) {
+  char text[TEXT_SIZE];
+  write_small_text(text, MEMBER_COUNT, NULL);
+  size_t failures = unit_test_write_text(TEST_PATH, text);
+  struct allocator_counter *counter = allocator_counter_of_program();
+  size_t call_count = allocator_counter_calls(counter);
+  struct json *tree = json_open(TEST_PATH, JSON_NO_LIMIT, NULL);
+  size_t tree_requests = allocator_counter_calls(counter) - call_count;
+  json_destroy(&tree);
+
+  // The requests for the tree come first, and the next one is for the model.
+  struct lstm_model *model = NULL;
+  struct lstm_error error = {.status = LSTM_OK};
+  allocator_counter_fail_once(counter, tree_requests + 1);
+  enum lstm_status status = lstm_model_open(TEST_PATH, LSTM_NO_LIMIT, &model, &error);
+  allocator_counter_fail_none(counter);
+  failures += sample_check_status("opening without memory for the model: the status", status, LSTM_NO_MEMORY);
+  failures += unit_test_text("opening without memory for the model: the reason", error.reason, MEMORY_REASON);
+  status = lstm_model_open(TEST_PATH, LSTM_NO_LIMIT, &model, NULL);
+  failures += sample_check_status("the model to save: the status", status, LSTM_OK);
+  error = (struct lstm_error){.status = LSTM_OK};
+  allocator_counter_fail_once(counter, 1);
+  status = lstm_model_save(model, TEST_SECOND_PATH, &error);
+  allocator_counter_fail_none(counter);
+  failures += sample_check_status("saving without memory for the tree: the status", status, LSTM_NO_MEMORY);
+  failures += unit_test_text("saving without memory for the tree: the reason", error.reason, MEMORY_REASON);
+  lstm_model_destroy(&model);
+  return failures;
+}
+
 /** {@inheritdoc} */
 size_t run_model_file_unit_tests(void) {
   size_t failures = check_round_trips();
@@ -1018,6 +1061,7 @@ size_t run_model_file_unit_tests(void) {
   failures += check_refused_folder();
   failures += check_refused_opens();
   failures += check_missing_memory();
+  failures += check_memory_reasons();
 
   // A file that stays is found when main() leaves the folder.
   (void)unlink(TEST_PATH); // It is there after every test before.

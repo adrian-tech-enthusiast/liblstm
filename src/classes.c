@@ -18,6 +18,7 @@
  * @brief Classes as a matrix with a 1 in each row, and back to the likeliest class of each row.
  */
 
+#include <allocator_size.h>
 #include <num.h>
 #include "../include/lstm_classes.h"
 #include "check.h"
@@ -30,6 +31,12 @@ enum lstm_status lstm_classes_to_matrix(size_t class_count, const size_t *classe
   *matrix_out = NULL;
   if (classes == NULL || step_count == 0) {
     return LSTM_BAD_ARGUMENT;
+  }
+
+  // Each step has at least one number, so this limits the steps too.
+  size_t value_count = allocator_size_multiply(step_count, class_count);
+  if (!allocator_is_possible(value_count, sizeof(double))) {
+    return LSTM_TOO_LARGE;
   }
   for (size_t step = 0; step < step_count; step++) {
     if (classes[step] >= class_count) {

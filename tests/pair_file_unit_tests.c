@@ -25,6 +25,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <allocator_counter.h>
+#include <allocator_counter_failures.h>
+#include <json_file.h>
 #include <test.h>
 #include <test_damaged_texts.h>
 #include <test_files.h>
@@ -46,6 +48,11 @@
  * Room for the text of a small pair.
  */
 #define TEXT_SIZE 2048
+
+/**
+ * What the library says when there is no memory.
+ */
+#define MEMORY_REASON "there is not enough memory"
 
 /**
  * How many steps the answer has that the small pair gives.
@@ -551,6 +558,79 @@ static size_t check_missing_memory(const char *name, const char *text) {
   return failures + unit_test_report(name, result.text, result.is_right);
 }
 
+/**
+ * Check the reason when the memory for a part of the pair itself is missing. When libjson has none
+ * for a text, the reason is its own.
+ *
+ * @param const char *name
+ *   The name of the check.
+ * @param const char *text
+ *   The file.
+ * @param size_t request_number
+ *   Which request for memory fails, counted from the first one.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_memory_reason(const char *name, const char *text, size_t request_number) {
+  size_t failures = unit_test_write_text(TEST_PATH, text);
+  struct allocator_counter *counter = allocator_counter_of_program();
+  struct lstm_pair *pair = NULL;
+  struct lstm_error error = {.status = LSTM_OK};
+  allocator_counter_fail_once(counter, request_number);
+  enum lstm_status status = lstm_pair_open(TEST_PATH, LSTM_NO_LIMIT, &pair, &error);
+  allocator_counter_fail_none(counter);
+  unit_test_begin_case(name);
+  failures += sample_check_status("the status", status, LSTM_NO_MEMORY);
+  failures += unit_test_text("the reason", error.reason, MEMORY_REASON);
+  failures += unit_test_null("the pair", pair);
+  unit_test_end_case();
+  return failures;
+}
+
+/**
+ * Count the requests for memory of a call that opens a file.
+ *
+ * @param const char *text
+ *   The file.
+ * @param bool is_tree_only
+ *   Whether only the tree of its text is made, and no pair.
+ *
+ * @return size_t
+ *   How many there are.
+ */
+static size_t count_requests(const char *text, bool is_tree_only) {
+  size_t failures = unit_test_write_text(TEST_PATH, text);
+  const struct allocator_counter *counter = allocator_counter_of_program();
+  size_t call_count = allocator_counter_calls(counter);
+  struct json *tree = NULL;
+  struct lstm_pair *pair = NULL;
+  if (is_tree_only) {
+    tree = json_open(TEST_PATH, JSON_NO_LIMIT, NULL);
+  } else {
+    enum lstm_status status = lstm_pair_open(TEST_PATH, LSTM_NO_LIMIT, &pair, NULL);
+    failures += (status == LSTM_OK) ? 0 : 1;
+  }
+  size_t request_count = allocator_counter_calls(counter) - call_count;
+  json_destroy(&tree);
+  lstm_pair_destroy(&pair);
+  return (failures == 0) ? request_count : 0;
+}
+
+/**
+ * Check the reasons for both formats of a pair. The requests for the tree come first, and the next
+ * one is for the pair. An old file has two models, and the pair that takes them comes last.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+static size_t check_memory_reasons(void) {
+  size_t tree_requests = count_requests(small_pair, true);
+  size_t old_requests = count_requests(old_pair, false);
+  size_t failures = check_memory_reason("opening without memory for the pair", small_pair, tree_requests + 1);
+  return failures + check_memory_reason("opening a pair of version 2 without memory for the last array", old_pair, old_requests);
+}
+
 /** {@inheritdoc} */
 size_t run_pair_file_unit_tests(void) {
   size_t silent_count = 0;
@@ -567,6 +647,7 @@ size_t run_pair_file_unit_tests(void) {
   failures += check_refused_files();
   failures += check_missing_memory("opening and saving a pair", small_pair);
   failures += check_missing_memory("opening and saving a pair of version 2", old_pair);
+  failures += check_memory_reasons();
 
   // A file that stays is found when main() leaves the folder.
   (void)remove(TEST_PATH); // It is there after every test before.

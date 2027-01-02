@@ -511,7 +511,7 @@ Every function that can fail gives an `enum lstm_status`:
 | `LSTM_NOT_FINITE` | a number that your program gave is NaN or infinite |
 | `LSTM_NO_PROBABILITY` | an expected output is no probability, or the classes of a step don't add up to 1 |
 | `LSTM_RESULT_NOT_FINITE` | the numbers of your program are right, and a result isn't finite: the weights have become too large, and a lower learning rate can help |
-| `LSTM_TOO_LARGE` | the sizes need more numbers than can be counted, or a file is above your limit |
+| `LSTM_TOO_LARGE` | a count or a size is too large for any array, such as one that went below 0, or a file is above your limit |
 | `LSTM_WRONG_FORM` | a file isn't the file of a whole model, or of a whole pair |
 | `LSTM_READ_FAILED`, `LSTM_WRITE_FAILED` | the system refused to read or to write. An earlier file is as it was |
 | `LSTM_NAME_NOT_SYNCED` | a file is saved, and only its name may not be on the disk yet |

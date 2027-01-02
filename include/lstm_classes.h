@@ -40,7 +40,8 @@
  *   Receives the matrix, which matrix_destroy() frees, or NULL after a refusal.
  *
  * @return enum lstm_status
- *   LSTM_OK, LSTM_BAD_ARGUMENT, also for a class that isn't below class_count, or LSTM_NO_MEMORY.
+ *   LSTM_OK, LSTM_BAD_ARGUMENT, also for a class that isn't below class_count, LSTM_TOO_LARGE for
+ *   more steps or classes than an array can have, or LSTM_NO_MEMORY.
  */
 enum lstm_status lstm_classes_to_matrix(size_t class_count, const size_t *classes, size_t step_count, struct matrix **matrix_out);
 

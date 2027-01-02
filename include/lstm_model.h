@@ -235,6 +235,7 @@ enum lstm_status lstm_model_set_learning_rate(struct lstm_model *model, double l
  *   LSTM_OK, or why no weight has changed:
  *
  *   - LSTM_BAD_ARGUMENT, also for a model whose learning rate or limit is 0.
+ *   - LSTM_TOO_LARGE for more examples than an array can have, such as a number that went below 0.
  *   - LSTM_NOT_FINITE for a number in an example.
  *   - LSTM_NO_PROBABILITY for an expected output. The probabilities of the classes of a step may
  *     miss 1 together by 1e-9: 0.7 + 0.2 + 0.1 isn't exactly 1.

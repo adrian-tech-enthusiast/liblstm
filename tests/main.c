@@ -25,6 +25,7 @@
 #include "classes_unit_tests.h"
 #include "first_weights_unit_tests.h"
 #include "gradient_unit_tests.h"
+#include "impossible_counts_unit_tests.h"
 #include "learning_unit_tests.h"
 #include "model_file_unit_tests.h"
 #include "model_unit_tests.h"
@@ -50,6 +51,7 @@ int main(void) {
     {"learning", run_learning_unit_tests, NULL},
     {"an encoder with a decoder", run_pair_unit_tests, NULL},
     {"classes as a matrix", run_classes_unit_tests, NULL},
+    {"counts that no array can have", run_impossible_counts_unit_tests, NULL},
     {"texts of models", run_text_unit_tests, NULL},
     {"the sentences of the statuses", run_status_unit_tests, NULL},
     {"missing memory", run_allocation_unit_tests, NULL},
