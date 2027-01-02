@@ -694,10 +694,10 @@ static size_t check_refused_saves(void) {
   struct lstm_error error = {.reason = ""};
   enum lstm_status status = lstm_model_save(NULL, TEST_PATH, &error);
   size_t failures = sample_check_status("saving without a model: the status", status, LSTM_BAD_ARGUMENT);
-  failures += unit_test_text("saving without a model: the reason", error.reason, "the model or the path is missing");
+  failures += unit_test_text("saving without a model: the reason", error.reason, "the model or the path is NULL");
   status = lstm_model_save(model, NULL, &error);
   failures += sample_check_status("saving without a path: the status", status, LSTM_BAD_ARGUMENT);
-  failures += unit_test_text("saving without a path: the reason", error.reason, "the model or the path is missing");
+  failures += unit_test_text("saving without a path: the reason", error.reason, "the model or the path is NULL");
   status = lstm_model_save(model, NULL, NULL);
   failures += sample_check_status("saving without a path and an error: the status", status, LSTM_BAD_ARGUMENT);
   status = lstm_model_save(model, "nowhere/model.json", &error);
