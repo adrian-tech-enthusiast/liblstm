@@ -18,8 +18,8 @@
  * @brief The sentence of each status, and the one of an error.
  */
 
-#include <stdio.h>
 #include <str_copy.h>
+#include <str_rule_exceptions.h>
 #include "../include/lstm_status_codes.h"
 
 /** {@inheritdoc} */
@@ -64,5 +64,5 @@ void lstm_error_text(const struct lstm_error *error, char text_out[static LSTM_E
     str_copy_text_into(error->reason, text_out, LSTM_ERROR_TEXT_SIZE);
     return;
   }
-  (void)snprintf(text_out, LSTM_ERROR_TEXT_SIZE, "line %zu, column %zu: %s", error->line, error->column, error->reason); // The longest reason fits behind the two largest numbers.
+  str_format_text(text_out, LSTM_ERROR_TEXT_SIZE, "line %zu, column %zu: %s", error->line, error->column, error->reason); // The longest reason fits behind the two largest numbers.
 }

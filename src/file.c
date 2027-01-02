@@ -20,16 +20,17 @@
  */
 
 #include <stdbool.h>
-#include <stdio.h>
 #include <string.h>
 #include <json.h>
+#include <str_copy.h>
+#include <str_rule_exceptions.h>
 #include "file.h"
 
 /** {@inheritdoc} */
 enum lstm_status lstm_internal_file_refuse(struct lstm_error *error, enum lstm_status status, const char *reason) {
   if (error != NULL) {
     *error = (struct lstm_error){.status = status};
-    (void)snprintf(error->reason, sizeof(error->reason), "%s", reason); // Every reason of this library fits.
+    str_copy_text_into(reason, error->reason, sizeof(error->reason));
   }
   return status;
 }
@@ -46,7 +47,7 @@ enum lstm_status lstm_internal_file_refuse(struct lstm_error *error, enum lstm_s
  */
 static void write_reason(const struct lstm_file_part *part, const char *name, const char *reason) {
   const char *separator = (name[0] == '\0') ? "" : ": ";
-  (void)snprintf(part->error->reason, sizeof(part->error->reason), "%s%s%s%s", part->prefix, name, separator, reason); // The longest reason of libjson fits behind the longest prefix and name.
+  str_format_text(part->error->reason, sizeof(part->error->reason), "%s%s%s%s", part->prefix, name, separator, reason); // The longest reason of libjson fits behind the longest prefix and name.
 }
 
 /**
