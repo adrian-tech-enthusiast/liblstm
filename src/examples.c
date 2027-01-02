@@ -18,6 +18,7 @@
  * @brief The examples of a training: whether they fit, and how long they are.
  */
 
+#include <allocator_size.h>
 #include "check.h"
 #include "examples.h"
 #include "output.h"
@@ -56,6 +57,9 @@ static enum lstm_status check_example(const struct lstm_example_form *form, cons
 enum lstm_status lstm_internal_examples_check(const struct lstm_example_form *form, const struct lstm_example *examples, size_t example_count) {
   if (examples == NULL || example_count == 0) {
     return LSTM_BAD_ARGUMENT;
+  }
+  if (!allocator_is_possible(example_count, sizeof(*examples))) {
+    return LSTM_TOO_LARGE;
   }
   enum lstm_status status = LSTM_OK;
   for (size_t i = 0; i < example_count && status == LSTM_OK; i++) {

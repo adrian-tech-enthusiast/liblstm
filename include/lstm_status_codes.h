@@ -80,8 +80,9 @@ enum lstm_status {
   LSTM_RESULT_NOT_FINITE = 5,
 
   /**
-   * The sizes of a new model need more numbers than a size_t can count, or a file is larger than
-   * the limit of the program.
+   * A count of the call or the sizes of a new model need a larger array than there can be, which
+   * has PTRDIFF_MAX bytes at most; or a file is larger than the limit of the program. A count that
+   * went below 0 is too large.
    */
   LSTM_TOO_LARGE = 6,
 

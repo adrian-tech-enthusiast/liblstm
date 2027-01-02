@@ -38,7 +38,7 @@ const char* lstm_status_text(enum lstm_status status) {
     case LSTM_RESULT_NOT_FINITE:
       return "An output, the loss, the gradient or a new weight isn't finite. A lower learning rate can help.";
     case LSTM_TOO_LARGE:
-      return "The sizes need more numbers than a size_t can count, or a file is larger than its limit.";
+      return "A count or a size is too large for any array, or a file is larger than its limit.";
     case LSTM_WRONG_FORM:
       return "The file isn't the file of a whole model, or of a whole pair.";
     case LSTM_READ_FAILED:

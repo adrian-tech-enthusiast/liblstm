@@ -62,7 +62,7 @@ static const struct status_case status_cases[] = {
   {"the sentence for LSTM_NOT_FINITE", LSTM_NOT_FINITE, "A number that the program gave is NaN or infinite."},
   {"the sentence for LSTM_NO_PROBABILITY", LSTM_NO_PROBABILITY, "An expected output isn't a probability, or the probabilities of the classes of a step don't add up to 1."},
   {"the sentence for LSTM_RESULT_NOT_FINITE", LSTM_RESULT_NOT_FINITE, "An output, the loss, the gradient or a new weight isn't finite. A lower learning rate can help."},
-  {"the sentence for LSTM_TOO_LARGE", LSTM_TOO_LARGE, "The sizes need more numbers than a size_t can count, or a file is larger than its limit."},
+  {"the sentence for LSTM_TOO_LARGE", LSTM_TOO_LARGE, "A count or a size is too large for any array, or a file is larger than its limit."},
   {"the sentence for LSTM_WRONG_FORM", LSTM_WRONG_FORM, "The file isn't the file of a whole model, or of a whole pair."},
   {"the sentence for LSTM_READ_FAILED", LSTM_READ_FAILED, "The system refused to read a file."},
   {"the sentence for LSTM_WRITE_FAILED", LSTM_WRITE_FAILED, "The system refused to write a file, or a stream didn't take a text."},
