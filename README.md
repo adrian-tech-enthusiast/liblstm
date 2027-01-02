@@ -52,15 +52,15 @@ libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.1](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.1) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.2](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.2) or later | gives the memory, and lets your program replace where it comes from |
 | [libprng](https://github.com/adrian-tech-enthusiast/libprng#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/libprng/releases/tag/v4.0.0) or later | draws the first weights from the generator of your program |
-| [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath#installation) | [5.1.0](https://github.com/adrian-tech-enthusiast/libmatrixmath/releases/tag/v5.1.0) or later | has the vectors and matrices that your program gives and gets |
+| [libmatrixmath](https://github.com/adrian-tech-enthusiast/libmatrixmath#installation) | [5.1.1](https://github.com/adrian-tech-enthusiast/libmatrixmath/releases/tag/v5.1.1) or later | has the vectors and matrices that your program gives and gets |
 | [libparameter](https://github.com/adrian-tech-enthusiast/libparameter#installation) | [1.0.1](https://github.com/adrian-tech-enthusiast/libparameter/releases/tag/v1.0.1) or later | has the list of the weights and biases, and limits the gradient |
-| [libdense](https://github.com/adrian-tech-enthusiast/libdense#installation) | [5.1.0](https://github.com/adrian-tech-enthusiast/libdense/releases/tag/v5.1.0) or later | has the layers of a cell and of a model, and their gradients |
-| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.5.0](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.5.0) or later | writes texts and numbers, here and for libjson |
-| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.2.1](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.2.1) or later | reads and writes files for libjson |
-| [libjson](https://github.com/adrian-tech-enthusiast/libjson#installation) | [6.3.0](https://github.com/adrian-tech-enthusiast/libjson/releases/tag/v6.3.0) or later | reads and writes JSON |
-| [libmatrixmath_serializer](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer#installation) | [5.0.1](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer/releases/tag/v5.0.1) or later | turns weights into JSON, and JSON into weights |
+| [libdense](https://github.com/adrian-tech-enthusiast/libdense#installation) | [5.1.1](https://github.com/adrian-tech-enthusiast/libdense/releases/tag/v5.1.1) or later | has the layers of a cell and of a model, and their gradients |
+| [libstr](https://github.com/adrian-tech-enthusiast/libstr#installation) | [6.5.1](https://github.com/adrian-tech-enthusiast/libstr/releases/tag/v6.5.1) or later | writes texts and numbers, here and for libjson |
+| [libfile](https://github.com/adrian-tech-enthusiast/libfile#installation) | [4.3.1](https://github.com/adrian-tech-enthusiast/libfile/releases/tag/v4.3.1) or later | reads and writes files for libjson |
+| [libjson](https://github.com/adrian-tech-enthusiast/libjson#installation) | [6.4.1](https://github.com/adrian-tech-enthusiast/libjson/releases/tag/v6.4.1) or later | reads and writes JSON |
+| [libmatrixmath_serializer](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer#installation) | [5.0.2](https://github.com/adrian-tech-enthusiast/libmatrixmath_serializer/releases/tag/v5.0.2) or later | turns weights into JSON, and JSON into weights |
 
 The build also needs these four, which are only headers. `.github/build.sh` fetches them. A program
 that uses liblstm doesn't need them:
@@ -83,12 +83,12 @@ five.
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/liblstm/releases). After the libraries
-above, these commands install version 3.0.0:
+above, these commands install version 3.0.1:
 
 1. Download the library and its six headers:
 
    ```bash
-   VERSION=v3.0.0
+   VERSION=v3.0.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liblstm/releases/download/$VERSION/liblstm.so.3 -o /usr/local/lib/liblstm.so.3
    sudo ln -sf liblstm.so.3 /usr/local/lib/liblstm.so
    for header in lstm_cell lstm_classes lstm_example lstm_model lstm_pair lstm_status_codes; do
