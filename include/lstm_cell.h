@@ -163,7 +163,8 @@ enum lstm_status lstm_cell_create(const struct lstm_cell_shape *shape, prng_unif
  * Free a cell, and set the pointer of the program to NULL.
  *
  * @param struct lstm_cell **cell
- *   The address of the pointer. NULL is no mistake, and neither is a pointer that is NULL.
+ *   The address of the pointer. NULL is allowed, and so is a pointer that is NULL: nothing happens
+ *   then.
  */
 void lstm_cell_destroy(struct lstm_cell **cell);
 

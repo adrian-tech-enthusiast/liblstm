@@ -184,7 +184,8 @@ enum lstm_status lstm_model_create(const struct lstm_model_options *options, prn
  * Free a model, and set the pointer of the program to NULL.
  *
  * @param struct lstm_model **model
- *   The address of the pointer. NULL is no mistake, and neither is a pointer that is NULL.
+ *   The address of the pointer. NULL is allowed, and so is a pointer that is NULL: nothing happens
+ *   then.
  */
 void lstm_model_destroy(struct lstm_model **model);
 

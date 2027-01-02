@@ -148,7 +148,7 @@ enum lstm_status lstm_internal_file_open(const char *path, size_t max_length, st
 /** {@inheritdoc} */
 enum lstm_status lstm_internal_file_save(struct json *tree, const char *path, struct lstm_error *error) {
   if (tree == NULL) {
-    return lstm_internal_file_refuse(error, LSTM_NO_MEMORY, "the memory is missing");
+    return lstm_internal_file_refuse(error, LSTM_NO_MEMORY, "there is not enough memory");
   }
   struct json_error cause;
   enum json_status json_status = json_save(tree, path, &cause);

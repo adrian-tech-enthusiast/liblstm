@@ -46,7 +46,7 @@ const char* lstm_status_text(enum lstm_status status) {
     case LSTM_WRITE_FAILED:
       return "The system refused to write a file, or a stream didn't take a text.";
     case LSTM_CALLBACK_FAILED:
-      return "The generator of the program gave a number that isn't in [0, 1).";
+      return "The generator of the program gave a number that isn't 0 or more and less than 1.";
     case LSTM_NAME_NOT_SYNCED:
       return "The file is written, and its name may not be on the disk.";
     default:

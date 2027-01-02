@@ -45,7 +45,7 @@
 /** {@inheritdoc} */
 enum lstm_status lstm_pair_save(const struct lstm_pair *pair, const char *path, struct lstm_error *error) {
   if (pair == NULL || path == NULL) {
-    return lstm_internal_file_refuse(error, LSTM_BAD_ARGUMENT, "the pair or the path is missing");
+    return lstm_internal_file_refuse(error, LSTM_BAD_ARGUMENT, "the pair or the path is NULL");
   }
   const struct lstm_pair_options options = lstm_pair_options(pair);
   struct json *object = json_object();
@@ -175,7 +175,7 @@ static enum lstm_status check_half(const struct lstm_file_part *half, const stru
 static enum lstm_status read_weights(const struct lstm_file_part *encoder, const struct lstm_file_part *decoder, const struct lstm_pair_options *options, struct lstm_pair **pair_out) {
   enum lstm_status status = lstm_internal_pair_create_zeros(options, pair_out);
   if (status != LSTM_OK) {
-    return lstm_internal_file_refuse(encoder->error, status, "there is no memory for the pair in the file");
+    return lstm_internal_file_refuse(encoder->error, status, "there is not enough memory");
   }
   status = lstm_internal_file_read_cell(encoder, (*pair_out)->encoder);
   if (status == LSTM_OK) {
@@ -253,7 +253,7 @@ static enum lstm_status join_models(const struct lstm_file_part *part, struct ls
   };
   enum lstm_status status = lstm_internal_pair_create_zeros(&options, pair_out);
   if (status != LSTM_OK) {
-    return lstm_internal_file_refuse(part->error, status, "there is no memory for the pair in the file");
+    return lstm_internal_file_refuse(part->error, status, "there is not enough memory");
   }
   struct lstm_cell *empty_cell = (*pair_out)->encoder;
   (*pair_out)->encoder = encoder->cell;

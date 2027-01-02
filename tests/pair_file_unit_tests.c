@@ -460,10 +460,10 @@ static size_t check_refused_files(void) {
   struct lstm_error error = {.reason = ""};
   enum lstm_status status = lstm_pair_save(NULL, TEST_PATH, &error);
   size_t failures = sample_check_status("saving without a pair: the status", status, LSTM_BAD_ARGUMENT);
-  failures += unit_test_text("saving without a pair: the reason", error.reason, "the pair or the path is missing");
+  failures += unit_test_text("saving without a pair: the reason", error.reason, "the pair or the path is NULL");
   status = lstm_pair_save(pair, NULL, &error);
   failures += sample_check_status("saving a pair without a path: the status", status, LSTM_BAD_ARGUMENT);
-  failures += unit_test_text("saving a pair without a path: the reason", error.reason, "the pair or the path is missing");
+  failures += unit_test_text("saving a pair without a path: the reason", error.reason, "the pair or the path is NULL");
   status = lstm_pair_save(pair, "nowhere/pair.json", &error);
   failures += sample_check_status("saving a pair in a folder that isn't there: the status", status, LSTM_WRITE_FAILED);
   failures += unit_test_int("saving a pair in a folder that isn't there: the number of the system", error.system_error, ENOENT);
