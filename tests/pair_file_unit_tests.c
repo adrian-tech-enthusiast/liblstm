@@ -386,7 +386,7 @@ static size_t check_pairs_as_models(void) {
     unit_test_begin_case(names[i]);
     failures += sample_check_status("the status", status, LSTM_WRONG_FORM);
     failures += unit_test_null("the model", model);
-    failures += unit_test_text("the reason", error.reason, "the file holds a pair, which lstm_pair_open() opens, and not one model");
+    failures += unit_test_text("the reason", error.reason, "the file holds a pair of models, and not a single one");
     unit_test_end_case();
   }
   return failures;

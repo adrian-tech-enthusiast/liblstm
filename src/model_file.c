@@ -189,7 +189,7 @@ enum lstm_status lstm_model_open(const char *path, size_t max_length, struct lst
   }
   const struct lstm_file_part part = {.object = tree, .prefix = "", .error = error};
   if (lstm_internal_file_has_pair(tree)) {
-    status = lstm_internal_file_refuse(error, LSTM_WRONG_FORM, "the file holds a pair, which lstm_pair_open() opens, and not one model");
+    status = lstm_internal_file_refuse(error, LSTM_WRONG_FORM, "the file holds a pair of models, and not a single one");
   } else {
     status = lstm_internal_file_read_model(&part, model_out);
   }
